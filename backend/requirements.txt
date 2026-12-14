@@ -1,2 +1,4 @@
 fastapi==0.115.12
 uvicorn==0.34.3
+packingsolver==0.1.1439
+ortools==9.15.6755

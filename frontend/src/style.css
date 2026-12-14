@@ -91,3 +91,19 @@ tbody th { color: var(--teal); }
   .nesting-grid { grid-template-columns: 1fr; }
   .navigation button { font-size: 14px; }
 }
+
+.navigation { grid-template-columns: repeat(5, 1fr); }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 15px; background: var(--stripe); margin-bottom: 20px; align-items: end; }
+.grid-form label, .stored label, .layer-controls label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; }
+.grid-form .check { display: flex; align-items: center; }
+.grid-form input, select { width: 100%; min-width: 0; min-height: 33px; padding: 5px 7px; border: 1px solid var(--line); color: var(--navy); background: white; }
+.grid-form input[type='checkbox'] { width: auto; min-height: auto; }
+.grid-form button:disabled, .button:disabled { opacity: .55; cursor: wait; }
+.stored { margin-top: 20px; }
+.stored > label { max-width: 360px; margin: 8px 0 12px; }
+.stored > h3 { margin: 16px 0 8px; }
+.stored p:not(.success):not(.notice) { color: var(--muted); font-size: 13px; }
+.success { padding: 8px 12px; margin-bottom: 10px; background: var(--mint); color: var(--teal); font-size: 13px; }
+.drawing { margin: 12px 0; }
+.drawing svg { width: 100%; max-height: 470px; min-height: 180px; background: var(--stripe); }
+.drawing .layer-controls { align-items: end; }
