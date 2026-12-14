@@ -1,0 +1,64 @@
+import csv
+import io
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel
+
+app = FastAPI(title="Nest MES API")
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"] = "ok"
+
+
+@app.get("/api/health")
+def health() -> HealthResponse:
+    return HealthResponse()
+
+
+class OrderLine(BaseModel):
+    order_no: str
+    material: str
+    length_mm: int
+    width_mm: int
+    height_mm: int
+    quantity: int
+
+
+@app.post("/api/orders/preview")
+async def preview_orders(request: Request) -> list[OrderLine]:
+    max_bytes = 2 * 1024 * 1024
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > max_bytes:
+            raise HTTPException(413, "CSV 文件不能超过 2 MB")
+        content.extend(chunk)
+
+    fields = tuple(OrderLine.model_fields)
+    lines: list[OrderLine] = []
+    try:
+        reader = csv.reader(io.StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
+        header = [column.strip() for column in next(reader, ())]
+        if len(header) != len(fields) or set(header) != set(fields):
+            raise HTTPException(422, "CSV 表头不匹配，请使用订单模板")
+
+        for row in reader:
+            if not row or all(not value.strip() for value in row):
+                continue
+            if len(row) != len(header):
+                raise HTTPException(422, f"第 {reader.line_num} 行的列数与表头不符")
+            values = dict(zip(header, (value.strip() for value in row)))
+            try:
+                numbers = {field: int(values[field]) for field in fields[2:]}
+                if not values["order_no"] or not values["material"] or min(numbers.values()) < 1:
+                    raise ValueError
+            except ValueError:
+                raise HTTPException(422, f"第 {reader.line_num} 行需要订单号、绵种、正整数尺寸及数量") from None
+            lines.append(OrderLine(order_no=values["order_no"], material=values["material"], **numbers))
+    except (UnicodeDecodeError, csv.Error):
+        raise HTTPException(422, "请上传格式正确的 UTF-8 CSV 文件") from None
+
+    if not lines:
+        raise HTTPException(422, "CSV 没有订单明细")
+    return lines

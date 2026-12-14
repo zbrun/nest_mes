@@ -1,0 +1,4 @@
+order_no,material,length_mm,width_mm,height_mm,quantity
+SO-001,ST 25/37,2020,610,120,29
+SO-002,ST 25/37,805,580,120,2
+SO-003,ST 25/37,2000,1200,20,12
