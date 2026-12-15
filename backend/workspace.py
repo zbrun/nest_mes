@@ -115,6 +115,7 @@ class Job(BaseModel):
     top_skin: Allowance = 0
     bottom_skin: Allowance = 0
     time_limit: int = Field(default=30, ge=1, le=43_200)
+    priority: Literal["volume", "pieces"] = "volume"
 
 
 @router.post("/nesting/jobs", status_code=202)

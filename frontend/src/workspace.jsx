@@ -275,6 +275,10 @@ export function Nesting({ active }) {
       <NumericField name="top_skin" label="顶皮 (mm)" value={0} min={0} />
       <NumericField name="bottom_skin" label="底皮 (mm)" value={0} min={0} />
       <NumericField name="time_limit" label="每种材质限时 (秒)" value={30} max={43200} />
+      <label>库存不足时<select name="priority">
+        <option value="volume">成品体积优先</option>
+        <option value="pieces">排入件数优先</option>
+      </select></label>
       {mode === 'B.1' && <label className="check"><input type="checkbox" name="allow_split" />允许立刀断泡＋人工分料</label>}
       <div className="actions"><button className="button" disabled={busy || (mode === 'A' && !measured.length)}>提交排料</button></div>
     </form> : <p>请先保存订单批次并登记对应材质的物料。</p>}

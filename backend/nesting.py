@@ -1,6 +1,6 @@
 from collections import Counter
 from dataclasses import dataclass
-from math import ceil
+from math import ceil, gcd, log2
 from time import monotonic
 
 import packingsolver.rectangleguillotine as packing
@@ -14,7 +14,7 @@ class Pattern:
     counts: Counter
 
 
-def rectangular_blocks(lines, indices, length, width, limit=500):
+def rectangular_blocks(lines, indices, length, width, limit=500, variant=0):
     by_size = {}
     for index in indices:
         line = lines[index]
@@ -31,9 +31,15 @@ def rectangular_blocks(lines, indices, length, width, limit=500):
                     candidates.append((rows * columns, a, b, columns, rows))
         if not candidates:
             continue
-        count, a, b, columns, rows = max(
-            candidates, key=lambda block: (block[0], -abs(block[1] * block[3] - block[2] * block[4]), block)
-        )
+        candidates.sort(key=lambda block: (
+            block[0], -abs(block[1] * block[3] - block[2] * block[4]), block,
+        ), reverse=True)
+        distinct = {}
+        for block in candidates:
+            _, a, b, columns, rows = block
+            distinct.setdefault(tuple(sorted((a * columns, b * rows))), block)
+        choices = list(distinct.values())
+        count, a, b, columns, rows = choices[variant % len(choices)]
         parts = []
         for index in orders:
             copies = min(count - len(parts), lines[index]["quantity"])
@@ -42,8 +48,8 @@ def rectangular_blocks(lines, indices, length, width, limit=500):
         yield a * columns, b * rows, parts
 
 
-def layer_pattern(lines, indices, length, width, seconds):
-    blocks = list(rectangular_blocks(lines, indices, length, width))
+def layer_pattern(lines, indices, length, width, seconds, variant=0, limit=500):
+    blocks = list(rectangular_blocks(lines, indices, length, width, limit, variant))
     if not blocks:
         return None
     builder = packing.InstanceBuilder()
@@ -83,9 +89,43 @@ def align_right(parts, length):
         part["x"] += length - right
 
 
+def volume_weights(volumes, bounds):
+    common = gcd(*volumes) or 1
+    # CP-SAT objectives use signed 64-bit integers.
+    total = sum((v // common) * n for v, n in zip(volumes, bounds))
+    scale = common * max(1, (total + 2**59 - 1) // 2**59)
+    return [max(1, (value + scale - 1) // scale) for value in volumes]
+
+
+def section_options(raw_length, lines, side, effort):
+    usable = raw_length - 2 * side
+    spans = {line[key] for line in lines for key in ("length_mm", "width_mm")}
+    if usable <= 0:
+        return [(raw_length,)]
+    cuts = {
+        size * multiplier + 2 * side
+        for size in spans for multiplier in range(1, min(usable // size, effort) + 1)
+        if size * multiplier + 2 * side < raw_length
+    }
+    # Both sides can use different patterns. Canonical order avoids duplicate reversed candidates.
+    pairs = {tuple(sorted((cut, raw_length - cut))) for cut in cuts if raw_length - cut > 2 * side}
+    pairs = sorted(pairs, key=lambda pair: pair[0])
+    budget = 3 * effort
+    if len(pairs) > budget:
+        pairs = [pairs[i * (len(pairs) - 1) // (budget - 1)] for i in range(budget)]
+    options = [(raw_length,), *pairs]
+    for short, _ in pairs[::3][:effort]:
+        for count in range(2, min(4, (raw_length - 2 * side - 1) // short + 1)):
+            tail = raw_length - count * short
+            if tail > 2 * side:
+                options.append(tuple(sorted([short] * count + [tail])))
+    return list(dict.fromkeys(options))
+
+
 def solve_material(material, lines, stock, options, stop):
     deadline = monotonic() + options["time_limit"]
-    planning_deadline = monotonic() + options["time_limit"] * (1 if options["mode"] == "A" else 0.45)
+    planning_deadline = monotonic() + options["time_limit"] * 0.45
+    effort = min(14, 2 + int(log2(options["time_limit"])))
     side = options["side_skin"]
     bottom = options["bottom_skin"]
     demand = [line["quantity"] for line in lines]
@@ -111,11 +151,21 @@ def solve_material(material, lines, stock, options, stop):
                     fitting.append(index)
             if not fitting:
                 continue
-            for selection in [fitting, *([index] for index in fitting)]:
+            selections = [fitting, *([index] for index in fitting)]
+            alternatives = [
+                (selection, rank, limit)
+                for rank in range(1, effort)
+                for selection, limit in ((fitting, 500), (fitting, max(2, 16 // rank)))
+            ]
+            if len(fitting) > 2:
+                alternatives.extend((fitting[: i] + fitting[i + 1:], 0, 500)
+                                    for i in range(min(effort, len(fitting))))
+            for selection, rank, limit in [(group, 0, 500) for group in selections] + alternatives:
                 remaining = planning_deadline - monotonic()
                 if stop.is_set() or remaining <= 0:
                     break
-                patt = layer_pattern(lines, selection, length, width, min(0.12, remaining))
+                patt = layer_pattern(lines, selection, length, width,
+                                     min(0.025 * effort, remaining), rank, limit)
                 if patt:
                     signature = tuple(sorted(patt.counts.items()))
                     if signature not in seen:
@@ -125,7 +175,7 @@ def solve_material(material, lines, stock, options, stop):
             for index in fitting:
                 if stop.is_set() or monotonic() >= planning_deadline:
                     break
-                for limit in range(1, min(12, lines[index]["quantity"]) + 1):
+                for limit in range(1, min(2 * effort, lines[index]["quantity"]) + 1):
                     _, _, parts = next(rectangular_blocks(lines, [index], length, width, limit))
                     signature = ((index, len(parts)),)
                     if signature not in seen:
@@ -142,57 +192,24 @@ def solve_material(material, lines, stock, options, stop):
 
     placements = []
     status = "无候选排样"
-    if options["mode"] == "A" and stock:
-        item = stock[0]
-        length, width, height = geometry(item, item["length_mm"])
-        remaining = demand.copy()
-        used = []
-        candidates = sorted(patterns(length, width, height), key=lambda p: sum(
-            part["l"] * part["w"] for part in p.parts
-        ), reverse=True)
-        # Build one contiguous group per thickness. Commit its layers only if the group meets the minimum.
-        free = height
-        for thickness in sorted(groups):
-            group = []
-            trial = remaining.copy()
-            for pattern in candidates:
-                if pattern.thickness != thickness or free < thickness:
-                    continue
-                cap = min(free // thickness, *(trial[index] // count for index, count in pattern.counts.items()))
-                if cap:
-                    group.append((pattern, cap))
-                    free -= thickness * cap
-                    for index, count in pattern.counts.items():
-                        trial[index] -= count * cap
-            group_height = thickness * sum(count for _, count in group)
-            if group_height >= options["min_group"]:
-                used.extend(group)
-                remaining = trial
-            else:
-                free += group_height
-        if used:
-            placements.append((item, 1, [(0, item["length_mm"], used)]))
-        status = "贪心排样"
-    elif stock:
+    if stock:
         model = cp_model.CpModel()
         counts = [[] for _ in lines]
         selections = []
-        stock_count = sum(item["quantity"] for item in stock)
-        largest_volume = max(item["length_mm"] * item["width_mm"] * item["height_mm"] for item in stock)
+        material_costs = []
+        raw_volumes = [item["length_mm"] * item["width_mm"] * item["height_mm"] for item in stock]
+        foam_weights = volume_weights(raw_volumes, [item["quantity"] for item in stock])
         for item in stock:
+            patterns(*geometry(item, item["length_mm"]))
+        for item, foam_weight in zip(stock, foam_weights):
             raw_length = item["length_mm"]
-            lengths = {(raw_length,)}
+            lengths = [(raw_length,)]
             if options["mode"] == "B.1" and options["allow_split"]:
-                cuts = sorted({
-                    dimension + side * 2 for line in lines
-                    for dimension in (line["length_mm"], line["width_mm"])
-                    if dimension + side * 2 < raw_length
-                })
-                for cut in cuts[-12:]:
-                    lengths.add((cut, raw_length - cut))
+                lengths = section_options(raw_length, lines, side, effort)
+            previous = 1
             for copy in range(1, min(item["quantity"], sum(demand)) + 1):
                 alternatives = []
-                for sections in sorted(lengths, key=lambda s: (len(s), s)):
+                for sections in lengths:
                     if stop.is_set() or monotonic() >= deadline:
                         break
                     use = model.new_bool_var("stock_layout")
@@ -219,22 +236,46 @@ def solve_material(material, lines, stock, options, stop):
                         offset += section
                     model.add(sum(n for _, _, layers in section_vars for _, n in layers) >= use)
                     selections.append((item, copy, use, section_vars))
-                model.add(sum(alternatives) <= 1)
+                if not alternatives:
+                    break
+                used = model.new_bool_var("foam_used")
+                model.add(sum(alternatives) == used)
+                model.add(used <= previous)
+                material_costs.append(foam_weight * used)
+                previous = used
+        fulfilled = []
         for need, actual in zip(demand, counts):
-            model.add(sum(actual) <= need)
-        costs = [
-            (3 * ceil(1000 * item["length_mm"] * item["width_mm"] * item["height_mm"] / largest_volume)
-             + len(sections)) * use
-            for item, _, use, sections in selections
-        ]
-        model.maximize((3002 * stock_count + 1) * sum(term for row in counts for term in row) - sum(costs))
+            placed = model.new_int_var(0, need, "fulfilled")
+            model.add(placed == sum(actual))
+            fulfilled.append(placed)
+        part_volumes = [line["length_mm"] * line["width_mm"] * line["height_mm"] for line in lines]
+        weights = [1] * len(lines) if options.get("priority") == "pieces" else volume_weights(part_volumes, demand)
+        priority = sum(weight * placed for weight, placed in zip(weights, fulfilled))
+        model.maximize(priority)
         solver = cp_model.CpSolver()
-        solver.parameters.max_time_in_seconds = max(0.01, deadline - monotonic())
+        solver.parameters.max_time_in_seconds = max(0.01, (deadline - monotonic()) * 0.75)
         solution = solver.solve(model)
-        status = {cp_model.OPTIMAL: "候选范围内最优", cp_model.FEASIBLE: "可行解"}.get(solution, "时限内未得到可行解")
+        feasible = (cp_model.OPTIMAL, cp_model.FEASIBLE)
+        status = "时限内未得到可行解"
+        if solution in feasible:
+            status = "可行解"
+            if not stop.is_set() and deadline - monotonic() > 0.025:
+                model.add(priority == solver.value(priority))
+                model.minimize(sum(material_costs))
+                # Seed material minimization with the solution that met the priority target.
+                for index in range(len(model.proto.variables)):
+                    variable = model.get_int_var_from_proto_index(index)
+                    model.add_hint(variable, solver.value(variable))
+                refined = cp_model.CpSolver()
+                refined.parameters.max_time_in_seconds = max(0.01, deadline - monotonic())
+                improved = refined.solve(model)
+                if improved in feasible:
+                    if solution == cp_model.OPTIMAL and improved == cp_model.OPTIMAL:
+                        status = "候选范围内最优"
+                    solver = refined
         if not any(counts):
             status = "无候选排样"
-        if solution in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        if solution in feasible:
             for item, copy, use, sections in selections:
                 if solver.value(use):
                     placements.append((item, copy, [
