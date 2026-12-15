@@ -58,26 +58,24 @@ export function RoutingDemo({ active, foam, plan }) {
         {!exploded && <button type="button" className="button secondary" disabled={frameIndex === last} onClick={() => seek(frameIndex + 1)}>下一个动作</button>}
         <button type="button" className="button secondary" onClick={() => cameraControls.current?.rotateLeft(Math.PI / 2)}>旋转视角</button>
         <button type="button" className="button secondary" onClick={() => cameraControls.current?.reset()}>复位视角</button>
+        <button type="button" className={exploded ? 'button' : 'button secondary'} aria-pressed={exploded}
+          onClick={() => {
+            setPlaying(false);
+            setProgress(0);
+            setExploded(!exploded);
+          }}>爆炸图</button>
       </div>
     </div>
     <label className="routing-demo-step">演示工序
-      <select value={exploded ? 'exploded' : frame.stepIndex} onChange={(event) => {
-        const value = event.target.value;
-        if (value === 'exploded') {
-          setPlaying(false);
-          setProgress(0);
-          setExploded(true);
-          return;
-        }
+      <select value={frame.stepIndex} onChange={(event) => {
         setExploded(false);
-        const index = Number(value);
+        const index = Number(event.target.value);
         seek(frames.findIndex(({ stepIndex }) => stepIndex === index));
       }}>
         <option value={-1}>1 · 选料</option>
         {plan.map(({ operation, target }, index) => <option value={index} key={index}>
           {index + 2} · {operation} · {target}
         </option>)}
-        <option value="exploded">爆炸图 · 原泡 → 零件</option>
       </select>
     </label>
     {exploded && <label className="routing-demo-step">
