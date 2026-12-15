@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FoamDrawing } from './foam-drawing.jsx';
+import { buildRoutingPlan } from './routing-plan.js';
 import { DataTable, SectionHeader } from './ui.jsx';
 
 const stockTypes = { measured: '实测泡体', long: '长泡', short: '标准短泡' };
@@ -24,18 +25,25 @@ function useRecords(path, active = true) {
   const [records, setRecords] = useState([]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
     api(path, { signal: controller.signal }).then((data) => {
+      if (controller.signal.aborted) return;
       setRecords(data);
       setError('');
+      setLoaded(true);
     }).catch((issue) => {
       if (!controller.signal.aborted) setError(issue.message);
     });
     return () => controller.abort();
   }, [path, active, revision]);
-  return [records, error, () => setRevision((value) => value + 1)];
+  return [records, error, () => setRevision((value) => value + 1), loaded];
+}
+
+function stockSize(item) {
+  return dimensions.map((name) => item[name]).join(' × ');
 }
 
 function OrderTable({ lines }) {
@@ -187,10 +195,140 @@ export function Materials({ active }) {
     </form>
     {stock.length ? <DataTable headers={['编号', '材质', '类型', '长 × 宽 × 高 (mm)', '块数', '操作']}
       rows={stock.map((item) => [
-        item.code, item.material, stockTypes[item.kind], dimensions.map((name) => item[name]).join(' × '), item.quantity,
+        item.code, item.material, stockTypes[item.kind], stockSize(item), item.quantity,
         <div className="actions"><button type="button" disabled={busy} onClick={() => setEditing(item)}>编辑</button>
           <button type="button" disabled={busy} onClick={() => remove(item)}>删除</button></div>,
       ])} /> : <p>暂无物料。</p>}
+  </section>;
+}
+
+export function Routing({ active }) {
+  const [stock, loadError, refresh, loaded] = useRecords('/stock', active);
+  const [jobs, jobsError, refreshJobs, jobsLoaded] = useRecords('/nesting/jobs', active);
+  const [jobId, setJobId] = useState('');
+  const [foamIndex, setFoamIndex] = useState('');
+  const [upright, setUpright] = useState(false);
+  const [plan, setPlan] = useState(null);
+  const [job, jobError, retryJob] = useRecords('/nesting/jobs/' + jobId, active && Boolean(jobId));
+  const [material, setMaterial] = useState('');
+  const [size, setSize] = useState('');
+  const [code, setCode] = useState('');
+
+  const completed = jobs.filter(({ status }) => status === 'done');
+  const result = job.id === Number(jobId) ? job.result : null;
+  const foams = result?.flatMap(({ foams }) => foams.filter(({ sections }) => (
+    sections.some(({ layers }) => layers.some(({ parts }) => parts.length))
+  ))) ?? [];
+  const foam = foamIndex === '' ? null : foams[Number(foamIndex)];
+  const available = stock.filter((item) => item.quantity > 0 && (
+    !foam || (item.material === foam.material && dimensions.every((name) => item[name] === foam[name]))
+  ));
+  const materials = [...new Set(available.map((item) => item.material))];
+  const byMaterial = available.filter((item) => item.material === material);
+  const sizes = [...new Set(byMaterial.map(stockSize))];
+  const bySize = byMaterial.filter((item) => stockSize(item) === size);
+  const selected = bySize.find((item) => item.code === code);
+
+  function clearStockSelection() {
+    setMaterial('');
+    setSize('');
+    setCode('');
+  }
+
+  const picker = <details className="routing-picker">
+    <summary>{selected ? '更换物料' : '选择库存物料'}</summary>
+    {loadError ? <>
+      <Messages error={'读取物料失败：' + loadError} />
+      <button type="button" className="button secondary" onClick={refresh}>重新读取物料</button>
+    </> : <>
+      <div className="grid-form">
+        <label>材质<select value={materials.includes(material) ? material : ''} disabled={!materials.length} onChange={(event) => {
+          setMaterial(event.target.value);
+          setSize('');
+          setCode('');
+        }}>
+          <option value="">请选择材质</option>
+          {materials.map((name) => <option key={name}>{name}</option>)}
+        </select></label>
+        <label>尺寸（长 × 宽 × 高，mm）<select value={sizes.includes(size) ? size : ''} disabled={!sizes.length} onChange={(event) => {
+          setSize(event.target.value);
+          setCode('');
+        }}>
+          <option value="">请选择尺寸</option>
+          {sizes.map((value) => <option key={value}>{value}</option>)}
+        </select></label>
+        <label>物料编号<select value={selected?.code ?? ''} disabled={!bySize.length} onChange={(event) => setCode(event.target.value)}>
+          <option value="">请选择物料</option>
+          {bySize.map((item) => <option key={item.code} value={item.code}>
+            {item.code} · {stockTypes[item.kind]} · 可用 {item.quantity} 块
+          </option>)}
+        </select></label>
+      </div>
+      {!loaded && <p role="status">正在读取物料…</p>}
+      {loaded && !available.length && <p role="status">{foam ? '没有与排料泡体同材质、同尺寸的可用库存。' : '暂无可用库存。可在「物料管理」录入泡体。'}</p>}
+    </>}
+  </details>;
+
+  const handoff = <output>{selected ? <>
+    {selected.code} · {selected.material}<br />
+    {stockSize(selected)} mm · 可用 {selected.quantity} 块
+  </> : foam ? <>待选料 · {foam.material}<br />{stockSize(foam)} mm</> : '待选料'}</output>;
+
+  return <section className="report-section">
+    <SectionHeader title="加工工序" />
+    <form className="grid-form" onSubmit={(event) => {
+      event.preventDefault();
+      if (foam) setPlan(buildRoutingPlan(foam, upright));
+    }}>
+      <label>排料结果<select value={jobId} disabled={!completed.length} onChange={(event) => {
+        setJobId(event.target.value);
+        setFoamIndex('');
+        setPlan(null);
+        clearStockSelection();
+      }}>
+        <option value="">请选择已完成的排料任务</option>
+        {completed.map(({ id, mode, batch_id }) => <option key={id} value={id}>#{id} · {mode} · 订单批次 #{batch_id}</option>)}
+      </select></label>
+      <label>排料泡体<select value={foamIndex} disabled={!foams.length} onChange={(event) => {
+        setFoamIndex(event.target.value);
+        setPlan(null);
+        clearStockSelection();
+      }}>
+        <option value="">请选择泡体</option>
+        {foams.map((item, index) => <option key={index} value={index}>
+          {item.material} · {item.code} · 第 {item.copy} 块 · {stockSize(item)} mm
+        </option>)}
+      </select></label>
+      <label className="check"><input type="checkbox" checked={upright} onChange={(event) => {
+        setUpright(event.target.checked);
+        setPlan(null);
+      }} />原泡站立上料</label>
+      <div className="actions"><button className="button" disabled={!foam}>生成加工工序</button></div>
+    </form>
+    {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
+    {jobsError && <button type="button" className="button secondary" onClick={refreshJobs}>重新读取排料任务</button>}
+    {!jobsError && !jobsLoaded && <Messages message="正在读取排料任务…" />}
+    {jobsLoaded && !jobsError && !completed.length && <Messages message="暂无已完成的排料任务。" />}
+    {jobId && jobError && <>
+      <Messages error={'读取排料结果失败：' + jobError} />
+      <button type="button" className="button secondary" onClick={retryJob}>重新读取排料结果</button>
+    </>}
+    {jobId && !jobError && !result && <Messages message="正在读取排料结果…" />}
+    {result && !foams.length && <Messages message="所选结果没有排入零件的泡体。" />}
+    {plan && <>
+      <p className="routing-plan-note">工序预览 · X 沿泡棉运动方向，Y 沿宽度方向，Z 从泡体底部计。投产前需复核刀缝和机台可达性。</p>
+      <DataTable headers={['工序', '对象', '加工方式', '交接输出', '回退']} rows={[
+        ['选料', '原泡', picker, handoff, '—'],
+        ...plan.map(({ operation, target, instructions, lines, output }) => [
+          operation, target, <>
+            {instructions}
+            {lines && <details className="routing-cut-lines"><summary>{lines.length} 刀 · 查看位置</summary>
+              <ol>{lines.map((line, index) => <li key={index}>{line}</li>)}</ol>
+            </details>}
+          </>, output, operation.startsWith('立切') || operation === '片切' ? '可回退' : '—',
+        ]),
+      ]} />
+    </>}
   </section>;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { OrderImport, Materials, Nesting } from './workspace.jsx';
+import { OrderImport, Materials, Nesting, Routing } from './workspace.jsx';
 import { DataTable, SectionHeader } from './ui.jsx';
 import './style.css';
 
@@ -11,20 +11,6 @@ const modules = [
   ['routing', '工序'],
   ['production', '生产'],
 ];
-
-function Routing() {
-  return (
-    <section className="report-section">
-      <SectionHeader title="切割工序"><span className="sample">示例 · B01 / R01</span></SectionHeader>
-      <DataTable headers={['工序', '作业', '输入', '交接输出']} rows={[
-        ['10', '分宽', '原泡 B01', '1 区与 2 区'],
-        ['20', '分区翻转', '2 区原泡', '放倒后的 2 区'],
-        ['30', '片切', '两个分区', '按厚度分组的片材'],
-        ['40', '立切', '片材与逐层排图', '成品及片内边角'],
-      ]} />
-    </section>
-  );
-}
 
 function Production() {
   return (
@@ -65,7 +51,7 @@ function App() {
         <div hidden={active !== 'orders'}><OrderImport /></div>
         <div hidden={active !== 'materials'}><Materials active={active === 'materials'} /></div>
         <div hidden={active !== 'nesting'}><Nesting active={active === 'nesting'} /></div>
-        <div hidden={active !== 'routing'}><Routing /></div>
+        <div hidden={active !== 'routing'}><Routing active={active === 'routing'} /></div>
         <div hidden={active !== 'production'}><Production /></div>
       </main>
     </div>

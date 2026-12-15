@@ -97,6 +97,15 @@ tbody th { color: var(--teal); }
 .stored > label { max-width: 360px; margin: 8px 0 12px; }
 .stored > h3 { margin: 16px 0 8px; }
 .stored p:not(.success):not(.notice) { color: var(--muted); font-size: 13px; }
+.routing-picker { min-width: 220px; white-space: normal; }
+.routing-picker summary { color: var(--teal); cursor: pointer; }
+.routing-picker[open] summary { margin-bottom: 8px; }
+.routing-picker .grid-form { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 8px; }
+.routing-picker p[role='status'] { margin-top: 8px; color: var(--muted); }
+.routing-plan-note { margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.routing-cut-lines { margin-top: 4px; }
+.routing-cut-lines summary { color: var(--teal); cursor: pointer; }
+.routing-cut-lines ol { margin: 5px 0 0; padding-left: 24px; }
 .success { padding: 8px 12px; margin-bottom: 10px; background: var(--mint); color: var(--teal); font-size: 13px; }
 .drawing { margin: 12px 0; }
 .drawing svg { width: 100%; max-height: 470px; min-height: 180px; background: var(--stripe); }
