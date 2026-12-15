@@ -14,28 +14,73 @@ class Pattern:
     counts: Counter
 
 
+def rectangular_blocks(lines, indices, length, width, limit=500):
+    by_size = {}
+    for index in indices:
+        line = lines[index]
+        size = tuple(sorted((line["length_mm"], line["width_mm"])))
+        by_size.setdefault(size, []).append(index)
+
+    for (short, long), orders in by_size.items():
+        remaining = min(limit, sum(lines[index]["quantity"] for index in orders))
+        candidates = []
+        for a, b in {(short, long), (long, short)}:
+            for columns in range(1, min(length // a, remaining) + 1):
+                rows = min(width // b, remaining // columns)
+                if rows:
+                    candidates.append((rows * columns, a, b, columns, rows))
+        if not candidates:
+            continue
+        count, a, b, columns, rows = max(
+            candidates, key=lambda block: (block[0], -abs(block[1] * block[3] - block[2] * block[4]), block)
+        )
+        parts = []
+        for index in orders:
+            copies = min(count - len(parts), lines[index]["quantity"])
+            for position in range(len(parts), len(parts) + copies):
+                parts.append({"line": index, "x": position % columns * a, "y": position // columns * b, "l": a, "w": b})
+        yield a * columns, b * rows, parts
+
+
 def layer_pattern(lines, indices, length, width, seconds):
+    blocks = list(rectangular_blocks(lines, indices, length, width))
+    if not blocks:
+        return None
     builder = packing.InstanceBuilder()
     builder.set_objective(packing.Objective.Knapsack)
     builder.add_bin_type(length, width, copies=1)
-    for index in indices:
-        line = lines[index]
-        area = line["length_mm"] * line["width_mm"]
-        copies = min(line["quantity"], length * width // area, 500)
-        builder.add_item_type(line["length_mm"], line["width_mm"], copies=copies)
+    for block_length, block_width, _ in blocks:
+        builder.add_item_type(block_length, block_width, copies=1)
     parameters = packing.OptimizeParameters()
     parameters.time_limit = seconds
     parameters.verbosity_level = 0
     solution = packing.optimize(builder.build(), parameters).solution
     if not solution.number_of_different_bins() or not solution.feasible():
         return None
-    parts = [
-        {"line": indices[node.item_type_id], "x": node.l, "y": node.b,
-         "l": node.r - node.l, "w": node.t - node.b}
-        for node in solution.bin(0).nodes if node.f >= 0 and node.item_type_id >= 0
-    ]
+    parts = []
+    for node in solution.bin(0).nodes:
+        if node.f < 0 or node.item_type_id < 0:
+            continue
+        block_length, block_width, block_parts = blocks[node.item_type_id]
+        rotated = (node.r - node.l, node.t - node.b) != (block_length, block_width)
+        for part in block_parts:
+            x, y, a, b = (part[key] for key in ("x", "y", "l", "w"))
+            if rotated:
+                x, y, a, b = y, block_length - x - a, b, a
+            parts.append({"line": part["line"], "x": node.l + x, "y": node.b + y, "l": a, "w": b})
     if parts:
+        align_right(parts, length)
         return Pattern(lines[indices[0]]["height_mm"], parts, Counter(part["line"] for part in parts))
+
+
+def align_right(parts, length):
+    left = min(part["x"] for part in parts)
+    right = max(part["x"] + part["l"] for part in parts)
+    if sum((2 * part["x"] + part["l"] - left - right) * part["l"] * part["w"] for part in parts) < 0:
+        for part in parts:
+            part["x"] = left + right - part["x"] - part["l"]
+    for part in parts:
+        part["x"] += length - right
 
 
 def solve_material(material, lines, stock, options, stop):
@@ -76,16 +121,17 @@ def solve_material(material, lines, stock, options, stop):
                     if signature not in seen:
                         result.append(patt)
                         seen.add(signature)
-            # A single-piece layer lets the model finish an odd remainder.
+            # Small regular blocks fill remainders without splitting individual order lines.
             for index in fitting:
                 if stop.is_set() or monotonic() >= planning_deadline:
                     break
-                if ((index, 1),) in seen:
-                    continue
-                a, b = lines[index]["length_mm"], lines[index]["width_mm"]
-                if a > length or b > width:
-                    a, b = b, a
-                result.append(Pattern(thickness, [{"line": index, "x": 0, "y": 0, "l": a, "w": b}], Counter({index: 1})))
+                for limit in range(1, min(12, lines[index]["quantity"]) + 1):
+                    _, _, parts = next(rectangular_blocks(lines, [index], length, width, limit))
+                    signature = ((index, len(parts)),)
+                    if signature not in seen:
+                        align_right(parts, length)
+                        result.append(Pattern(thickness, parts, Counter({index: len(parts)})))
+                        seen.add(signature)
         cache[key] = result
         return result
 

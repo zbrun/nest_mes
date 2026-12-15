@@ -1,48 +1,113 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 
 const colors = ['#87cbc0', '#e4cb91', '#a7c8de', '#c8b5dc', '#bace94'];
 const initialAngle = { yaw: Math.PI / 4, pitch: Math.PI / 6 };
 
 function Foam3D({ size, parts, angle, zoom = 1, pointer }) {
   const [l, w, h] = size;
-  const { yaw, pitch } = angle;
-  const corners = [[0, 0], [l, 0], [l, w], [0, w]];
-  const radius = Math.hypot(l, w, h) * 0.55 / zoom;
-  const depth = (x, y) => (x - l / 2) * Math.sin(yaw) + (y - w / 2) * Math.cos(yaw);
-  function project([x, y, z]) {
-    return [(x - l / 2) * Math.cos(yaw) - (y - w / 2) * Math.sin(yaw),
-      depth(x, y) * Math.sin(pitch) - (z - h / 2) * Math.cos(pitch)].join(',');
-  }
+  const host = useRef(null);
+  const draw = useRef(null);
+  const view = useRef({ angle, zoom });
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    view.current = { angle, zoom };
+    draw.current?.();
+  }, [angle, zoom]);
 
-  const faces = parts.flatMap((part, index) => {
-    const footprint = [[part.x, part.y], [part.x + part.l, part.y],
-      [part.x + part.l, part.y + part.w], [part.x, part.y + part.w]];
-    const centerDepth = depth(part.x + part.l / 2, part.y + part.w / 2);
-    const top = footprint.map(([x, y]) => [x, y, part.top]);
-    const faces = [{ points: top, depth: centerDepth, z: part.top, side: false }];
-    footprint.forEach(([x, y], i) => {
-      const [nx, ny] = footprint[(i + 1) % 4];
-      const sideDepth = depth((x + nx) / 2, (y + ny) / 2);
-      if (sideDepth > centerDepth) faces.push({
-        points: [[x, y, part.z], [nx, ny, part.z], [nx, ny, part.top], [x, y, part.top]],
-        depth: sideDepth, z: (part.z + part.top) / 2, side: true,
-      });
+  useEffect(() => {
+    const element = host.current;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      setUnavailable(true);
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor('#f1f6f7');
+    element.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const extent = Math.hypot(l, w, h);
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, extent / 100, extent * 6);
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const material = new THREE.MeshLambertMaterial();
+    const block = new THREE.InstancedMesh(geometry, material, parts.length);
+    const matrix = new THREE.Matrix4();
+    const unitEdges = new THREE.EdgesGeometry(geometry);
+    const corners = unitEdges.getAttribute('position');
+    const vertices = new Float32Array(parts.length * corners.count * 3);
+    const point = new THREE.Vector3();
+    for (const [index, part] of parts.entries()) {
+      matrix.makeScale(part.l, part.top - part.z, part.w);
+      matrix.setPosition(part.x + part.l / 2 - l / 2, (part.top + part.z) / 2 - h / 2,
+        part.y + part.w / 2 - w / 2);
+      block.setMatrixAt(index, matrix);
+      block.setColorAt(index, new THREE.Color(part.fill));
+      for (let vertex = 0; vertex < corners.count; vertex += 1) {
+        point.fromBufferAttribute(corners, vertex).applyMatrix4(matrix);
+        point.toArray(vertices, (index * corners.count + vertex) * 3);
+      }
+    }
+    scene.add(block);
+    const seams = new THREE.BufferGeometry();
+    seams.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    const foam = new THREE.BoxGeometry(l, h, w);
+    const edges = new THREE.EdgesGeometry(foam);
+    const outline = new THREE.LineBasicMaterial({ color: '#315968' });
+    const seamMaterial = new THREE.LineBasicMaterial({ color: '#426776', transparent: true, opacity: 0.65 });
+    scene.add(new THREE.LineSegments(seams, seamMaterial));
+    scene.add(new THREE.LineSegments(edges, outline));
+    const light = new THREE.DirectionalLight(0xffffff, 1.85);
+    light.position.set(1, 3, 2);
+    scene.add(light, new THREE.AmbientLight(0xffffff, 1.25));
+
+    draw.current = () => {
+      if (!element.clientWidth || !element.clientHeight) return;
+      const { angle, zoom } = view.current;
+      const { yaw, pitch } = angle;
+      const aspect = element.clientWidth / element.clientHeight;
+      const halfHeight = extent * 0.55 / (zoom * Math.min(1, aspect));
+      camera.left = -halfHeight * aspect;
+      camera.right = halfHeight * aspect;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
+      camera.updateProjectionMatrix();
+      camera.position.set(
+        extent * 2 * Math.cos(pitch) * Math.sin(yaw),
+        extent * 2 * Math.sin(pitch),
+        extent * 2 * Math.cos(pitch) * Math.cos(yaw),
+      );
+      camera.lookAt(0, 0, 0);
+      renderer.render(scene, camera);
+    };
+    const observer = new ResizeObserver(() => {
+      if (!element.clientWidth || !element.clientHeight) return;
+      renderer.setSize(element.clientWidth, element.clientHeight, false);
+      draw.current();
     });
-    return faces.map((face, i) => ({ ...face, key: index + '/' + i, part }));
-  }).sort((a, b) => (a.depth - b.depth) * Math.cos(pitch) + (a.z - b.z) * Math.sin(pitch));
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      draw.current = null;
+      block.dispose();
+      geometry.dispose();
+      unitEdges.dispose();
+      seams.dispose();
+      seamMaterial.dispose();
+      material.dispose();
+      foam.dispose();
+      edges.dispose();
+      outline.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    };
+  }, [l, w, h, parts]);
 
-  return <svg {...pointer} role="img" aria-label="泡体 3D 排料图" viewBox={[-radius, -radius, 2 * radius, 2 * radius].join(' ')}>
-    {faces.map(({ points, key, part, side }) => <polygon key={key} points={points.map(project).join(' ')}
-      fill={part.fill} fillOpacity={side ? 0.78 : 1} stroke="#315968" vectorEffect="non-scaling-stroke" strokeWidth="0.7">
-      <title>{part.order_no} · {part.l} × {part.w} mm</title>
-    </polygon>)}
-    <g fill="none" stroke="#315968" strokeDasharray={Math.hypot(l, w, h) / 100} strokeOpacity="0.65">
-      {[0, h].map((z) => <polygon key={z} vectorEffect="non-scaling-stroke"
-        points={corners.map(([x, y]) => project([x, y, z])).join(' ')} />)}
-      {corners.map(([x, y]) => <polyline key={x + '/' + y} vectorEffect="non-scaling-stroke"
-        points={[[x, y, 0], [x, y, h]].map(project).join(' ')} />)}
-    </g>
-  </svg>;
+  return <div {...pointer} className="foam-model" role="img" aria-label="泡体 3D 排料图" ref={host}>
+    {unavailable && <p>当前浏览器无法使用 WebGL，可查看右侧三视图。</p>}
+  </div>;
 }
 
 function Orthographic({ title, extent, parts }) {
@@ -70,9 +135,10 @@ export function FoamDrawing({ foam }) {
   const layer = layers[selection];
   const size = [foam.length_mm, foam.width_mm, foam.height_mm];
   const [l, w, h] = size;
-  const parts = layers.flatMap((group, index) => group.parts.map((part) => ({
-    ...part, z: group.z, top: group.z + group.repeat * group.thickness, fill: colors[index % colors.length],
-  })));
+  const parts = useMemo(() => foam.sections.flatMap((section) => section.layers).flatMap((group, index) =>
+    group.parts.map((part) => ({
+      ...part, z: group.z, top: group.z + group.repeat * group.thickness, fill: colors[index % colors.length],
+    }))), [foam]);
   const front = [...parts].sort((a, b) => b.y - a.y).map((part) => ({
     ...part, y: h - part.top, w: part.top - part.z,
   }));
@@ -81,7 +147,7 @@ export function FoamDrawing({ foam }) {
   }));
   const changeZoom = (delta) => setZoom((value) => Math.min(4, Math.max(0.6, value * delta)));
   const turn = (dx, dy) => setAngle((value) => ({
-    yaw: (value.yaw + dx) % (Math.PI * 2), pitch: Math.max(0, Math.min(Math.PI / 2, value.pitch + dy)),
+    yaw: (value.yaw + dx) % (Math.PI * 2), pitch: Math.max(0, Math.min(Math.PI / 2 - 0.01, value.pitch + dy)),
   }));
   const pointer = {
     onPointerDown(event) {
