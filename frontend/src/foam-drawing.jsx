@@ -1,15 +1,17 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const colors = ['#87cbc0', '#e4cb91', '#a7c8de', '#c8b5dc', '#bace94'];
 const initialAngle = { yaw: Math.PI / 4, pitch: Math.PI / 6 };
 
-export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
+export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, orbit, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
   const [l, w, h] = size;
   const host = useRef(null);
   const draw = useRef(null);
   const update = useRef(null);
   const view = useRef({ angle, zoom });
+  const orbitView = useRef(null);
   const displayedRotation = useRef(rotation);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
@@ -50,6 +52,35 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
     const scene = new THREE.Scene();
     const extent = Math.hypot(l, w, h);
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, extent / 100, extent * 6);
+    function positionCamera({ yaw, pitch }) {
+      camera.position.set(
+        extent * 2 * Math.cos(pitch) * Math.sin(yaw),
+        extent * 2 * Math.sin(pitch),
+        extent * 2 * Math.cos(pitch) * Math.cos(yaw),
+      );
+      camera.lookAt(0, 0, 0);
+    }
+
+    let controls;
+    function updateOrbit() {
+      orbitView.current = { direction: camera.position.clone().normalize(), zoom: camera.zoom };
+      draw.current?.();
+    }
+    if (orbit) {
+      positionCamera(initialAngle);
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enablePan = false;
+      controls.minZoom = 0.6;
+      controls.maxZoom = 4;
+      controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+      if (orbitView.current) {
+        camera.position.copy(orbitView.current.direction).multiplyScalar(extent * 2);
+        camera.zoom = orbitView.current.zoom;
+        controls.update();
+      }
+      controls.addEventListener('change', updateOrbit);
+      orbit.current = controls;
+    }
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const material = new THREE.MeshLambertMaterial();
     const matrix = new THREE.Matrix4();
@@ -110,20 +141,14 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
     draw.current = () => {
       if (!element.clientWidth || !element.clientHeight) return;
       const { angle, zoom } = view.current;
-      const { yaw, pitch } = angle;
       const aspect = element.clientWidth / element.clientHeight;
-      const halfHeight = extent * 0.55 / (zoom * Math.min(1, aspect));
+      const halfHeight = extent * 0.55 / ((controls ? 1 : zoom) * Math.min(1, aspect));
       camera.left = -halfHeight * aspect;
       camera.right = halfHeight * aspect;
       camera.top = halfHeight;
       camera.bottom = -halfHeight;
       camera.updateProjectionMatrix();
-      camera.position.set(
-        extent * 2 * Math.cos(pitch) * Math.sin(yaw),
-        extent * 2 * Math.sin(pitch),
-        extent * 2 * Math.cos(pitch) * Math.cos(yaw),
-      );
-      camera.lookAt(0, 0, 0);
+      if (!controls) positionCamera(angle);
       model.rotation.x = displayedRotation.current;
       renderer.render(scene, camera);
     };
@@ -135,6 +160,11 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
     observer.observe(element);
     return () => {
       observer.disconnect();
+      if (controls) {
+        controls.removeEventListener('change', updateOrbit);
+        controls.dispose();
+        orbit.current = null;
+      }
       draw.current = null;
       update.current = null;
       clearShapes();
@@ -150,10 +180,10 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [l, w, h]);
+  }, [l, w, h, orbit]);
   useEffect(() => {
     update.current?.(parts, plane);
-  }, [l, w, h, parts, plane]);
+  }, [l, w, h, parts, plane, orbit]);
 
   return <div {...pointer} className="foam-model" role="img" aria-label={label} ref={host}>
     {unavailable && <p>{fallback}</p>}

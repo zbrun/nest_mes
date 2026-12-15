@@ -27,26 +27,30 @@ function planeCorners({ axis, position, min, max }, origin) {
 
 export function routingFrames(plan) {
   return [
-    { stepIndex: -1, cutIndex: 0 },
-    ...plan.flatMap((step, stepIndex) => Array.from(
-      { length: step.preview?.cuts?.length || 1 }, (_, cutIndex) => ({ stepIndex, cutIndex }),
-    )),
+    { stepIndex: -1, previewIndex: 0, cutIndex: 0 },
+    ...plan.flatMap((step, stepIndex) => (step.previews ?? [{}]).flatMap((preview, previewIndex) => (
+      Array.from({ length: preview.cuts?.length || 1 }, (_, cutIndex) => ({ stepIndex, previewIndex, cutIndex }))
+    ))),
   ];
 }
 
-export function routingPicture(foam, plan, { stepIndex, cutIndex }) {
-  const step = plan[stepIndex];
-  const zoomed = step?.preview?.region;
+export function routingPicture(foam, plan, { stepIndex, previewIndex, cutIndex }) {
+  const current = plan[stepIndex]?.previews?.[previewIndex];
+  const zoomed = current?.region;
   const region = zoomed ?? { min: [0, 0, 0], max: [foam.length_mm, foam.width_mm, foam.height_mm] };
   const size = region.max.map((value, axis) => value - region.min[axis]);
-  const currentCut = step?.preview?.cuts?.[cutIndex];
+  const currentCut = current?.cuts?.[cutIndex];
   let blocks = [region];
   if (zoomed) {
     for (let index = 0; index <= stepIndex; index++) {
-      const preview = plan[index].preview;
-      if (preview?.region !== zoomed || !preview.cuts) continue;
-      const cuts = index === stepIndex ? preview.cuts.slice(0, cutIndex + 1) : preview.cuts;
-      for (const cut of cuts) blocks = splitBlocks(blocks, cut);
+      const previews = plan[index].previews ?? [];
+      const last = index === stepIndex ? previewIndex : previews.length - 1;
+      for (let position = 0; position <= last; position++) {
+        const preview = previews[position];
+        if (preview.region !== zoomed || !preview.cuts) continue;
+        const cuts = preview === current ? preview.cuts.slice(0, cutIndex + 1) : preview.cuts;
+        for (const cut of cuts) blocks = splitBlocks(blocks, cut);
+      }
     }
   }
   const parts = blocks.map(({ min, max }, index) => {

@@ -108,6 +108,8 @@ tbody th { color: var(--teal); }
 .routing-demo-header .button:disabled { cursor: default; }
 .routing-demo-step { display: grid; gap: 5px; max-width: 430px; margin: 0 12px 12px; color: var(--muted); font-size: 13px; }
 .routing-demo .foam-model { height: clamp(235px, 33vw, 385px); background: var(--stripe); }
+.routing-demo canvas { cursor: grab; }
+.routing-demo canvas:active { cursor: grabbing; }
 .routing-cut-lines { margin-top: 4px; }
 .routing-cut-lines summary { color: var(--teal); cursor: pointer; }
 .routing-cut-lines ol { margin: 5px 0 0; padding-left: 24px; }

@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Foam3D } from './foam-drawing.jsx';
 import { routingFrames, routingPicture } from './routing-preview.js';
 
 export function RoutingDemo({ active, foam, plan }) {
   const [frameIndex, setFrameIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [turns, setTurns] = useState(0);
+  const cameraControls = useRef(null);
   const frames = useMemo(() => routingFrames(plan), [plan]);
   const last = frames.length - 1;
   const frame = frames[frameIndex];
   const step = plan[frame.stepIndex];
   const picture = useMemo(() => routingPicture(foam, plan, frame), [foam, plan, frame]);
-  const cuts = step?.preview?.cuts;
+  const preview = step?.previews?.[frame.previewIndex];
+  const cuts = preview?.cuts;
 
   useEffect(() => {
     if (!active || !playing || frameIndex >= last) return;
@@ -37,7 +38,8 @@ export function RoutingDemo({ active, foam, plan }) {
           setPlaying(!playing);
         }}>{playing ? '暂停' : frameIndex === last ? '重播' : '播放'}</button>
         <button type="button" className="button secondary" disabled={frameIndex === last} onClick={() => seek(frameIndex + 1)}>下一个动作</button>
-        <button type="button" className="button secondary" onClick={() => setTurns((value) => (value + 1) % 4)}>旋转视角</button>
+        <button type="button" className="button secondary" onClick={() => cameraControls.current?.rotateLeft(Math.PI / 2)}>旋转视角</button>
+        <button type="button" className="button secondary" onClick={() => cameraControls.current?.reset()}>复位视角</button>
       </div>
     </div>
     <label className="routing-demo-step">演示工序
@@ -51,8 +53,8 @@ export function RoutingDemo({ active, foam, plan }) {
         </option>)}
       </select>
     </label>
-    <Foam3D {...picture} angle={{ yaw: Math.PI / 4 + turns * Math.PI / 2, pitch: Math.PI / 6 }}
-      label={step ? `3D 示意图，${step.operation}，${step.target}` : '3D 示意图，待加工原泡'}
+    <Foam3D {...picture} orbit={cameraControls}
+      label={step ? `3D 示意图，${step.operation}，${preview?.target ?? step.target}` : '3D 示意图，待加工原泡'}
       fallback="当前浏览器无法使用 WebGL，可在下方查看工序和切割位置。" />
   </section>;
 }

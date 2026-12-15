@@ -208,7 +208,6 @@ export function Routing({ active }) {
   const [jobs, jobsError, refreshJobs, jobsLoaded] = useRecords('/nesting/jobs', active);
   const [jobId, setJobId] = useState('');
   const [foamIndex, setFoamIndex] = useState('');
-  const [upright, setUpright] = useState(false);
   const [plan, setPlan] = useState(null);
   const [job, jobError, retryJob] = useRecords('/nesting/jobs/' + jobId, active && Boolean(jobId));
   const [material, setMaterial] = useState('');
@@ -279,7 +278,7 @@ export function Routing({ active }) {
     <SectionHeader title="加工工序" />
     <form className="grid-form" onSubmit={(event) => {
       event.preventDefault();
-      if (foam) setPlan((current) => current ?? buildRoutingPlan(foam, upright));
+      if (foam) setPlan((current) => current ?? buildRoutingPlan(foam, false));
     }}>
       <label>排料结果<select value={jobId} disabled={!completed.length} onChange={(event) => {
         setJobId(event.target.value);
@@ -300,10 +299,6 @@ export function Routing({ active }) {
           {item.material} · {item.code} · 第 {item.copy} 块 · {stockSize(item)} mm
         </option>)}
       </select></label>
-      <label className="check"><input type="checkbox" checked={upright} onChange={(event) => {
-        setUpright(event.target.checked);
-        setPlan(null);
-      }} />原泡站立上料</label>
       <div className="actions"><button className="button" disabled={!foam}>生成加工工序</button></div>
     </form>
     {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
