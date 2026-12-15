@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FoamDrawing } from './foam-drawing.jsx';
+import { RoutingDemo } from './routing-demo.jsx';
 import { buildRoutingPlan } from './routing-plan.js';
 import { DataTable, SectionHeader } from './ui.jsx';
 
@@ -278,7 +279,7 @@ export function Routing({ active }) {
     <SectionHeader title="加工工序" />
     <form className="grid-form" onSubmit={(event) => {
       event.preventDefault();
-      if (foam) setPlan(buildRoutingPlan(foam, upright));
+      if (foam) setPlan((current) => current ?? buildRoutingPlan(foam, upright));
     }}>
       <label>排料结果<select value={jobId} disabled={!completed.length} onChange={(event) => {
         setJobId(event.target.value);
@@ -316,7 +317,7 @@ export function Routing({ active }) {
     {jobId && !jobError && !result && <Messages message="正在读取排料结果…" />}
     {result && !foams.length && <Messages message="所选结果没有排入零件的泡体。" />}
     {plan && <>
-      <p className="routing-plan-note">工序预览 · X 沿泡棉运动方向，Y 沿宽度方向，Z 从泡体底部计。投产前需复核刀缝和机台可达性。</p>
+      <RoutingDemo active={active} foam={foam} plan={plan} />
       <DataTable headers={['工序', '对象', '加工方式', '交接输出', '回退']} rows={[
         ['选料', '原泡', picker, handoff, '—'],
         ...plan.map(({ operation, target, instructions, lines, output }) => [

@@ -4,16 +4,36 @@ import * as THREE from 'three';
 const colors = ['#87cbc0', '#e4cb91', '#a7c8de', '#c8b5dc', '#bace94'];
 const initialAngle = { yaw: Math.PI / 4, pitch: Math.PI / 6 };
 
-function Foam3D({ size, parts, angle, zoom = 1, pointer }) {
+export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
   const [l, w, h] = size;
   const host = useRef(null);
   const draw = useRef(null);
+  const update = useRef(null);
   const view = useRef({ angle, zoom });
+  const displayedRotation = useRef(rotation);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     view.current = { angle, zoom };
     draw.current?.();
   }, [angle, zoom]);
+  useEffect(() => {
+    const start = displayedRotation.current;
+    if (start === rotation || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      displayedRotation.current = rotation;
+      draw.current?.();
+      return;
+    }
+    const begun = performance.now();
+    let frame;
+    function move(now) {
+      const progress = Math.min(1, (now - begun) / 540);
+      displayedRotation.current = start + (rotation - start) * (1 - (1 - progress) ** 3);
+      draw.current?.();
+      if (progress < 1) frame = requestAnimationFrame(move);
+    }
+    frame = requestAnimationFrame(move);
+    return () => cancelAnimationFrame(frame);
+  }, [rotation]);
 
   useEffect(() => {
     const element = host.current;
@@ -32,32 +52,57 @@ function Foam3D({ size, parts, angle, zoom = 1, pointer }) {
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, extent / 100, extent * 6);
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const material = new THREE.MeshLambertMaterial();
-    const block = new THREE.InstancedMesh(geometry, material, parts.length);
     const matrix = new THREE.Matrix4();
     const unitEdges = new THREE.EdgesGeometry(geometry);
     const corners = unitEdges.getAttribute('position');
-    const vertices = new Float32Array(parts.length * corners.count * 3);
     const point = new THREE.Vector3();
-    for (const [index, part] of parts.entries()) {
-      matrix.makeScale(part.l, part.top - part.z, part.w);
-      matrix.setPosition(part.x + part.l / 2 - l / 2, (part.top + part.z) / 2 - h / 2,
-        part.y + part.w / 2 - w / 2);
-      block.setMatrixAt(index, matrix);
-      block.setColorAt(index, new THREE.Color(part.fill));
-      for (let vertex = 0; vertex < corners.count; vertex += 1) {
-        point.fromBufferAttribute(corners, vertex).applyMatrix4(matrix);
-        point.toArray(vertices, (index * corners.count + vertex) * 3);
-      }
-    }
-    scene.add(block);
-    const seams = new THREE.BufferGeometry();
-    seams.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    const color = new THREE.Color();
     const foam = new THREE.BoxGeometry(l, h, w);
     const edges = new THREE.EdgesGeometry(foam);
     const outline = new THREE.LineBasicMaterial({ color: '#315968' });
     const seamMaterial = new THREE.LineBasicMaterial({ color: '#426776', transparent: true, opacity: 0.65 });
-    scene.add(new THREE.LineSegments(seams, seamMaterial));
-    scene.add(new THREE.LineSegments(edges, outline));
+    const cutMaterial = new THREE.MeshBasicMaterial({ color: '#e58931', side: THREE.DoubleSide, transparent: true, opacity: 0.64, depthTest: false, depthWrite: false });
+    const model = new THREE.Group();
+    const shapes = new THREE.Group();
+    model.add(new THREE.LineSegments(edges, outline), shapes);
+    scene.add(model);
+
+    function clearShapes() {
+      for (const shape of shapes.children) {
+        if (shape.isInstancedMesh) shape.dispose();
+        else shape.geometry.dispose();
+      }
+      shapes.clear();
+    }
+
+    update.current = (boxes, planeCorners) => {
+      clearShapes();
+      const block = new THREE.InstancedMesh(geometry, material, boxes.length);
+      const vertices = new Float32Array(boxes.length * corners.count * 3);
+      for (const [index, part] of boxes.entries()) {
+        matrix.makeScale(part.l, part.top - part.z, part.w);
+        matrix.setPosition(part.x + part.l / 2 - l / 2, (part.top + part.z) / 2 - h / 2, part.y + part.w / 2 - w / 2);
+        block.setMatrixAt(index, matrix);
+        block.setColorAt(index, color.set(part.fill));
+        for (let vertex = 0; vertex < corners.count; vertex += 1) {
+          point.fromBufferAttribute(corners, vertex).applyMatrix4(matrix);
+          point.toArray(vertices, (index * corners.count + vertex) * 3);
+        }
+      }
+      const seams = new THREE.BufferGeometry();
+      seams.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+      shapes.add(block, new THREE.LineSegments(seams, seamMaterial));
+      if (planeCorners) {
+        const planeGeometry = new THREE.BufferGeometry();
+        const positions = planeCorners.flatMap(([x, y, z]) => [x - l / 2, z - h / 2, y - w / 2]);
+        planeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        planeGeometry.setIndex([0, 1, 2, 0, 2, 3]);
+        const cut = new THREE.Mesh(planeGeometry, cutMaterial);
+        cut.renderOrder = 1;
+        shapes.add(cut);
+      }
+      draw.current?.();
+    };
     const light = new THREE.DirectionalLight(0xffffff, 1.85);
     light.position.set(1, 3, 2);
     scene.add(light, new THREE.AmbientLight(0xffffff, 1.25));
@@ -79,6 +124,7 @@ function Foam3D({ size, parts, angle, zoom = 1, pointer }) {
         extent * 2 * Math.cos(pitch) * Math.cos(yaw),
       );
       camera.lookAt(0, 0, 0);
+      model.rotation.x = displayedRotation.current;
       renderer.render(scene, camera);
     };
     const observer = new ResizeObserver(() => {
@@ -90,11 +136,12 @@ function Foam3D({ size, parts, angle, zoom = 1, pointer }) {
     return () => {
       observer.disconnect();
       draw.current = null;
-      block.dispose();
+      update.current = null;
+      clearShapes();
       geometry.dispose();
       unitEdges.dispose();
-      seams.dispose();
       seamMaterial.dispose();
+      cutMaterial.dispose();
       material.dispose();
       foam.dispose();
       edges.dispose();
@@ -103,10 +150,13 @@ function Foam3D({ size, parts, angle, zoom = 1, pointer }) {
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [l, w, h, parts]);
+  }, [l, w, h]);
+  useEffect(() => {
+    update.current?.(parts, plane);
+  }, [l, w, h, parts, plane]);
 
-  return <div {...pointer} className="foam-model" role="img" aria-label="泡体 3D 排料图" ref={host}>
-    {unavailable && <p>当前浏览器无法使用 WebGL，可查看右侧三视图。</p>}
+  return <div {...pointer} className="foam-model" role="img" aria-label={label} ref={host}>
+    {unavailable && <p>{fallback}</p>}
   </div>;
 }
 

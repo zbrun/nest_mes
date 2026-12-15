@@ -102,7 +102,12 @@ tbody th { color: var(--teal); }
 .routing-picker[open] summary { margin-bottom: 8px; }
 .routing-picker .grid-form { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 8px; }
 .routing-picker p[role='status'] { margin-top: 8px; color: var(--muted); }
-.routing-plan-note { margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.routing-demo { margin-bottom: 16px; border: 1px solid var(--line); }
+.routing-demo-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.routing-demo-header h2 { font-size: 17px; }
+.routing-demo-header .button:disabled { cursor: default; }
+.routing-demo-step { display: grid; gap: 5px; max-width: 430px; margin: 0 12px 12px; color: var(--muted); font-size: 13px; }
+.routing-demo .foam-model { height: clamp(235px, 33vw, 385px); background: var(--stripe); }
 .routing-cut-lines { margin-top: 4px; }
 .routing-cut-lines summary { color: var(--teal); cursor: pointer; }
 .routing-cut-lines ol { margin: 5px 0 0; padding-left: 24px; }
