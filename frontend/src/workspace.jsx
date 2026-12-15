@@ -81,7 +81,7 @@ export function OrderImport() {
   }
 
   return <section className="report-section">
-    <SectionHeader title="订单明细" description="上传 UTF-8 CSV，按材质和长 × 宽 × 高校验后保存订单批次。">
+    <SectionHeader title="订单导入">
       <div className="actions">
         <a className="button secondary" href="./order-template.csv" download>下载模板</a>
         <label className="button upload">
@@ -105,7 +105,6 @@ export function OrderImport() {
       <OrderTable lines={preview.lines} />
     </>}
     <div className="stored">
-      <h3>已保存的订单批次</h3>
       {batch ? <>
         <label>订单批次
           <select value={batch.id} onChange={(event) => setBatchId(event.target.value)}>
@@ -171,7 +170,7 @@ export function Materials({ active }) {
   }
 
   return <section className="report-section">
-    <SectionHeader title="物料库存" description="以材质区分长泡、标准短泡和逐块登记的实测泡体。尺寸单位为 mm。" />
+    <SectionHeader title="物料库存" />
     <Messages error={error || loadError} message={message} />
     <form className="grid-form" onSubmit={save} key={editing?.code ?? revision}>
       <label>泡体或规格编号<input name="code" required maxLength="100" defaultValue={editing?.code} readOnly={Boolean(editing)} /></label>
@@ -179,7 +178,7 @@ export function Materials({ active }) {
       <label>类型<select name="kind" defaultValue={editing?.kind}>
         {Object.entries(stockTypes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
-      {dimensions.map((name, index) => <NumericField key={name} name={name} label={['长', '宽', '高'][index]} value={editing?.[name]} />)}
+      {dimensions.map((name, index) => <NumericField key={name} name={name} label={['长 (mm)', '宽 (mm)', '高 (mm)'][index]} value={editing?.[name]} />)}
       <NumericField name="quantity" label="可用块数" value={editing?.quantity ?? 1} max={100} />
       <div className="actions"><button className="button" disabled={busy}>{editing ? '保存修改' : '新增物料'}</button>
         {editing && <button type="button" className="button secondary" onClick={() => setEditing(null)}>取消</button>}
@@ -268,7 +267,6 @@ function FoamDrawing({ foam }) {
         </rect>)}
       </svg>}
     </div>
-    {layer && <p className="caption">所选层组每层 {layer.parts.length} 件，共 {layer.repeat} 层。3D 图中重复层合并显示。</p>}
   </div>;
 }
 
@@ -331,7 +329,7 @@ export function Nesting({ active }) {
   }
 
   return <section className="report-section">
-    <SectionHeader title="3D 排料任务" description="按订单材质在后台排料，计算完成后可查看各泡体排图和未排明细。" />
+    <SectionHeader title="3D 排料" />
     <Messages error={error || batchesError || stockError || jobsError} />
     {batch ? <form className="grid-form" onSubmit={start}>
       <label>订单批次<select value={batch.id} onChange={(event) => setBatchId(event.target.value)}>
@@ -379,7 +377,7 @@ function MaterialResult({ result }) {
         {result.foams.map((item, index) => <option key={index} value={index}>{item.code} · 第 {item.copy} 块</option>)}
       </select></label>
       <FoamDrawing key={selected} foam={foam} />
-    </> : <p>该材质没有生成可展示的泡体排图。</p>}
-    {result.remaining.length ? <><h3>未排明细</h3><OrderTable lines={result.remaining} /></> : <p>该材质的订单件数已全部排入。</p>}
+    </> : <p>暂无排图</p>}
+    {result.remaining.length ? <><h3>未排明细</h3><OrderTable lines={result.remaining} /></> : <p>已排完</p>}
   </div>;
 }

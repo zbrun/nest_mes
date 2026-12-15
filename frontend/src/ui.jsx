@@ -14,6 +14,6 @@ export function DataTable({ headers, rows }) {
   );
 }
 
-export function SectionHeader({ title, description, children }) {
-  return <div className="section-header"><div><h2>{title}</h2><p>{description}</p></div>{children}</div>;
+export function SectionHeader({ title, children }) {
+  return <div className="section-header"><h1>{title}</h1>{children}</div>;
 }
