@@ -1,3 +1,8 @@
+import { placementGroups } from './material-appearance.js';
+
+const blankColor = '#91a2ae';
+const scrapColor = '#cfd5d9';
+
 function splitBlocks(blocks, { axis, position, min, max }) {
   return blocks.flatMap((block) => {
     const covered = block.min.every((value, dim) => min[dim] <= value && block.max[dim] <= max[dim]);
@@ -10,46 +15,19 @@ function splitBlocks(blocks, { axis, position, min, max }) {
   });
 }
 
-function planeCorners({ axis, position, min, max }, origin) {
-  const [first, second] = [0, 1, 2].filter((dim) => dim !== axis);
-  const corner = (a, b) => {
-    const point = [...min];
-    point[axis] = position;
-    point[first] = a;
-    point[second] = b;
-    return point.map((value, dim) => value - origin[dim]);
-  };
-  return [
-    corner(min[first], min[second]), corner(max[first], min[second]),
-    corner(max[first], max[second]), corner(min[first], max[second]),
-  ];
-}
-
 export function routingFrames(plan) {
   return [
-    { stepIndex: -1, previewIndex: 0, cutIndex: 0 },
-    ...plan.flatMap((step, stepIndex) => (step.previews ?? [{}]).flatMap((preview, previewIndex) => (
-      Array.from({ length: preview.cuts?.length || 1 }, (_, cutIndex) => ({ stepIndex, previewIndex, cutIndex }))
-    ))),
+    { stepIndex: -1, previewIndex: 0 },
+    ...plan.flatMap((step, stepIndex) => Array.from(
+      { length: step.previews?.length || 1 }, (_, previewIndex) => ({ stepIndex, previewIndex }),
+    )),
   ];
 }
 
-export function explosionPieces(foam) {
-  const fills = ['#70b9a8', '#8fb8d3', '#e2bb79', '#b9a3d3', '#a7be78'];
-  let group = 0;
-  return foam.sections.flatMap(({ layers }) => layers.flatMap(({ parts, repeat, thickness, z }) => {
-    const fill = fills[group++ % fills.length];
-    return Array.from({ length: repeat }, (_, layer) => {
-      const bottom = z + layer * thickness;
-      return parts.map((part) => ({ ...part, z: bottom, top: bottom + thickness, fill }));
-    }).flat();
-  }));
-}
-
-export function explosionPicture(size, pieces, progress) {
+function spreadPieces(size, pieces) {
+  if (pieces.length < 2) return { size, parts: pieces, frameScale: 1 };
   const [l, w, h] = size;
-  if (!progress) return { size, parts: [{ x: 0, y: 0, z: 0, l, w, top: h, fill: '#70b9a8' }], frameScale: 1 };
-  const distance = progress * 0.8;
+  const distance = 0.55;
   const parts = pieces.map((part) => {
     const dz = ((part.z + part.top) / 2 - h / 2) * distance;
     return { ...part, x: part.x + (part.x + part.l / 2 - l / 2) * distance,
@@ -59,12 +37,27 @@ export function explosionPicture(size, pieces, progress) {
   return { size, parts, frameScale: 1 + distance };
 }
 
-export function routingPicture(foam, plan, { stepIndex, previewIndex, cutIndex }) {
+function blockColor({ min, max }, groups) {
+  let containsParts = false;
+  for (const { z, repeat, thickness, parts } of groups) {
+    if (min[2] >= z + repeat * thickness || max[2] <= z) continue;
+    const layer = (min[2] - z) / thickness;
+    const exactLayer = Number.isInteger(layer) && layer >= 0 && layer < repeat && max[2] - min[2] === thickness;
+    for (const { x, y, l, w, fill } of parts) {
+      if (exactLayer && min[0] === x && min[1] === y && max[0] === x + l && max[1] === y + w) {
+        return fill;
+      }
+      if (min[0] < x + l && x < max[0] && min[1] < y + w && y < max[1]) containsParts = true;
+    }
+  }
+  return containsParts ? blankColor : scrapColor;
+}
+
+export function routingPicture(foam, plan, { stepIndex, previewIndex }, groups = placementGroups(foam)) {
   const current = plan[stepIndex]?.previews?.[previewIndex];
   const zoomed = current?.region;
   const region = zoomed ?? { min: [0, 0, 0], max: [foam.length_mm, foam.width_mm, foam.height_mm] };
   const size = region.max.map((value, axis) => value - region.min[axis]);
-  const currentCut = current?.cuts?.[cutIndex];
   let blocks = [region];
   if (zoomed) {
     for (let index = 0; index <= stepIndex; index++) {
@@ -75,22 +68,22 @@ export function routingPicture(foam, plan, { stepIndex, previewIndex, cutIndex }
         if (!preview.cuts || !preview.region.min.every((value, dim) => (
           value === zoomed.min[dim] && preview.region.max[dim] === zoomed.max[dim]
         ))) continue;
-        const cuts = preview === current ? preview.cuts.slice(0, cutIndex + 1) : preview.cuts;
-        for (const cut of cuts) blocks = splitBlocks(blocks, cut);
+        for (const cut of preview.cuts) blocks = splitBlocks(blocks, cut);
       }
     }
   }
-  const parts = blocks.map(({ min, max }, index) => {
+  const parts = blocks.map((block) => {
+    const { min, max } = block;
     const gap = blocks.length > 1 ? Math.min(Math.max(...size) * 0.002, ...max.map((value, dim) => (value - min[dim]) / 4)) : 0;
     const [x, y, z] = min.map((value, dim) => value - region.min[dim] + gap);
     return {
       x, y, z, l: max[0] - min[0] - 2 * gap, w: max[1] - min[1] - 2 * gap,
-      top: max[2] - region.min[2] - gap, fill: index % 2 ? '#9bd2c4' : '#70b9a8',
+      top: max[2] - region.min[2] - gap,
+      fill: stepIndex < 0 ? blankColor : blockColor(block, groups),
     };
   });
   return {
-    size, parts,
-    plane: currentCut && planeCorners(currentCut, region.min),
+    ...spreadPieces(size, parts),
     rotation: stepIndex === -1 && plan[0]?.flip ? -Math.PI / 2 : 0,
   };
 }

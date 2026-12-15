@@ -3,12 +3,14 @@ import json
 import logging
 import os
 import sqlite3
+import subprocess
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field, StringConstraints
 
 from nesting import solve_material
@@ -26,6 +28,11 @@ CREATE TABLE IF NOT EXISTS jobs (
     mode TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
     created TEXT DEFAULT CURRENT_TIMESTAMP, input TEXT NOT NULL,
     result TEXT NOT NULL DEFAULT '[]', error TEXT
+);
+CREATE TABLE IF NOT EXISTS routing_plans (
+    id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id),
+    digest TEXT NOT NULL UNIQUE, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    material TEXT NOT NULL, stock_code TEXT NOT NULL, data TEXT NOT NULL
 );
 """
 
@@ -163,6 +170,208 @@ def read_job(job_id: int):
         if row is None:
             raise HTTPException(404, "找不到排料任务")
         return {**dict(row), "result": json.loads(row["result"])}
+
+
+class RoutingDevice(BaseModel):
+    code: Name
+    kind: Literal["GHH", "GHL"]
+    reverse_feed: bool = False
+    return_material: bool = False
+
+
+class RoutingRegion(BaseModel):
+    min: tuple[Allowance, Allowance, Allowance]
+    max: tuple[Millimeters, Millimeters, Millimeters]
+
+
+class RoutingCut(RoutingRegion):
+    axis: Literal[0, 1, 2]
+    position: Millimeters
+
+
+class RoutingPreview(BaseModel):
+    region: RoutingRegion
+    target: str | None = None
+    cuts: list[RoutingCut] | None = None
+
+
+class RoutingStep(BaseModel):
+    operation: Literal["立切 · 横切", "立切 · 竖切", "片切", "人工翻转", "人工复核", "成品交接"]
+    target: str
+    instructions: str
+    output: str
+    lines: list[str] | None = None
+    previews: list[RoutingPreview] | None = None
+    flip: bool | None = None
+
+
+class RoutingPlanCreate(BaseModel):
+    job_id: int
+    foam_index: int = Field(ge=0)
+    steps: list[RoutingStep] = Field(min_length=1)
+    devices: list[RoutingDevice] = Field(max_length=2)
+
+
+class RoutingMypxRequest(BaseModel):
+    job_id: int
+    foam_index: int = Field(ge=0)
+    step_number: int = Field(ge=1)
+    step: RoutingStep
+    device: RoutingDevice
+    preview_index: int = Field(ge=0)
+    cut_index: int = Field(ge=0, default=0)
+
+
+def routing_foam(db, job_id, foam_index):
+    row = db.execute("SELECT status, result FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if row is None or row["status"] != "done":
+        raise HTTPException(422, "请选择已完成的排料任务")
+    foams = [
+        foam for result in json.loads(row["result"]) for foam in result["foams"]
+        if any(layer["parts"] for section in foam["sections"] for layer in section["layers"])
+    ]
+    if foam_index >= len(foams):
+        raise HTTPException(422, "找不到所选的排料泡体")
+    return foams[foam_index]
+
+
+def routing_revision(row):
+    revision = dict(row)
+    snapshot = json.loads(revision.pop("data"))
+    return {**revision, **snapshot}
+
+
+@router.get("/routing/plans")
+def list_routing_plans():
+    with database() as db:
+        return [dict(row) for row in db.execute(
+            "SELECT id, job_id, created, material, stock_code FROM routing_plans ORDER BY id DESC"
+        )]
+
+
+@router.get("/routing/plans/{plan_id}")
+def read_routing_plan(plan_id: int):
+    with database() as db:
+        row = db.execute(
+            "SELECT id, job_id, created, material, stock_code, data FROM routing_plans WHERE id = ?", (plan_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "找不到已保存的工序")
+        return routing_revision(row)
+
+
+@router.post("/routing/plans")
+def save_routing_plan(request: RoutingPlanCreate):
+    if sorted(device.kind for device in request.devices) != ["GHH", "GHL"]:
+        raise HTTPException(422, "请分别配置 GHH 和 GHL")
+    if len({device.code for device in request.devices}) != len(request.devices):
+        raise HTTPException(422, "设备编号必须唯一")
+    with database() as db:
+        foam = routing_foam(db, request.job_id, request.foam_index)
+        snapshot = {**request.model_dump(mode="json", exclude_none=True), "foam": foam}
+        data = json.dumps(snapshot, ensure_ascii=False, sort_keys=True)
+        digest = hashlib.sha256(data.encode()).hexdigest()
+        db.execute(
+            "INSERT OR IGNORE INTO routing_plans(job_id, digest, material, stock_code, data) VALUES (?, ?, ?, ?, ?)",
+            (request.job_id, digest, foam["material"], foam["code"], data),
+        )
+        saved = db.execute("SELECT id, created FROM routing_plans WHERE digest = ?", (digest,)).fetchone()
+        return {**dict(saved), **snapshot}
+
+
+def inside_routing_region(region, minimum, maximum):
+    return all(low <= start < end <= high for low, start, end, high in zip(minimum, region.min, region.max, maximum))
+
+
+def mypx_geometry(foam, request):
+    operation = request.step.operation
+    previews = request.step.previews or []
+    if request.preview_index >= len(previews) or not previews[request.preview_index].cuts:
+        raise HTTPException(422, "所选工序没有切割刀位")
+    preview = previews[request.preview_index]
+    region = preview.region
+    foam_size = tuple(foam[key] for key in ("length_mm", "width_mm", "height_mm"))
+    if not inside_routing_region(region, (0, 0, 0), foam_size):
+        raise HTTPException(422, "加工范围超出排料泡体")
+    if request.device.kind == "GHH" and operation == "片切":
+        section = next((section for section in foam["sections"] if
+                        region.min == (section["x"], 0, 0) and
+                        region.max == (section["x"] + section["length"], foam_size[1], foam_size[2])), None)
+        layers = [layer for layer in section["layers"] if layer["parts"]] if section else []
+        if not layers:
+            raise HTTPException(422, "找不到对应泡段的片切层组")
+        bottom = layers[0]["z"]
+        cuts = set()
+        end = bottom
+        for layer in layers:
+            if layer["z"] != end:
+                raise HTTPException(422, "片切层组之间存在未定义的间隔")
+            cuts.update(end + n * layer["thickness"] for n in range(layer["repeat"] + 1))
+            end += layer["thickness"] * layer["repeat"]
+        cuts = {position for position in cuts if 0 < position < foam_size[2]}
+        if cuts != {cut.position for cut in preview.cuts} or any(
+            cut.axis != 2 or cut.min != region.min or cut.max != region.max for cut in preview.cuts
+        ):
+            raise HTTPException(422, "片切刀位与排料层组不一致")
+        groups = [value for layer in layers for value in (layer["thickness"], layer["repeat"])]
+        return "slice", [section["length"], *foam_size[1:], bottom, len(layers), *groups]
+    axis = {"立切 · 横切": 0, "立切 · 竖切": 1}.get(operation)
+    if request.device.kind != "GHL" or axis is None or request.cut_index >= len(preview.cuts):
+        raise HTTPException(422, "设备类型与所选切割任务不匹配")
+    cut = preview.cuts[request.cut_index]
+    if cut.axis != axis or not inside_routing_region(cut, region.min, region.max) or not cut.min[axis] < cut.position < cut.max[axis]:
+        raise HTTPException(422, "刀位超出加工范围")
+    for section in foam["sections"]:
+        for layer in section["layers"]:
+            if cut.max[2] <= layer["z"] or cut.min[2] >= layer["z"] + layer["thickness"] * layer["repeat"]:
+                continue
+            for part in layer["parts"]:
+                start = (part["x"], part["y"])
+                end = (part["x"] + part["l"], part["y"] + part["w"])
+                other = 1 - axis
+                if start[axis] < cut.position < end[axis] and start[other] < cut.max[other] and cut.min[other] < end[other]:
+                    raise HTTPException(422, "立切刀位穿过排料成品")
+    size = [high - low for low, high in zip(cut.min, cut.max)]
+    repeat = 1
+    for section in foam["sections"]:
+        if region.min[:2] != (section["x"], 0) or region.max[:2] != (section["x"] + section["length"], foam_size[1]):
+            continue
+        layer = next((layer for layer in section["layers"] if
+                      (layer["z"], layer["z"] + layer["thickness"]) == (region.min[2], region.max[2])), None)
+        if layer:
+            repeat = layer["repeat"]
+            break
+    return "vertical", [*size, axis, cut.position - cut.min[axis], repeat]
+
+
+@router.post("/routing/mypx")
+def export_routing_mypx(request: RoutingMypxRequest):
+    with database() as db:
+        foam = routing_foam(db, request.job_id, request.foam_index)
+    mode, geometry = mypx_geometry(foam, request)
+    exporter = Path(os.environ.get("NEST_MES_MYPX_EXPORTER", Path(__file__).parent / "data/mypx-native/mypx_export.exe")).resolve()
+    library_dir = Path(os.environ.get("NEST_MES_MYPX_DLL_DIR", r"C:\ASPACE\app\PintMuye"))
+    if not exporter.is_file() or not library_dir.is_dir():
+        raise HTTPException(503, "未安装牧野 MYPX 导出工具或运行库")
+    environment = {**os.environ, "PATH": f"{library_dir}{os.pathsep}{os.environ.get('PATH', '')}"}
+    with TemporaryDirectory(prefix="nest-mes-mypx-") as directory:
+        output = Path(directory) / "preview.mypx"
+        try:
+            command = subprocess.run(
+                [str(exporter), mode, str(output)], input=" ".join(map(str, geometry)) + "\n",
+                text=True, capture_output=True, timeout=10, env=environment,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.TimeoutExpired) as issue:
+            logger.warning("Native MYPX exporter failed: %s", issue)
+            raise HTTPException(502, "牧野 MYPX 导出工具未正常完成") from issue
+        if command.returncode != 0 or not output.is_file():
+            logger.warning("Native MYPX exporter returned %s for %s", command.returncode, mode)
+            raise HTTPException(422, "牧野库无法生成或回读该工序的 MYPX")
+        data = output.read_bytes()
+    device = request.device.kind
+    filename = f"nest-{request.job_id}-{request.foam_index + 1}-{request.step_number}-{request.preview_index + 1}-{request.cut_index + 1}-{device}.mypx"
+    return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 def worker(stop: Event):

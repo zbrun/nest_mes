@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { layerParts, placedParts, placementGroups } from './material-appearance.js';
 
-const colors = ['#87cbc0', '#e4cb91', '#a7c8de', '#c8b5dc', '#bace94'];
 const initialAngle = { yaw: Math.PI / 4, pitch: Math.PI / 6 };
 
 export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, orbit, frameScale = 1, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
@@ -210,21 +210,19 @@ export function FoamDrawing({ foam }) {
   const [angle, setAngle] = useState(initialAngle);
   const [zoom, setZoom] = useState(1);
   const [selection, setSelection] = useState(0);
+  const [repeatLayer, setRepeatLayer] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const layers = foam.sections.flatMap((section) => section.layers);
+  const layers = useMemo(() => placementGroups(foam), [foam]);
   const layer = layers[selection];
   const size = [foam.length_mm, foam.width_mm, foam.height_mm];
   const [l, w, h] = size;
-  const parts = useMemo(() => foam.sections.flatMap((section) => section.layers).flatMap((group, index) =>
-    group.parts.map((part) => ({
-      ...part, z: group.z, top: group.z + group.repeat * group.thickness, fill: colors[index % colors.length],
-    }))), [foam]);
-  const front = [...parts].sort((a, b) => b.y - a.y).map((part) => ({
+  const parts = useMemo(() => placedParts(layers), [layers]);
+  const front = useMemo(() => [...parts].sort((a, b) => b.y - a.y).map((part) => ({
     ...part, y: h - part.top, w: part.top - part.z,
-  }));
-  const side = [...parts].sort((a, b) => a.x - b.x).map((part) => ({
+  })), [parts, h]);
+  const side = useMemo(() => [...parts].sort((a, b) => a.x - b.x).map((part) => ({
     ...part, x: part.y, y: h - part.top, l: part.w, w: part.top - part.z,
-  }));
+  })), [parts, h]);
   const changeZoom = (delta) => setZoom((value) => Math.min(4, Math.max(0.6, value * delta)));
   const turn = (dx, dy) => setAngle((value) => ({
     yaw: (value.yaw + dx) % (Math.PI * 2), pitch: Math.max(0, Math.min(Math.PI / 2 - 0.01, value.pitch + dy)),
@@ -260,11 +258,18 @@ export function FoamDrawing({ foam }) {
         </button>
       </figure>
       <div className="foam-orthographic">
-        <label>俯视层组 <select value={selection} onChange={(event) => setSelection(Number(event.target.value))}>
-          {layers.map((group, index) => <option key={index} value={index}>第 {index + 1} 组 · Z {group.z} mm · {group.repeat} 层 × {group.thickness} mm</option>)}
-        </select></label>
+        <div className="layer-controls">
+          <label>俯视层组<select value={selection} onChange={(event) => {
+            setSelection(Number(event.target.value));
+            setRepeatLayer(0);
+          }}>
+            {layers.map((group, index) => <option key={index} value={index}>第 {index + 1} 组 · Z {group.z} mm · {group.repeat} 层 × {group.thickness} mm</option>)}
+          </select></label>
+          {layer?.repeat > 1 && <label>组内层号<input type="number" min="1" max={layer.repeat} value={repeatLayer + 1}
+            onChange={(event) => setRepeatLayer(Math.min(layer.repeat, Math.max(1, Math.trunc(Number(event.target.value)))) - 1)} /></label>}
+        </div>
         {layer && <Orthographic title="俯视图" extent={[l, w]}
-          parts={layer.parts.map((part) => ({ ...part, fill: colors[selection % colors.length] }))} />}
+          parts={layerParts(layer, repeatLayer)} />}
         <Orthographic title="正视图" extent={[l, h]} parts={front} />
         <Orthographic title="侧视图" extent={[w, h]} parts={side} />
       </div>

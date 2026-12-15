@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FoamDrawing } from './foam-drawing.jsx';
 import { RoutingDemo } from './routing-demo.jsx';
+import { defaultRoutingDevices, RoutingDevices, RoutingTask } from './routing-task.jsx';
 import { buildRoutingPlan } from './routing-plan.js';
 import { DataTable, SectionHeader } from './ui.jsx';
 
@@ -204,15 +205,20 @@ export function Materials({ active }) {
 }
 
 export function Routing({ active }) {
-  const [stock, loadError, refresh, loaded] = useRecords('/stock', active);
+  const taskDialog = useRef(null);
+  const taskDialogTitle = useId();
   const [jobs, jobsError, refreshJobs, jobsLoaded] = useRecords('/nesting/jobs', active);
+  const [saved, savedError, refreshSaved] = useRecords('/routing/plans', active);
   const [jobId, setJobId] = useState('');
   const [foamIndex, setFoamIndex] = useState('');
   const [plan, setPlan] = useState(null);
+  const [devices, setDevices] = useState(defaultRoutingDevices);
+  const [savedId, setSavedId] = useState('');
+  const [stepIndex, setStepIndex] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [message, setMessage] = useState('');
   const [job, jobError, retryJob] = useRecords('/nesting/jobs/' + jobId, active && Boolean(jobId));
-  const [material, setMaterial] = useState('');
-  const [size, setSize] = useState('');
-  const [code, setCode] = useState('');
 
   const completed = jobs.filter(({ status }) => status === 'done');
   const result = job.id === Number(jobId) ? job.result : null;
@@ -220,86 +226,100 @@ export function Routing({ active }) {
     sections.some(({ layers }) => layers.some(({ parts }) => parts.length))
   ))) ?? [];
   const foam = foamIndex === '' ? null : foams[Number(foamIndex)];
-  const available = stock.filter((item) => item.quantity > 0 && (
-    !foam || (item.material === foam.material && dimensions.every((name) => item[name] === foam[name]))
-  ));
-  const materials = [...new Set(available.map((item) => item.material))];
-  const byMaterial = available.filter((item) => item.material === material);
-  const sizes = [...new Set(byMaterial.map(stockSize))];
-  const bySize = byMaterial.filter((item) => stockSize(item) === size);
-  const selected = bySize.find((item) => item.code === code);
 
-  function clearStockSelection() {
-    setMaterial('');
-    setSize('');
-    setCode('');
+  function showTask(index) {
+    setStepIndex(index);
+    taskDialog.current.showModal();
   }
 
-  const picker = <details className="routing-picker">
-    <summary>{selected ? '更换物料' : '选择库存物料'}</summary>
-    {loadError ? <>
-      <Messages error={'读取物料失败：' + loadError} />
-      <button type="button" className="button secondary" onClick={refresh}>重新读取物料</button>
-    </> : <>
-      <div className="grid-form">
-        <label>材质<select value={materials.includes(material) ? material : ''} disabled={!materials.length} onChange={(event) => {
-          setMaterial(event.target.value);
-          setSize('');
-          setCode('');
-        }}>
-          <option value="">请选择材质</option>
-          {materials.map((name) => <option key={name}>{name}</option>)}
-        </select></label>
-        <label>尺寸（长 × 宽 × 高，mm）<select value={sizes.includes(size) ? size : ''} disabled={!sizes.length} onChange={(event) => {
-          setSize(event.target.value);
-          setCode('');
-        }}>
-          <option value="">请选择尺寸</option>
-          {sizes.map((value) => <option key={value}>{value}</option>)}
-        </select></label>
-        <label>物料编号<select value={selected?.code ?? ''} disabled={!bySize.length} onChange={(event) => setCode(event.target.value)}>
-          <option value="">请选择物料</option>
-          {bySize.map((item) => <option key={item.code} value={item.code}>
-            {item.code} · {stockTypes[item.kind]} · 可用 {item.quantity} 块
-          </option>)}
-        </select></label>
-      </div>
-      {!loaded && <p role="status">正在读取物料…</p>}
-      {loaded && !available.length && <p role="status">{foam ? '没有与排料泡体同材质、同尺寸的可用库存。' : '暂无可用库存。可在「物料管理」录入泡体。'}</p>}
-    </>}
-  </details>;
+  function taskButton(index, operation) {
+    return <button type="button" className="routing-step" aria-haspopup="dialog"
+      aria-label={`查看${operation}的设备任务`} onClick={() => showTask(index)}>查看任务</button>;
+  }
 
-  const handoff = <output>{selected ? <>
-    {selected.code} · {selected.material}<br />
-    {stockSize(selected)} mm · 可用 {selected.quantity} 块
-  </> : foam ? <>待选料 · {foam.material}<br />{stockSize(foam)} mm</> : '待选料'}</output>;
+  function resetPlan() {
+    setPlan(null);
+    setSavedId('');
+    setStepIndex(null);
+    setMessage('');
+    setActionError('');
+  }
+
+  async function savePlan() {
+    if (!plan) return;
+    setBusy(true);
+    setActionError('');
+    setMessage('');
+    try {
+      const { job_id, foam_index, steps } = plan;
+      const revision = await api('/routing/plans', json('POST', { job_id, foam_index, steps, devices }));
+      setSavedId(String(revision.id));
+      setMessage(`工序 #${revision.id} 已保存`);
+      refreshSaved();
+    } catch (issue) {
+      setActionError(issue.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadPlan(id) {
+    if (!id) return;
+    setBusy(true);
+    setActionError('');
+    setMessage('');
+    try {
+      const revision = await api('/routing/plans/' + id);
+      setJobId(String(revision.job_id));
+      setFoamIndex(String(revision.foam_index));
+      setPlan({
+        job_id: revision.job_id, foam_index: revision.foam_index, foam: revision.foam, steps: revision.steps,
+      });
+      setDevices(revision.devices);
+      setSavedId(id);
+      setStepIndex(null);
+      setMessage(`已打开工序 #${id}`);
+    } catch (issue) {
+      setActionError(issue.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return <section className="report-section">
     <SectionHeader title="加工工序" />
     <form className="grid-form" onSubmit={(event) => {
       event.preventDefault();
-      if (foam) setPlan((current) => current ?? buildRoutingPlan(foam, false));
+      if (foam && !plan) setPlan({
+        job_id: Number(jobId), foam_index: Number(foamIndex), foam, steps: buildRoutingPlan(foam, false),
+      });
     }}>
-      <label>排料结果<select value={jobId} disabled={!completed.length} onChange={(event) => {
+      <label>排料结果<select value={jobId} disabled={busy || !completed.length} onChange={(event) => {
         setJobId(event.target.value);
         setFoamIndex('');
-        setPlan(null);
-        clearStockSelection();
+        resetPlan();
       }}>
         <option value="">请选择已完成的排料任务</option>
         {completed.map(({ id, mode, batch_id }) => <option key={id} value={id}>#{id} · {mode} · 订单批次 #{batch_id}</option>)}
       </select></label>
-      <label>排料泡体<select value={foamIndex} disabled={!foams.length} onChange={(event) => {
+      <label>排料泡体<select value={foamIndex} disabled={busy || !foams.length} onChange={(event) => {
         setFoamIndex(event.target.value);
-        setPlan(null);
-        clearStockSelection();
+        resetPlan();
       }}>
         <option value="">请选择泡体</option>
         {foams.map((item, index) => <option key={index} value={index}>
           {item.material} · {item.code} · 第 {item.copy} 块 · {stockSize(item)} mm
         </option>)}
       </select></label>
-      <div className="actions"><button className="button" disabled={!foam}>生成加工工序</button></div>
+      <label>已保存工序<select value={savedId} disabled={busy || !(saved.length || savedId)} onChange={(event) => loadPlan(event.target.value)}>
+        <option value="">请选择已保存工序</option>
+        {savedId && !saved.some(({ id }) => String(id) === savedId) && <option value={savedId}>#{savedId}</option>}
+        {saved.map(({ id, stock_code, material, job_id }) => <option key={id} value={id}>#{id} · {stock_code} · {material} · 排料 #{job_id}</option>)}
+      </select></label>
+      <div className="actions">
+        <button className="button" disabled={busy || !foam || Boolean(plan)}>生成加工工序</button>
+        {plan && <button type="button" className="button secondary" onClick={savePlan} disabled={busy}>保存工序</button>}
+      </div>
     </form>
     {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
     {jobsError && <button type="button" className="button secondary" onClick={refreshJobs}>重新读取排料任务</button>}
@@ -311,19 +331,35 @@ export function Routing({ active }) {
     </>}
     {jobId && !jobError && !result && <Messages message="正在读取排料结果…" />}
     {result && !foams.length && <Messages message="所选结果没有排入零件的泡体。" />}
+    <Messages error={actionError || savedError} message={message} />
     {plan && <>
-      <RoutingDemo active={active} foam={foam} plan={plan} />
-      <DataTable headers={['工序', '对象', '加工方式', '交接输出', '回退']} rows={[
-        ['选料', '原泡', picker, handoff, '—'],
-        ...plan.map(({ operation, target, instructions, lines, output }) => [
+      <RoutingDevices devices={devices} onChange={(updated) => {
+        setDevices(updated);
+        setSavedId('');
+        setMessage('');
+        setActionError('');
+      }} disabled={busy} />
+      <RoutingDemo key={`${plan.job_id}:${plan.foam_index}:${savedId}`} active={active} foam={plan.foam} plan={plan.steps}
+        selectedStep={stepIndex} />
+      <DataTable headers={['工序', '对象', '加工方式', '交接输出', '设备任务']} rows={[
+        ['选料', '原泡', '—', <>{plan.foam.code} · {plan.foam.material}<br />{stockSize(plan.foam)} mm</>, taskButton(-1, '选料')],
+        ...plan.steps.map(({ operation, target, instructions, lines, output }, index) => [
           operation, target, <>
             {instructions}
             {lines && <details className="routing-cut-lines"><summary>{lines.length} 刀 · 查看位置</summary>
               <ol>{lines.map((line, index) => <li key={index}>{line}</li>)}</ol>
             </details>}
-          </>, output, operation.startsWith('立切') || operation === '片切' ? '可回退' : '—',
+          </>, output, taskButton(index, operation),
         ]),
       ]} />
+      <dialog ref={taskDialog} className="foam-dialog routing-task-dialog" aria-labelledby={taskDialogTitle}
+        onClose={() => setStepIndex(null)}>
+        <div className="foam-toolbar">
+          <h3 id={taskDialogTitle}>设备任务</h3>
+          <button type="button" onClick={() => taskDialog.current.close()}>关闭</button>
+        </div>
+        {stepIndex !== null && <RoutingTask key={stepIndex} route={plan} stepIndex={stepIndex} devices={devices} />}
+      </dialog>
     </>}
   </section>;
 }

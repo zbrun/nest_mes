@@ -97,11 +97,6 @@ tbody th { color: var(--teal); }
 .stored > label { max-width: 360px; margin: 8px 0 12px; }
 .stored > h3 { margin: 16px 0 8px; }
 .stored p:not(.success):not(.notice) { color: var(--muted); font-size: 13px; }
-.routing-picker { min-width: 220px; white-space: normal; }
-.routing-picker summary { color: var(--teal); cursor: pointer; }
-.routing-picker[open] summary { margin-bottom: 8px; }
-.routing-picker .grid-form { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 8px; }
-.routing-picker p[role='status'] { margin-top: 8px; color: var(--muted); }
 .routing-demo { margin-bottom: 16px; border: 1px solid var(--line); }
 .routing-demo-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px; }
 .routing-demo-header h2 { font-size: 17px; }
@@ -113,6 +108,16 @@ tbody th { color: var(--teal); }
 .routing-cut-lines { margin-top: 4px; }
 .routing-cut-lines summary { color: var(--teal); cursor: pointer; }
 .routing-cut-lines ol { margin: 5px 0 0; padding-left: 24px; }
+.routing-devices { margin-bottom: 14px; }
+.routing-devices summary { color: var(--teal); cursor: pointer; }
+.routing-devices fieldset { min-width: 0; border: 1px solid var(--line); display: grid; gap: 8px; }
+.routing-step { padding: 3px 7px; border: 1px solid var(--line); background: #fff; color: var(--teal); }
+.routing-step:hover { background: var(--mint); border-color: var(--teal); }
+.foam-dialog.routing-task-dialog { width: min(740px, 94vw); }
+.routing-task { padding: 14px; border: 1px solid var(--line); font-size: 13px; }
+.routing-task h2 { font-size: 16px; margin-bottom: 10px; }
+.routing-task li + li { margin-top: 5px; }
+.routing-task .actions { align-items: center; }
 .success { padding: 8px 12px; margin-bottom: 10px; background: var(--mint); color: var(--teal); font-size: 13px; }
 .drawing { margin: 12px 0; }
 .drawing svg { width: 100%; max-height: 470px; min-height: 180px; background: var(--stripe); }
@@ -125,7 +130,8 @@ tbody th { color: var(--teal); }
 .foam-model p { padding: 12px; }
 .foam-open span { position: absolute; right: 8px; bottom: 8px; padding: 5px 8px; background: white; color: var(--teal); font-size: 13px; }
 .foam-orthographic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.foam-orthographic > label, .foam-orthographic > figure:nth-child(2) { grid-column: 1 / -1; }
+.foam-orthographic > .layer-controls, .foam-orthographic > figure:nth-child(2) { grid-column: 1 / -1; }
+.foam-orthographic .layer-controls input { width: 75px; min-height: 33px; border: 1px solid var(--line); padding: 5px 7px; }
 .foam-orthographic figure svg { display: block; height: 110px; min-height: 0; }
 .foam-orthographic figure:nth-child(2) svg { height: 170px; }
 .foam-dialog { width: min(1050px, 94vw); max-height: 92dvh; padding: 14px; border: 1px solid var(--line); color: var(--navy); }
