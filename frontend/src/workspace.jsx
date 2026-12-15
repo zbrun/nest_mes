@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FoamDrawing } from './foam-drawing.jsx';
 import { DataTable, SectionHeader } from './ui.jsx';
 
 const stockTypes = { measured: '实测泡体', long: '长泡', short: '标准短泡' };
@@ -191,83 +192,6 @@ export function Materials({ active }) {
           <button type="button" disabled={busy} onClick={() => remove(item)}>删除</button></div>,
       ])} /> : <p>暂无物料。</p>}
   </section>;
-}
-
-function FoamDrawing({ foam }) {
-  const [rotation, setRotation] = useState(0);
-  const [selection, setSelection] = useState('');
-  const layers = foam.sections.flatMap((section) => section.layers);
-  const layer = layers[Number(selection)];
-  const l = foam.length_mm;
-  const w = foam.width_mm;
-  const h = foam.height_mm;
-  const colors = ['#87cbc0', '#e4cb91', '#a7c8de', '#c8b5dc', '#bace94'];
-  const rotated = (x, y) => [[x, y], [y, l - x], [l - x, w - y], [w - y, x]][rotation];
-  function project(x, y, z) {
-    const [a, b] = rotated(x, y);
-    return [a - b, (a + b) * 0.45 - z];
-  }
-  function polygon(points) {
-    return points.map((point) => project(...point).join(',')).join(' ');
-  }
-  const corners = [[0, 0], [l, 0], [l, w], [0, w]];
-  const projected = corners.flatMap(([x, y]) => [project(x, y, 0), project(x, y, h)]);
-  const xs = projected.map(([x]) => x);
-  const ys = projected.map(([, y]) => y);
-  const padding = Math.max(l, w, h) * 0.07;
-  const scale = Math.max(l, w, h) / 600;
-  const shapes = layers.flatMap((group, index) => group.parts.map((part) => ({
-    ...part, z: group.z, top: group.z + group.repeat * group.thickness, fill: colors[index % colors.length],
-  }))).sort((a, b) => {
-    const depth = (part) => rotated(part.x + part.l / 2, part.y + part.w / 2).reduce((sum, value) => sum + value, 0);
-    return depth(a) - depth(b) || a.z - b.z;
-  });
-
-  return <div className="drawing">
-    <div className="subheading"><h3>泡体 {foam.code} · 第 {foam.copy} 块</h3>
-      <span>{l} × {w} × {h} mm · 毛利用率 {(foam.utilization * 100).toFixed(2)}%</span>
-    </div>
-    <div className="layer-controls">
-      <button type="button" onClick={() => setRotation((value) => (value + 1) % 4)}>旋转 90°</button>
-      <label>逐层俯视
-        <select value={selection} onChange={(event) => setSelection(event.target.value)}>
-          {layers.map((group, index) => <option key={index} value={index}>第 {index + 1} 组 · Z {group.z} mm · {group.repeat} 层 × {group.thickness} mm</option>)}
-        </select>
-      </label>
-    </div>
-    <div className="nesting-grid">
-      <svg role="img" aria-label="泡体等轴排料图" viewBox={[
-        Math.min(...xs) - padding, Math.min(...ys) - padding,
-        Math.max(...xs) - Math.min(...xs) + padding * 2, Math.max(...ys) - Math.min(...ys) + padding * 2,
-      ].join(' ')}>
-        {shapes.map((part, index) => {
-          const top = [[part.x, part.y], [part.x + part.l, part.y], [part.x + part.l, part.y + part.w], [part.x, part.y + part.w]];
-          return <g key={index} stroke="#315968" strokeWidth={scale} fill={part.fill}>
-            <title>{part.order_no} · {part.l} × {part.w} mm · Z {part.z}–{part.top} mm</title>
-            {top.map(([x, y], side) => {
-              const [nextX, nextY] = top[(side + 1) % 4];
-              const a = rotated(x, y);
-              const b = rotated(nextX, nextY);
-              const center = rotated(part.x + part.l / 2, part.y + part.w / 2);
-              if ((a[0] + b[0] + a[1] + b[1]) / 2 < center[0] + center[1]) return null;
-              return <polygon key={side} points={polygon([[x, y, part.top], [nextX, nextY, part.top],
-                [nextX, nextY, part.z], [x, y, part.z]])} fillOpacity={0.65} />;
-            })}
-            <polygon points={polygon(top.map(([x, y]) => [x, y, part.top]))} />
-          </g>;
-        })}
-        {[0, h].map((z) => <polygon key={z} points={polygon(corners.map(([x, y]) => [x, y, z]))} fill="none" stroke="#315968" strokeWidth={scale} strokeDasharray={scale * 4} />)}
-        {corners.map(([x, y]) => <polyline key={x + '/' + y} points={polygon([[x, y, 0], [x, y, h]])} fill="none" stroke="#315968" strokeWidth={scale} strokeDasharray={scale * 4} />)}
-      </svg>
-      {layer && <svg role="img" aria-label="所选层组的俯视排图" viewBox={[-padding, -padding, l + padding * 2, w + padding * 2].join(' ')}>
-        <rect width={l} height={w} fill="#f1f6f7" stroke="#315968" strokeWidth={scale} />
-        {layer.parts.map((part, index) => <rect key={index} x={part.x} y={part.y} width={part.l} height={part.w}
-          fill={colors[index % colors.length]} stroke="#315968" strokeWidth={scale}>
-          <title>{part.order_no} · {part.l} × {part.w} mm · X {part.x} / Y {part.y}</title>
-        </rect>)}
-      </svg>}
-    </div>
-  </div>;
 }
 
 export function Nesting({ active }) {
