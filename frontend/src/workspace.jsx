@@ -285,9 +285,61 @@ export function Nesting({ active }) {
       </select></label>
       {job?.id === selectedJob && <>
         <Messages error={job.error} message={statuses[job.status]} />
+        {job.status === 'done' && <NestingReport results={job.result} />}
         {job.result.map((result) => <MaterialResult key={job.id + '/' + result.material} result={result} />)}
       </>}
     </div>}
+  </section>;
+}
+
+function reportRow({ material, foams, remaining }) {
+  const row = {
+    material, blocks: foams.length, input: 0, output: 0, packed: 0, layers: 0,
+    unplaced: remaining.reduce((total, line) => total + line.quantity, 0),
+  };
+  for (const foam of foams) {
+    row.input += foam.length_mm * foam.width_mm * foam.height_mm;
+    for (const section of foam.sections) {
+      for (const layer of section.layers) {
+        row.layers += layer.repeat;
+        row.packed += layer.parts.length * layer.repeat;
+        for (const part of layer.parts) {
+          row.output += part.l * part.w * layer.thickness * layer.repeat;
+        }
+      }
+    }
+  }
+  return row;
+}
+
+const volumeFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4 });
+const countFormat = new Intl.NumberFormat('zh-CN');
+const volume = (value) => volumeFormat.format(value / 1e9);
+const count = (value) => countFormat.format(value);
+const utilization = ({ input, output }) => input ? (100 * output / input).toFixed(2) + '%' : '—';
+
+function NestingReport({ results }) {
+  const rows = results.map(reportRow);
+  const total = rows.reduce((sum, row) => ({
+    blocks: sum.blocks + row.blocks, input: sum.input + row.input, output: sum.output + row.output,
+    packed: sum.packed + row.packed, unplaced: sum.unplaced + row.unplaced, layers: sum.layers + row.layers,
+  }), { blocks: 0, input: 0, output: 0, packed: 0, unplaced: 0, layers: 0 });
+  const cards = [
+    ['毛利用率', utilization(total)],
+    ['用泡体积', volume(total.input) + ' m³'],
+    ['排入 / 需求', count(total.packed) + ' / ' + count(total.packed + total.unplaced) + ' 件'],
+    ['未排入', count(total.unplaced) + ' 件'],
+  ];
+  return <section className="nesting-report" aria-label="排料报告">
+    <div className="subheading"><h3>排料报告</h3><span>用泡 {count(total.blocks)} 块 · 片材 {count(total.layers)} 张</span></div>
+    <dl className="report-metrics">
+      {cards.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+    <DataTable headers={['材质', '用泡（块）', '用泡体积 (m³)', '成品体积 (m³)', '未利用体积 (m³)', '毛利用率', '排入（件）', '未排（件）']}
+      rows={[...rows, { ...total, material: '合计' }].map((row) => [
+        row.material, count(row.blocks), volume(row.input), volume(row.output), volume(row.input - row.output),
+        utilization(row), count(row.packed), count(row.unplaced),
+      ])} />
   </section>;
 }
 

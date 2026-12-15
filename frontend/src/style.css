@@ -118,3 +118,9 @@ tbody th { color: var(--teal); }
 .foam-toolbar button { border: 1px solid var(--line); padding: 5px 8px; background: white; color: var(--navy); }
 .foam-dialog .foam-model { height: 66dvh; cursor: grab; touch-action: none; user-select: none; }
 .foam-dialog .foam-model:active { cursor: grabbing; }
+.nesting-report { margin: 16px 0 24px; }
+.report-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.report-metrics > div { padding: 9px 12px; border-left: 3px solid var(--teal); background: var(--stripe); }
+.report-metrics dt { color: var(--muted); font-size: 12px; }
+.report-metrics dd { margin: 4px 0 0; color: var(--teal); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nesting-report tbody tr:last-child { background: var(--mint); font-weight: 700; }
