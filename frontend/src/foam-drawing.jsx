@@ -166,7 +166,7 @@ export function FoamDrawing({ foam }) {
 
   return <div className="drawing">
     <div className="subheading"><h3>泡体 {foam.code} · 第 {foam.copy} 块</h3>
-      <span>{l} × {w} × {h} mm · 毛利用率 {(foam.utilization * 100).toFixed(2)}%</span>
+      <span>{l} × {w} × {h} mm · 利用率 {(foam.utilization * 100).toFixed(2)}%</span>
     </div>
     <div className="nesting-grid">
       <figure className="foam-preview">

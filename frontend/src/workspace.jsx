@@ -325,7 +325,7 @@ function NestingReport({ results }) {
     packed: sum.packed + row.packed, unplaced: sum.unplaced + row.unplaced, layers: sum.layers + row.layers,
   }), { blocks: 0, input: 0, output: 0, packed: 0, unplaced: 0, layers: 0 });
   const cards = [
-    ['毛利用率', utilization(total)],
+    ['利用率', utilization(total)],
     ['用泡体积', volume(total.input) + ' m³'],
     ['排入 / 需求', count(total.packed) + ' / ' + count(total.packed + total.unplaced) + ' 件'],
     ['未排入', count(total.unplaced) + ' 件'],
@@ -335,7 +335,7 @@ function NestingReport({ results }) {
     <dl className="report-metrics">
       {cards.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
-    <DataTable headers={['材质', '用泡（块）', '用泡体积 (m³)', '成品体积 (m³)', '未利用体积 (m³)', '毛利用率', '排入（件）', '未排（件）']}
+    <DataTable headers={['材质', '用泡（块）', '用泡体积 (m³)', '成品体积 (m³)', '未利用体积 (m³)', '利用率', '排入（件）', '未排（件）']}
       rows={[...rows, { ...total, material: '合计' }].map((row) => [
         row.material, count(row.blocks), volume(row.input), volume(row.output), volume(row.input - row.output),
         utilization(row), count(row.packed), count(row.unplaced),
