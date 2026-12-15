@@ -34,6 +34,31 @@ export function routingFrames(plan) {
   ];
 }
 
+export function explosionPieces(foam) {
+  const fills = ['#70b9a8', '#8fb8d3', '#e2bb79', '#b9a3d3', '#a7be78'];
+  let group = 0;
+  return foam.sections.flatMap(({ layers }) => layers.flatMap(({ parts, repeat, thickness, z }) => {
+    const fill = fills[group++ % fills.length];
+    return Array.from({ length: repeat }, (_, layer) => {
+      const bottom = z + layer * thickness;
+      return parts.map((part) => ({ ...part, z: bottom, top: bottom + thickness, fill }));
+    }).flat();
+  }));
+}
+
+export function explosionPicture(size, pieces, progress) {
+  const [l, w, h] = size;
+  if (!progress) return { size, parts: [{ x: 0, y: 0, z: 0, l, w, top: h, fill: '#70b9a8' }], frameScale: 1 };
+  const distance = progress * 0.8;
+  const parts = pieces.map((part) => {
+    const dz = ((part.z + part.top) / 2 - h / 2) * distance;
+    return { ...part, x: part.x + (part.x + part.l / 2 - l / 2) * distance,
+      y: part.y + (part.y + part.w / 2 - w / 2) * distance,
+      z: part.z + dz, top: part.top + dz };
+  });
+  return { size, parts, frameScale: 1 + distance };
+}
+
 export function routingPicture(foam, plan, { stepIndex, previewIndex, cutIndex }) {
   const current = plan[stepIndex]?.previews?.[previewIndex];
   const zoomed = current?.region;
@@ -47,7 +72,9 @@ export function routingPicture(foam, plan, { stepIndex, previewIndex, cutIndex }
       const last = index === stepIndex ? previewIndex : previews.length - 1;
       for (let position = 0; position <= last; position++) {
         const preview = previews[position];
-        if (preview.region !== zoomed || !preview.cuts) continue;
+        if (!preview.cuts || !preview.region.min.every((value, dim) => (
+          value === zoomed.min[dim] && preview.region.max[dim] === zoomed.max[dim]
+        ))) continue;
         const cuts = preview === current ? preview.cuts.slice(0, cutIndex + 1) : preview.cuts;
         for (const cut of cuts) blocks = splitBlocks(blocks, cut);
       }

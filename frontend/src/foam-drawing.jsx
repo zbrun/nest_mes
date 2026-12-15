@@ -5,19 +5,19 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const colors = ['#87cbc0', '#e4cb91', '#a7c8de', '#c8b5dc', '#bace94'];
 const initialAngle = { yaw: Math.PI / 4, pitch: Math.PI / 6 };
 
-export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, orbit, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
+export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, orbit, frameScale = 1, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
   const [l, w, h] = size;
   const host = useRef(null);
   const draw = useRef(null);
   const update = useRef(null);
-  const view = useRef({ angle, zoom });
+  const view = useRef({ angle, zoom, frameScale });
   const orbitView = useRef(null);
   const displayedRotation = useRef(rotation);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
-    view.current = { angle, zoom };
+    view.current = { angle, zoom, frameScale };
     draw.current?.();
-  }, [angle, zoom]);
+  }, [angle, zoom, frameScale]);
   useEffect(() => {
     const start = displayedRotation.current;
     if (start === rotation || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -140,9 +140,9 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
 
     draw.current = () => {
       if (!element.clientWidth || !element.clientHeight) return;
-      const { angle, zoom } = view.current;
+      const { angle, zoom, frameScale } = view.current;
       const aspect = element.clientWidth / element.clientHeight;
-      const halfHeight = extent * 0.55 / ((controls ? 1 : zoom) * Math.min(1, aspect));
+      const halfHeight = extent * 0.55 * frameScale / ((controls ? 1 : zoom) * Math.min(1, aspect));
       camera.left = -halfHeight * aspect;
       camera.right = halfHeight * aspect;
       camera.top = halfHeight;
