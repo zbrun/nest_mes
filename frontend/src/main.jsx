@@ -39,7 +39,10 @@ function App() {
   return (
     <div className="workspace">
       <header className="topbar">
-        <a className="brand" aria-label="Nest MES 首页" href="./">NEST<span> MES</span></a>
+        <a className="brand" aria-label="Nest MES 首页" href="./">
+          <img src="/muye.ico" width="32" height="32" alt="" style={{ verticalAlign: 'middle', marginInlineEnd: 8 }} />
+          NEST<span> MES</span>
+        </a>
         <span className="connection" role="status" data-connected={status === '后端已连接'}>{status}</span>
       </header>
       <main className="report">
