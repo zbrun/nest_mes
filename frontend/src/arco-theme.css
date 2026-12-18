@@ -1,0 +1,81 @@
+.workspace {
+  --primary-1: 227, 244, 239;
+  --primary-2: 189, 226, 218;
+  --primary-3: 145, 205, 194;
+  --primary-4: 91, 177, 164;
+  --primary-5: 24, 140, 127;
+  --primary-6: 0, 120, 109;
+  --primary-7: 0, 100, 91;
+  --primary-8: 0, 80, 72;
+  --primary-9: 0, 61, 55;
+  --primary-10: 0, 43, 38;
+  --color-text-1: #133547;
+  --color-text-2: #506d7f;
+  --color-border: #c7d9df;
+  --border-radius-small: 6px;
+  --border-radius-medium: 8px;
+}
+
+.workspace.arco-layout { background: #eef4f5; }
+.workspace .topbar {
+  height: 64px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.workspace .connection { padding: 0 10px; background: #f1f6f7; }
+.workspace .connection[data-connected='true'] { background: var(--mint); color: var(--teal); }
+.workspace .report.arco-layout { grid-template-columns: 218px minmax(0, 1fr); }
+.workspace .navigation { display: block; padding: 12px 8px; }
+.workspace .navigation .arco-menu {
+  background: var(--navy);
+  --color-menu-dark-bg: var(--navy);
+  --color-menu-dark-hover: #1a4357;
+}
+.workspace .navigation .arco-menu-inner { padding: 0; }
+.workspace .navigation .arco-menu-item,
+.workspace .navigation .arco-menu-inline-header { margin-bottom: 4px; border-radius: 6px; }
+.workspace .navigation .arco-menu-item.arco-menu-selected {
+  background: var(--teal);
+  color: #fff;
+  font-weight: 600;
+}
+.workspace .navigation .arco-menu-inline-header.arco-menu-selected { color: #d7f4ed; }
+.workspace .module-area { background: #eef4f5; }
+.workspace .report-section { max-width: 1720px; margin: 0 auto; padding-top: 24px; }
+.workspace .section-header { min-height: 54px; margin-bottom: 16px; }
+.workspace .section-header h1 { margin: 0; font-size: 24px; line-height: 1.3; }
+.workspace .grid-form { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.workspace .mes-table { margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.workspace .mes-table .arco-table-th { background: #e5eff1; color: var(--navy); }
+.workspace .mes-table .arco-table-td { background: #fff; }
+.workspace .mes-table .arco-table-tr:nth-child(even) .arco-table-td { background: #f6f9fa; }
+.workspace .mes-table .arco-table-tr:hover .arco-table-td { background: var(--mint); }
+.workspace .mes-table .mes-table-key { font-weight: 600; }
+.workspace .mes-message { margin-bottom: 12px; }
+.workspace .arco-btn-secondary { color: var(--teal); background: var(--mint); }
+.workspace .arco-btn-secondary:not([disabled]):hover { background: rgb(var(--primary-2)); }
+.workspace .grid-form .arco-input {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f8fbfb;
+}
+.workspace .grid-form .arco-input:focus { border-color: var(--teal); }
+.workspace .grid-form select { border-radius: 6px; background-color: #f8fbfb; }
+
+@media (max-width: 650px) {
+  .workspace .report.arco-layout { grid-template-columns: 108px minmax(0, 1fr); }
+  .workspace .navigation { padding: 6px 4px; }
+  .workspace .navigation .arco-menu-item,
+  .workspace .navigation .arco-menu-inline-header {
+    min-height: 36px;
+    height: auto;
+    padding: 9px 6px !important;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .workspace .navigation .arco-menu-inline .arco-menu-item { padding-left: 14px !important; }
+  .workspace .navigation .arco-menu-item-inner { white-space: normal; }
+  .workspace .section-header h1 { font-size: 20px; }
+}

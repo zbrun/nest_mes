@@ -23,6 +23,14 @@ CREATE TABLE IF NOT EXISTS batches (
     created TEXT DEFAULT CURRENT_TIMESTAMP, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS stock (code TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS batch_boms (
+    id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL REFERENCES batches(id),
+    version TEXT NOT NULL, data TEXT NOT NULL, UNIQUE(batch_id, version)
+);
+CREATE TABLE IF NOT EXISTS schedules (
+    id INTEGER PRIMARY KEY, previous_id INTEGER REFERENCES schedules(id),
+    state TEXT NOT NULL DEFAULT 'draft', data TEXT NOT NULL, approver TEXT
+);
 CREATE TABLE IF NOT EXISTS jobs (
     id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL REFERENCES batches(id),
     mode TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
@@ -34,6 +42,30 @@ CREATE TABLE IF NOT EXISTS routing_plans (
     digest TEXT NOT NULL UNIQUE, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     material TEXT NOT NULL, stock_code TEXT NOT NULL, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS production_lines (
+    id INTEGER PRIMARY KEY, code TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    name TEXT NOT NULL, stations TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS production_runs (
+    id INTEGER PRIMARY KEY, line_id INTEGER NOT NULL REFERENCES production_lines(id),
+    plan_id INTEGER NOT NULL REFERENCES routing_plans(id),
+    workpiece TEXT NOT NULL COLLATE NOCASE UNIQUE, line_code TEXT NOT NULL, line_name TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS production_tasks (
+    id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL REFERENCES production_runs(id),
+    sequence INTEGER NOT NULL, predecessor_id INTEGER REFERENCES production_tasks(id),
+    station TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, instructions TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending', version INTEGER NOT NULL DEFAULT 0,
+    mypx_name TEXT, mypx_data BLOB,
+    UNIQUE(run_id, sequence)
+);
+CREATE TABLE IF NOT EXISTS production_task_events (
+    id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES production_tasks(id),
+    status TEXT NOT NULL, operator TEXT NOT NULL, quantity INTEGER, note TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS production_task_events_by_task ON production_task_events(task_id, id);
 """
 
 
@@ -112,6 +144,7 @@ def delete_stock(code: str):
 
 class Job(BaseModel):
     batch_id: int
+    schedule_id: int | None = Field(default=None, gt=0)
     material: Name | None = None
     stock_code: Name | None = None
     mode: Literal["A", "B.1", "B.2"]
@@ -130,6 +163,8 @@ def create_job(job: Job):
     if job.mode == "A" and not job.stock_code:
         raise HTTPException(422, "A 模式请选择单个实测泡体")
     with database() as db:
+        if job.schedule_id:
+            db.execute("BEGIN IMMEDIATE")
         batch = db.execute("SELECT data FROM batches WHERE id = ?", (job.batch_id,)).fetchone()
         if batch is None:
             raise HTTPException(404, "找不到订单批次")
@@ -137,6 +172,15 @@ def create_job(job: Job):
         kind = {"A": "measured", "B.1": "long", "B.2": "short"}[job.mode]
         matching = [item for item in stock if item["kind"] == kind]
         lines = json.loads(batch["data"])
+        if job.schedule_id:
+            # 工单排料使用发布时冻结的需求，避免后续 BOM 或计划调整覆盖已经下发的数据。
+            schedule = db.execute("SELECT data FROM schedules WHERE id=? AND state='released'", (job.schedule_id,)).fetchone()
+            if schedule is None:
+                raise HTTPException(409, "只能使用已发布的生产计划排料")
+            work = next((row for row in json.loads(schedule["data"])["work_orders"] if row["batch_id"] == job.batch_id), None)
+            if work is None:
+                raise HTTPException(422, "该批次不属于所选计划")
+            lines = work["lines"]
         if job.mode == "A":
             matching = [item for item in matching if item["code"] == job.stock_code]
             if not matching:
@@ -196,7 +240,7 @@ class RoutingPreview(BaseModel):
 
 
 class RoutingStep(BaseModel):
-    operation: Literal["立切 · 横切", "立切 · 竖切", "片切", "人工翻转", "人工复核", "成品交接"]
+    operation: Literal["立切 · 横切", "立切 · 竖切", "片切", "分段", "分层", "分宽", "人工翻转", "人工复核", "成品交接"]
     target: str
     instructions: str
     output: str
@@ -219,7 +263,8 @@ class RoutingMypxRequest(BaseModel):
     step: RoutingStep
     device: RoutingDevice
     preview_index: int = Field(ge=0)
-    cut_index: int = Field(ge=0, default=0)
+    cut_index: int | None = Field(ge=0, default=None)
+    group_index: int = Field(ge=0, default=0)
 
 
 def routing_foam(db, job_id, foam_index):
@@ -283,6 +328,15 @@ def inside_routing_region(region, minimum, maximum):
     return all(low <= start < end <= high for low, start, end, high in zip(minimum, region.min, region.max, maximum))
 
 
+def vertical_cut_groups(cuts):
+    groups = []
+    for cut in cuts:
+        if not groups or (cut.axis, cut.min, cut.max) != (groups[-1][0].axis, groups[-1][0].min, groups[-1][0].max):
+            groups.append([])
+        groups[-1].append(cut)
+    return groups
+
+
 def mypx_geometry(foam, request):
     operation = request.step.operation
     previews = request.step.previews or []
@@ -316,10 +370,18 @@ def mypx_geometry(foam, request):
         groups = [value for layer in layers for value in (layer["thickness"], layer["repeat"])]
         return "slice", [section["length"], *foam_size[1:], bottom, len(layers), *groups]
     axis = {"立切 · 横切": 0, "立切 · 竖切": 1}.get(operation)
-    if request.device.kind != "GHL" or axis is None or request.cut_index >= len(preview.cuts):
+    if request.device.kind != "GHL" or axis is None:
         raise HTTPException(422, "设备类型与所选切割任务不匹配")
-    cut = preview.cuts[request.cut_index]
+    groups = vertical_cut_groups(preview.cuts) if request.cut_index is None else [[cut] for cut in preview.cuts]
+    index = request.group_index if request.cut_index is None else request.cut_index
+    if index >= len(groups):
+        raise HTTPException(422, "找不到所选立切任务")
+    cuts = groups[index]
+    cut = cuts[0]
+    positions = list(dict.fromkeys(item.position for item in cuts))
     if cut.axis != axis or not inside_routing_region(cut, region.min, region.max) or not cut.min[axis] < cut.position < cut.max[axis]:
+        raise HTTPException(422, "刀位超出加工范围")
+    if any(not cut.min[axis] < position < cut.max[axis] for position in positions):
         raise HTTPException(422, "刀位超出加工范围")
     for section in foam["sections"]:
         for layer in section["layers"]:
@@ -329,7 +391,8 @@ def mypx_geometry(foam, request):
                 start = (part["x"], part["y"])
                 end = (part["x"] + part["l"], part["y"] + part["w"])
                 other = 1 - axis
-                if start[axis] < cut.position < end[axis] and start[other] < cut.max[other] and cut.min[other] < end[other]:
+                if (start[other] < cut.max[other] and cut.min[other] < end[other]
+                        and any(start[axis] < position < end[axis] for position in positions)):
                     raise HTTPException(422, "立切刀位穿过排料成品")
     size = [high - low for low, high in zip(cut.min, cut.max)]
     repeat = 1
@@ -341,13 +404,19 @@ def mypx_geometry(foam, request):
         if layer:
             repeat = layer["repeat"]
             break
-    return "vertical", [*size, axis, cut.position - cut.min[axis], repeat]
+    local_positions = [position - cut.min[axis] for position in positions]
+    return "vertical", [*size, axis, local_positions[0], repeat, *local_positions[1:]]
 
 
 @router.post("/routing/mypx")
 def export_routing_mypx(request: RoutingMypxRequest):
     with database() as db:
         foam = routing_foam(db, request.job_id, request.foam_index)
+    filename, data = build_routing_mypx(foam, request)
+    return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def build_routing_mypx(foam, request):
     mode, geometry = mypx_geometry(foam, request)
     exporter = Path(os.environ.get("NEST_MES_MYPX_EXPORTER", Path(__file__).parent / "data/mypx-native/mypx_export.exe")).resolve()
     library_dir = Path(os.environ.get("NEST_MES_MYPX_DLL_DIR", r"C:\ASPACE\app\PintMuye"))
@@ -370,8 +439,9 @@ def export_routing_mypx(request: RoutingMypxRequest):
             raise HTTPException(422, "牧野库无法生成或回读该工序的 MYPX")
         data = output.read_bytes()
     device = request.device.kind
-    filename = f"nest-{request.job_id}-{request.foam_index + 1}-{request.step_number}-{request.preview_index + 1}-{request.cut_index + 1}-{device}.mypx"
-    return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    selection = f"group-{request.group_index + 1}" if mode == "vertical" and request.cut_index is None else str((request.cut_index or 0) + 1)
+    filename = f"nest-{request.job_id}-{request.foam_index + 1}-{request.step_number}-{request.preview_index + 1}-{selection}-{device}.mypx"
+    return filename, data
 
 
 def worker(stop: Event):

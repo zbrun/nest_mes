@@ -294,7 +294,8 @@ def solve_material(material, lines, stock, options, stop):
             for pattern, repeat in sorted(patterns_used, key=lambda entry: entry[0].thickness):
                 parts = [
                     {**part, "x": part["x"] + offset + side, "y": part["y"] + side,
-                     "order_no": lines[part["line"]]["order_no"]}
+                     "order_no": lines[part["line"]]["order_no"],
+                     **({"part_no": lines[part["line"]]["part_no"]} if "part_no" in lines[part["line"]] else {})}
                     for part in pattern.parts
                 ]
                 for part in parts:

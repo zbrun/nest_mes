@@ -8,6 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from workspace import router, worker
+from production import router as production_router
+from planning import router as planning_router
 
 
 @asynccontextmanager
@@ -24,6 +26,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Nest MES API", lifespan=lifespan)
 app.include_router(router)
+app.include_router(production_router)
+app.include_router(planning_router)
 
 
 class HealthResponse(BaseModel):

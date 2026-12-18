@@ -95,6 +95,24 @@ function cuttingStages(jobs, axis) {
   return steps;
 }
 
+const separations = {
+  '立切 · 横切': { operation: '分段', instructions: '沿 X 刀缝分开已切断的泡段，按排料段号交接', output: '独立泡段' },
+  '片切': { operation: '分层', instructions: '沿 Z 刀缝分开已切开的泡片，按厚度和层组交接', output: '独立层组' },
+  '立切 · 竖切': { operation: '分宽', instructions: '沿 Y 刀缝分开已切开的宽度块，按排料位置交接', output: '独立宽度块' },
+};
+
+export function withSeparationSteps(steps) {
+  return steps.flatMap((step, index) => {
+    const separation = separations[step.operation];
+    if (!separation || steps[index + 1]?.operation === separation.operation) return [step];
+    return [step, {
+      ...separation,
+      target: step.target,
+      previews: step.previews?.map(({ region, target }) => ({ region, target })),
+    }];
+  });
+}
+
 export function buildRoutingPlan(foam, upright) {
   const steps = [];
   const sections = foam.sections.filter(({ layers }) => layers.some(({ parts }) => parts.length));
@@ -153,5 +171,5 @@ export function buildRoutingPlan(foam, upright) {
   const crosscutFirst = cuttingStages(jobs, 0);
   const ripFirst = cuttingStages(jobs, 1);
   steps.push(...(crosscutFirst.length <= ripFirst.length ? crosscutFirst : ripFirst), ...handoffs);
-  return steps;
+  return withSeparationSteps(steps);
 }

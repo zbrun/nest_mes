@@ -43,5 +43,8 @@ $imports = foreach ($name in 'LSDataIO','LSPublic','BaseDef','BaseOp','Entity','
 $flags = @('/nologo','/MD','/EHsc','/std:c++17','/source-charset:.936','/D_AFXDLL','/DUNICODE','/D_UNICODE')
 $desktopOnly = 'libmysql','zlib','hiredis','yblib','libcurl64','libcrypto','AffineMatrixLib','BSpline','outline','mathtool','Proplist_Base'
 $skip = $desktopOnly | ForEach-Object { "/NODEFAULTLIB:$_" }
-& "$tools\cl.exe" @flags (Join-Path $PSScriptRoot 'mypx_export.cpp') "/Fo:$Output\mypx_export.obj" "/Fe:$Output\mypx_export.exe" /link @imports @skip
+$jsonLibraries = 'yblibm', 'zlib', 'libcurl64', 'libcrypto' | ForEach-Object {
+    Join-Path $SourceRoot "yblib\lib64\$_.lib"
+}
+& "$tools\cl.exe" @flags (Join-Path $PSScriptRoot 'mypx_export.cpp') "/Fo:$Output\mypx_export.obj" "/Fe:$Output\mypx_export.exe" /link @imports @jsonLibraries @skip
 if ($LASTEXITCODE) { throw 'Could not link the native MYPX exporter.' }
