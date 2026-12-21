@@ -1,0 +1,61 @@
+.order-grid {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.order-grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.order-grid-toolbar .arco-input-group-wrapper,
+.order-grid-toolbar .arco-input-inner-wrapper { width: min(270px, 100%); }
+.order-grid-toolbar .arco-input-group-wrapper .arco-input-inner-wrapper { width: 100%; }
+.order-grid-count { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
+
+/* 工具栏和表头共用外框，清除 Arco 表格自身的圆角，避免接缝露底。 */
+.order-grid .order-list-table :is(.arco-table-container, .arco-table-header),
+.order-grid .order-list-table table thead tr:first-child th:is(:first-child, :last-child),
+.order-grid .order-list-table .arco-table-content-scroll::before,
+.order-grid .order-list-table .arco-table-content-scroll::after { border-radius: 0; }
+
+.order-list-table .arco-table-th {
+  background: var(--stripe);
+  color: var(--color-text-1);
+}
+
+.order-grid .order-list-table :is(.arco-table-th-item, .arco-table-td) {
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.order-batch-label { font-size: 15px; font-weight: 600; vertical-align: middle; white-space: nowrap; }
+.order-list-table .arco-table-td { font-variant-numeric: tabular-nums; }
+.order-list-table .order-batch-row .arco-table-td { background: var(--surface); }
+.order-list-table .order-batch-row:nth-child(even of .order-batch-row) .arco-table-td { background: var(--stripe); }
+.order-list-table .order-batch-row:hover .arco-table-td { background: var(--mint); }
+.order-grid .order-list-table .arco-table-expand-content > .arco-table-td {
+  padding: 8px 16px 12px 40px;
+  background: var(--stripe);
+}
+.order-detail { max-width: 840px; border-inline-start: 2px solid var(--teal); }
+.order-grid .order-list-table table.order-detail-table { width: 100%; min-width: 0; }
+.order-detail-table thead { background: transparent; color: var(--muted); }
+.order-detail-table :is(th, td) { padding: 7px 14px; line-height: 1.5; }
+.order-detail-table th { font-weight: 500; }
+.order-detail-table tbody tr { background: var(--surface); border-bottom: 0; }
+.order-detail-table tbody tr:nth-child(even) { background: var(--stripe); }
+.order-detail-table tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.order-quantity-divider { padding-inline: 3px; color: var(--muted); }
+.order-list-table .arco-pagination { padding: 0 12px 12px; }
+
+@media (max-width: 650px) {
+  .order-grid-toolbar .arco-input-group-wrapper,
+  .order-grid-toolbar .arco-input-inner-wrapper { width: 100%; }
+}

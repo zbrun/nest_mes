@@ -23,6 +23,11 @@ CREATE TABLE IF NOT EXISTS batches (
     created TEXT DEFAULT CURRENT_TIMESTAMP, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS stock (code TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS order_status (
+    batch_id INTEGER NOT NULL REFERENCES batches(id), order_no TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending', 'completed')), completed_at TEXT,
+    PRIMARY KEY(batch_id, order_no)
+);
 CREATE TABLE IF NOT EXISTS batch_boms (
     id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL REFERENCES batches(id),
     version TEXT NOT NULL, data TEXT NOT NULL, UNIQUE(batch_id, version)
@@ -66,6 +71,10 @@ CREATE TABLE IF NOT EXISTS production_task_events (
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS production_task_events_by_task ON production_task_events(task_id, id);
+CREATE TABLE IF NOT EXISTS production_part_receipts (
+    event_id INTEGER PRIMARY KEY REFERENCES production_task_events(id),
+    data TEXT NOT NULL
+);
 """
 
 

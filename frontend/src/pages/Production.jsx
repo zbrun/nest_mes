@@ -222,11 +222,13 @@ function TaskDetails({ taskId, onUpdate, taskSelect }) {
     setError('');
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const partQuantities = fields.getAll('part_quantity');
     try {
       const updated = await api(`/production/tasks/${taskId}/events`, json('POST', {
         version: task.version, status: task.status === 'running' ? result : 'running',
         operator: fields.get('operator'), note: fields.get('note') ?? '',
         quantity: fields.get('quantity') ? Number(fields.get('quantity')) : null,
+        part_quantities: partQuantities.length ? partQuantities.map(Number) : null,
       }));
       setTask(updated);
       setResult('completed');
@@ -265,7 +267,12 @@ function TaskDetails({ taskId, onUpdate, taskSelect }) {
           <label>回执结果<select value={result} onChange={(event) => setResult(event.target.value)}>
             <option value="completed">完成</option><option value="failed">异常</option>
           </select></label>
-          {result === 'completed' && <label>实际产出<input type="number" name="quantity" min="0" step="1" /></label>}
+          {result === 'completed' && (task.receipt_parts?.length ? task.receipt_parts.map(({ key, planned }) => {
+            const [order, part, material, length, width, height] = key;
+            return <label key={JSON.stringify(key)}>合格件数 · {part || order} · {material} · {length} × {width} × {height}（计划 {planned}）
+              <input type="number" name="part_quantity" min="0" max={planned} step="1" required />
+            </label>;
+          }) : <label>实际产出<input type="number" name="quantity" min="0" step="1" /></label>)}
           <label>{result === 'failed' ? '异常原因' : '备注'}
             <input name="note" maxLength={1000} required={result === 'failed'} /></label>
         </>}

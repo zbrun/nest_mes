@@ -1,11 +1,13 @@
 import json
 import sqlite3
+from collections import Counter
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from workspace import Name, RoutingDevice, RoutingMypxRequest, RoutingStep, build_routing_mypx, database, vertical_cut_groups
+from orders import part_key
 
 
 router = APIRouter(prefix="/api/production")
@@ -41,6 +43,7 @@ class TaskEvent(BaseModel):
     operator: Name
     quantity: int | None = Field(default=None, ge=0)
     note: str = Field(default="", max_length=1000)
+    part_quantities: list[int] | None = None
 
 
 def as_line(row):
@@ -198,6 +201,21 @@ def as_task(row):
     return task
 
 
+def final_task_parts(db, task):
+    if db.execute("SELECT 1 FROM production_tasks WHERE predecessor_id=?", (task["id"],)).fetchone():
+        return []
+    record = db.execute("SELECT data FROM routing_plans WHERE id=?", (task["plan_id"],)).fetchone()
+    foam = json.loads(record["data"])["foam"]
+    totals = Counter()
+    for section in foam["sections"]:
+        for layer in section["layers"]:
+            for piece in layer["parts"]:
+                key = part_key(piece["order_no"], piece.get("part_no"), foam["material"],
+                               piece["l"], piece["w"], layer["thickness"])
+                totals[key] += layer["repeat"]
+    return [{"key": key, "planned": quantity} for key, quantity in sorted(totals.items())]
+
+
 @router.get("/tasks")
 def list_tasks(line_id: int | None = None):
     with database() as db:
@@ -218,7 +236,8 @@ def read_task(task_id: int):
             "SELECT id, status, operator, quantity, note, created FROM production_task_events WHERE task_id = ? ORDER BY id",
             (task_id,),
         )]
-        return {**as_task(row), "events": events}
+        task = as_task(row)
+        return {**task, "events": events, "receipt_parts": final_task_parts(db, task)}
 
 
 @router.get("/tasks/{task_id}/mypx")
@@ -247,9 +266,24 @@ def record_task_event(task_id: int, event: TaskEvent):
         allowed = {"pending": {"running"}, "running": {"completed", "failed"}, "failed": {"running"}}
         if not task["ready"] or event.status not in allowed.get(task["status"], set()):
             raise HTTPException(409, "当前任务状态或前置任务不允许执行该操作")
+        parts = final_task_parts(db, task) if event.status == "completed" else []
+        if parts and event.part_quantities is None:
+            raise HTTPException(422, "泡体最后一道工序需要按零件填写实际合格件数")
+        receipts = None
+        if event.part_quantities is not None:
+            if not parts or len(parts) != len(event.part_quantities) or any(
+                actual < 0 or actual > part["planned"] for part, actual in zip(parts, event.part_quantities)
+            ):
+                raise HTTPException(422, "请按泡体最后一道工序的零件明细填写实际合格件数")
+            receipts = [{"key": part["key"], "quantity": actual} for part, actual in zip(parts, event.part_quantities)]
+        quantity = sum(part["quantity"] for part in receipts) if receipts is not None else event.quantity
         db.execute("UPDATE production_tasks SET status = ?, version = version + 1 WHERE id = ?", (event.status, task_id))
-        db.execute(
+        saved = db.execute(
             "INSERT INTO production_task_events(task_id, status, operator, quantity, note) VALUES (?, ?, ?, ?, ?)",
-            (task_id, event.status, event.operator, event.quantity if event.status == "completed" else None, note),
+            (task_id, event.status, event.operator, quantity if event.status == "completed" else None, note),
         )
+        # 工序回执和逐件合格数量一起保存，事务失败时不会留下半条完工记录。
+        if receipts is not None:
+            db.execute("INSERT INTO production_part_receipts(event_id, data) VALUES(?,?)",
+                       (saved.lastrowid, json.dumps(receipts, ensure_ascii=False)))
     return read_task(task_id)

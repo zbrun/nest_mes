@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from workspace import router, worker
 from production import router as production_router
 from planning import router as planning_router
+from orders import router as orders_router
 
 
 @asynccontextmanager
@@ -28,6 +29,7 @@ app = FastAPI(title="Nest MES API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(production_router)
 app.include_router(planning_router)
+app.include_router(orders_router)
 
 
 class HealthResponse(BaseModel):
