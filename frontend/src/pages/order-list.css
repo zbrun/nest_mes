@@ -26,7 +26,7 @@
 .order-grid .order-list-table .arco-table-content-scroll::after { border-radius: 0; }
 
 .order-list-table .arco-table-th {
-  background: var(--stripe);
+  background: var(--table-heading);
   color: var(--color-text-1);
 }
 
@@ -35,24 +35,18 @@
   font-size: 14px;
   line-height: 1.5;
 }
-.order-batch-label { font-size: 15px; font-weight: 600; vertical-align: middle; white-space: nowrap; }
+.order-batch-label { font-size: 15px; vertical-align: middle; }
+.order-part-number { font-weight: 500; }
 .order-list-table .arco-table-td { font-variant-numeric: tabular-nums; }
 .order-list-table .order-batch-row .arco-table-td { background: var(--surface); }
 .order-list-table .order-batch-row:nth-child(even of .order-batch-row) .arco-table-td { background: var(--stripe); }
-.order-list-table .order-batch-row:hover .arco-table-td { background: var(--mint); }
-.order-grid .order-list-table .arco-table-expand-content > .arco-table-td {
-  padding: 8px 16px 12px 40px;
-  background: var(--stripe);
+.order-list-table .order-part-row .arco-table-td { background: var(--stripe); color: var(--color-text-2); }
+.order-list-table .order-part-row:nth-child(even of .order-part-row) .arco-table-td {
+  background: color-mix(in srgb, var(--stripe), var(--table-heading) 44%);
 }
-.order-detail { max-width: 840px; border-inline-start: 2px solid var(--teal); }
-.order-grid .order-list-table table.order-detail-table { width: 100%; min-width: 0; }
-.order-detail-table thead { background: transparent; color: var(--muted); }
-.order-detail-table :is(th, td) { padding: 7px 14px; line-height: 1.5; }
-.order-detail-table th { font-weight: 500; }
-.order-detail-table tbody tr { background: var(--surface); border-bottom: 0; }
-.order-detail-table tbody tr:nth-child(even) { background: var(--stripe); }
-.order-detail-table tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.order-quantity-divider { padding-inline: 3px; color: var(--muted); }
+.order-list-table .order-part-row .arco-table-td:first-child { box-shadow: inset 2px 0 var(--teal); }
+.order-list-table .order-part-row:hover .arco-table-td,
+.order-list-table .order-batch-row:hover .arco-table-td { background: var(--mint); }
 .order-list-table .arco-pagination { padding: 0 12px 12px; }
 
 @media (max-width: 650px) {

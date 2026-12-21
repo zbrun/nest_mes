@@ -13,26 +13,6 @@ function dateLabel(value) {
   return new Date(value.replace(' ', 'T') + 'Z').toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
 }
 
-function OrderParts({ order }) {
-  return <section className="order-detail" aria-label={order.order_code + ' 的零件明细'}>
-    <table className="order-detail-table" aria-label="零件需求">
-      <thead><tr>
-        <th scope="col">零件标号</th><th scope="col">材质</th>
-        <th scope="col">尺寸 (mm)</th><th scope="col">需求 / 完成</th>
-      </tr></thead>
-      <tbody>{order.bom_lines.map((part, index) => {
-        // 旧版 CSV 的明细标号保存在 order_no，正式 BOM 优先使用 part_no。
-        const number = part.part_no || part.order_no || '—';
-        return <tr key={number + '-' + index}>
-          <th scope="row">{number}</th><td>{part.material}</td><td>{stockSize(part)}</td>
-          <td>{count.format(part.quantity)} <span className="order-quantity-divider">/</span>{' '}
-            {part.completed_quantity == null ? '—' : count.format(part.completed_quantity)}</td>
-        </tr>;
-      })}</tbody>
-    </table>
-  </section>;
-}
-
 export function OrderList({ active }) {
   const [orders, loadError, refresh, loaded] = useRecords('/orders', active);
   const [query, setQuery] = useState('');
@@ -54,6 +34,15 @@ export function OrderList({ active }) {
     ].map(normalize).join(' ');
     return terms.every((term) => searchable.includes(term));
   });
+  // 批次和零件共享一张树形表，展开后各列保持对齐。
+  const tableRows = visibleOrders.map((order) => ({
+    ...order, key: 'batch-' + order.batch_id,
+    ...(order.bom_lines.length ? { children: order.bom_lines.map((part, index) => ({
+      ...part, key: 'part-' + order.batch_id + '-' + index, isPart: true,
+      // 旧版 CSV 用 order_no 保存标号，正式 BOM 优先显示 part_no。
+      partNumber: part.part_no || part.order_no || '—',
+    })) } : {}),
+  }));
   async function upload(file, action) {
     const saving = action === 'import';
     setBusy(true);
@@ -107,17 +96,19 @@ export function OrderList({ active }) {
         allowClear value={query} onChange={(value) => { setQuery(value); setPage(1); }} />
       <span className="order-grid-count" aria-live="polite">{count.format(visibleOrders.length)} 个批次</span>
     </div>
-    <Table className="order-list-table" rowKey="batch_id" data={visibleOrders} loading={!loaded && !loadError}
-      size="small" tableLayoutFixed bordered={false} scroll={{ x: 650 }}
+    <Table className="order-list-table" rowKey="key" data={tableRows} loading={!loaded && !loadError}
+      size="small" tableLayoutFixed indentSize={16} bordered={false} scroll={{ x: 820 }}
       pagination={visibleOrders.length > 20 ? { pageSize: 20, current: page, onChange: setPage } : false}
-      rowClassName={() => 'order-batch-row'}
-      expandedRowRender={(order) => <OrderParts order={order} />}
-      expandProps={{ width: 40, rowExpandable: (order) => order.bom_lines.length > 0 }}
+      rowClassName={(row) => row.isPart ? 'order-part-row' : 'order-batch-row'}
+      expandProps={{ strictTreeData: false }}
       columns={[
-        { title: '订单编号', dataIndex: 'order_code', width: 170,
-          render: (code) => <strong className="order-batch-label">{code}</strong> },
-        { title: '创建日期', dataIndex: 'created', width: 120, render: dateLabel },
-        { title: '完成日期', dataIndex: 'completed_at', width: 120, render: dateLabel },
+        { title: '订单编号', dataIndex: 'order_code', width: 168,
+          render: (code, row) => row.isPart ? <span className="order-part-number">{row.partNumber}</span>
+            : <strong className="order-batch-label">{code}</strong> },
+        { title: '创建日期', dataIndex: 'created', width: 112, render: (value, row) => row.isPart ? null : dateLabel(value) },
+        { title: '完成日期', dataIndex: 'completed_at', width: 112, render: (value, row) => row.isPart ? null : dateLabel(value) },
+        { title: '材质', dataIndex: 'material', width: 104 },
+        { title: '尺寸 (mm)', width: 124, render: (_, row) => row.isPart ? stockSize(row) : null },
         { title: '需求件数', dataIndex: 'quantity', align: 'right', width: 88, render: (value) => count.format(value) },
         { title: '完成件数合计', dataIndex: 'completed_quantity', align: 'right', width: 112,
           render: (value) => value == null ? '—' : count.format(value) },
