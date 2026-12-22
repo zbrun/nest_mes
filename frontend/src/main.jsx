@@ -21,13 +21,7 @@ import './style.css';
 import './arco-theme.css';
 import './appearance.css';
 
-const planningPages = [
-  ['bom', '订单 BOM'],
-  ['materials-check', '备料核查'],
-  ['schedule', '批次排产'],
-  ['schedule-revision', '调整生产计划'],
-];
-const planningModules = [['orders', '订单列表'], ['materials', '物料管理'], ...planningPages];
+const planningModules = [['orders', '订单管理'], ['materials', '物料管理'], ['schedule', '订单排产']];
 
 const modules = [
   ['nesting', '排料'],
@@ -80,9 +74,9 @@ function App() {
           </Menu>
         </nav>
         <Layout.Content className="module-area" ref={moduleArea}>
-          <div hidden={active !== 'orders'}><OrderList active={active === 'orders'} /></div>
-          <div hidden={active !== 'materials'}><Materials active={active === 'materials'} /></div>
-          <div hidden={!planningPages.some(([id]) => id === active)}><Planning page={active} /></div>
+          <div className="order-list-slot" hidden={active !== 'orders'}><OrderList active={active === 'orders'} /></div>
+          <div className="order-list-slot" hidden={active !== 'materials'}><Materials active={active === 'materials'} /></div>
+          <div hidden={active !== 'schedule'}><Planning active={active === 'schedule'} /></div>
           <div hidden={active !== 'nesting'}><Nesting active={active === 'nesting'} /></div>
           <div hidden={active !== 'routing'}><Routing active={active === 'routing'} /></div>
           <div hidden={active !== 'production'}><Production active={active === 'production'} /></div>

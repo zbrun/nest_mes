@@ -37,6 +37,7 @@ class Schedule(BaseModel):
     line_id: int = Field(gt=0)
     start: datetime
     shift_minutes: int = Field(gt=0, le=1440)
+    manual_order: bool = False
     batches: list[BatchDemand] = Field(min_length=1, max_length=100)
 
 
@@ -92,7 +93,7 @@ def size(line):
     return line["length_mm"], line["width_mm"], line["height_mm"]
 
 
-def check_materials(db, lines):
+def check_materials(db, lines, *, details=False):
     stocks = [json.loads(row["data"]) for row in db.execute("SELECT data FROM stock ORDER BY code")]
     reports = []
     for material in sorted({line["material"] for line in lines}):
@@ -111,15 +112,19 @@ def check_materials(db, lines):
             reasons.append("存在无适配泡体的规格")
         if demand > volume:
             reasons.append("库存总体积小于净需求体积")
-        reports.append({"material": material, "demand_mm3": demand, "available_mm3": volume,
-                        "stock_codes": [item["code"] for item in available], "reasons": reasons})
+        report = {"material": material, "demand_mm3": demand, "available_mm3": volume,
+                  "stock_codes": [item["code"] for item in available], "reasons": reasons}
+        if details:
+            # 核查报告保留不匹配的零件和泡体规格，排产快照仍只保存汇总。
+            report.update({"unmatched_lines": oversized, "stock_items": available})
+        reports.append(report)
     return reports
 
 
 @router.get("/batches/{batch_id}/materials")
 def batch_materials(batch_id: int, bom_id: int | None = None):
     with database() as db:
-        return check_materials(db, demand_rows(db, batch_id, bom_id))
+        return check_materials(db, demand_rows(db, batch_id, bom_id), details=True)
 
 
 def get_schedule(db, schedule_id):
@@ -136,6 +141,45 @@ def schedules():
         return [get_schedule(db, row["id"]) for row in db.execute("SELECT id FROM schedules ORDER BY id DESC")]
 
 
+def scheduled_batches(db, except_schedule_id=None):
+    return {
+            work["batch_id"]
+            for row in db.execute("SELECT data FROM schedules WHERE state='released' AND id != ?", (except_schedule_id or 0,))
+            for work in json.loads(row["data"])["work_orders"]
+    }
+
+
+@router.get("/schedules/available-orders")
+def available_orders():
+    with database() as db:
+        scheduled = scheduled_batches(db)
+        return [
+            {"batch_id": row["id"], "quantity": sum(line["quantity"] for line in json.loads(row["data"]))}
+            for row in db.execute("SELECT id, data FROM batches ORDER BY id DESC") if row["id"] not in scheduled
+        ]
+
+
+@router.get("/schedules/ready-orders")
+def ready_orders(schedule_id: int | None = None):
+    with database() as db:
+        scheduled = scheduled_batches(db, schedule_id)
+        candidates = []
+        for row in db.execute("""
+            SELECT b.id, b.data, v.id AS bom_id, v.version, v.data AS bom_data FROM batches b
+            LEFT JOIN batch_boms v ON v.id = (SELECT MAX(id) FROM batch_boms WHERE batch_id=b.id)
+            ORDER BY b.id DESC
+        """):
+            if row["id"] in scheduled:
+                continue
+            lines = json.loads(row["bom_data"])["lines"] if row["bom_id"] else json.loads(row["data"])
+            # 待排区自动按当前库存初筛。保存时还会复查整个计划合计的备料需求。
+            if any(report["reasons"] for report in check_materials(db, lines)):
+                continue
+            candidates.append({"batch_id": row["id"], "bom_id": row["bom_id"], "bom_version": row["version"],
+                               "quantity": sum(line["quantity"] for line in lines)})
+        return candidates
+
+
 def utc(value):
     if value.tzinfo is None:
         raise HTTPException(422, "计划时间必须包含时区")
@@ -150,7 +194,8 @@ def create_schedule(db, schedule, previous_id=None, reason=None):
         raise HTTPException(422, "同一批次不能在同一计划中重复")
     start = utc(schedule.start)
     end = start + timedelta(minutes=schedule.shift_minutes)
-    batch_rows = sorted(schedule.batches, key=lambda row: (
+    # 甘特图提交的是明确的加工顺序；旧调用仍默认按优先级和交期排产。
+    batch_rows = schedule.batches if schedule.manual_order else sorted(schedule.batches, key=lambda row: (
         -row.priority, utc(row.due) if row.due else datetime.max.replace(tzinfo=timezone.utc), row.batch_id,
     ))
     cursor = start
@@ -187,41 +232,69 @@ def release_schedule(schedule_id: int, approval: Approval):
     with database() as db:
         # 发布时串行检查产线时间、批次和备料，随后冻结当前的需求及工单编号。
         db.execute("BEGIN IMMEDIATE")
-        plan = get_schedule(db, schedule_id)
-        if plan["state"] == "released":
-            return plan
-        if plan["state"] != "draft":
-            raise HTTPException(409, "此版本已被替代")
-        previous_id = plan["previous_id"]
-        if previous_id and db.execute(
-            "SELECT 1 FROM jobs WHERE json_extract(input,'$.settings.schedule_id')=? LIMIT 1", (previous_id,),
-        ).fetchone():
-            raise HTTPException(409, "原计划已有排料任务，请保留原计划并为新增批次另建计划")
-        batch_ids = {row["batch_id"] for row in plan["work_orders"]}
-        for row in db.execute("SELECT id FROM schedules WHERE state='released' AND id != ?", (previous_id or 0,)):
-            other = get_schedule(db, row["id"])
-            overlaps = plan["start"] < other["finish"] and other["start"] < plan["finish"]
-            if batch_ids.intersection(work["batch_id"] for work in other["work_orders"]) or (
-                plan["line_id"] == other["line_id"] and overlaps
-            ):
-                raise HTTPException(409, f"与已发布计划 #{other['id']} 的批次或产线时段冲突")
-        if any(work["issues"] for work in plan["work_orders"]):
-            raise HTTPException(409, "请先调整计划的班次容量或交期")
-        plan["material_check"] = check_materials(db, [
-            line for work in plan["work_orders"] for line in work["lines"]
-        ])
-        shortages = [f"{row['material']}（{'、'.join(row['reasons'])}）"
-                     for row in plan["material_check"] if row["reasons"]]
-        if shortages:
-            raise HTTPException(409, "备料不足：" + "；".join(shortages))
-        for sequence, work in enumerate(plan["work_orders"], 1):
-            work["number"] = f"WO-{schedule_id:05d}-{sequence:02d}"
-        data = {key: value for key, value in plan.items() if key not in {"id", "previous_id", "state", "approver"}}
-        db.execute("UPDATE schedules SET state='released', data=?, approver=? WHERE id=?",
-                   (json.dumps(data, ensure_ascii=False), approval.approver, schedule_id))
-        if previous_id:
-            db.execute("UPDATE schedules SET state='superseded' WHERE id=?", (previous_id,))
-        return get_schedule(db, schedule_id)
+        return publish_schedule(db, schedule_id, approval.approver)
+
+
+def publish_schedule(db, schedule_id, approver=None, *, require_materials=True):
+    plan = get_schedule(db, schedule_id)
+    if plan["state"] == "released":
+        return plan
+    if plan["state"] != "draft":
+        raise HTTPException(409, "此版本已被替代")
+    previous_id = plan["previous_id"]
+    if previous_id and get_schedule(db, previous_id)["state"] != "draft":
+        raise HTTPException(409, "已生效或已替代的计划不可更改")
+    if previous_id and db.execute(
+        "SELECT 1 FROM jobs WHERE json_extract(input,'$.settings.schedule_id')=? LIMIT 1", (previous_id,),
+    ).fetchone():
+        raise HTTPException(409, "原计划已有排料任务，请保留原计划并为新增批次另建计划")
+    batch_ids = {row["batch_id"] for row in plan["work_orders"]}
+    for row in db.execute("SELECT id FROM schedules WHERE state='released' AND id != ?", (previous_id or 0,)):
+        other = get_schedule(db, row["id"])
+        overlaps = plan["start"] < other["finish"] and other["start"] < plan["finish"]
+        if batch_ids.intersection(work["batch_id"] for work in other["work_orders"]) or (
+            plan["line_id"] == other["line_id"] and overlaps
+        ):
+            raise HTTPException(409, f"与已发布计划 #{other['id']} 的批次或产线时段冲突")
+    if any(work["issues"] for work in plan["work_orders"]):
+        raise HTTPException(409, "请先调整计划的班次容量或交期")
+    plan["material_check"] = check_materials(db, [
+        line for work in plan["work_orders"] for line in work["lines"]
+    ])
+    shortages = [f"{row['material']}（{'、'.join(row['reasons'])}）"
+                 for row in plan["material_check"] if row["reasons"]]
+    if shortages and require_materials:
+        raise HTTPException(409, "备料不足：" + "；".join(shortages))
+    for sequence, work in enumerate(plan["work_orders"], 1):
+        work["number"] = f"WO-{schedule_id:05d}-{sequence:02d}"
+    data = {key: value for key, value in plan.items() if key not in {"id", "previous_id", "state", "approver"}}
+    db.execute("UPDATE schedules SET state='released', data=?, approver=? WHERE id=?",
+               (json.dumps(data, ensure_ascii=False), approver, schedule_id))
+    if previous_id:
+        db.execute("UPDATE schedules SET state='superseded' WHERE id=?", (previous_id,))
+    return get_schedule(db, schedule_id)
+
+
+@router.post("/schedules/timeline", status_code=201)
+def save_timeline(schedule: Schedule):
+    with database() as db:
+        # 草稿与生效在同一事务内，复核失败时不会生成残留计划。
+        db.execute("BEGIN IMMEDIATE")
+        # 订单排产使用导入时的原始需求，缺料可记录在计划，不阻止工单排入时间线。
+        orders = [row.model_copy(update={"bom_id": None}) for row in schedule.batches]
+        plan = create_schedule(db, schedule.model_copy(update={"manual_order": True, "batches": orders}))
+        return publish_schedule(db, plan["id"], require_materials=False)
+
+
+@router.post("/schedules/{schedule_id}/timeline", status_code=201)
+def revise_timeline(schedule_id: int, schedule: Schedule):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = get_schedule(db, schedule_id)
+        if previous["state"] != "draft":
+            raise HTTPException(409, "已生效或已替代的计划不可更改")
+        plan = create_schedule(db, schedule.model_copy(update={"manual_order": True}), schedule_id, "时间线调整")
+        return publish_schedule(db, plan["id"])
 
 
 @router.post("/schedules/{schedule_id}/revise", status_code=201)
@@ -229,8 +302,8 @@ def revise_schedule(schedule_id: int, revision: Revision):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         original = get_schedule(db, schedule_id)
-        if original["state"] == "superseded":
-            raise HTTPException(409, "请基于当前计划版本调整")
+        if original["state"] != "draft":
+            raise HTTPException(409, "已生效或已替代的计划不可更改")
         if db.execute("SELECT 1 FROM schedules WHERE previous_id=? AND state='draft'", (schedule_id,)).fetchone():
             raise HTTPException(409, "该计划已有待审核的调整版本")
         return create_schedule(db, revision, schedule_id, revision.reason)
