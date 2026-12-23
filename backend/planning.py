@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import prod
 
 from fastapi import APIRouter, HTTPException
@@ -39,6 +39,13 @@ class Schedule(BaseModel):
     shift_minutes: int = Field(gt=0, le=1440)
     manual_order: bool = False
     batches: list[BatchDemand] = Field(min_length=1, max_length=100)
+
+
+class DayOrder(BaseModel):
+    line_id: int = Field(gt=0)
+    batch_id: int = Field(gt=0)
+    start_date: date
+    days: int = Field(gt=0, le=3650)
 
 
 class Approval(BaseModel):
@@ -275,15 +282,43 @@ def publish_schedule(db, schedule_id, approver=None, *, require_materials=True):
     return get_schedule(db, schedule_id)
 
 
+def publish_timeline(db, schedule):
+    # 使用导入时的原始需求，缺料记录在计划中，仍可排产。
+    orders = [row.model_copy(update={"bom_id": None}) for row in schedule.batches]
+    plan = create_schedule(db, schedule.model_copy(update={"manual_order": True, "batches": orders}))
+    return publish_schedule(db, plan["id"], require_materials=False)
+
+
 @router.post("/schedules/timeline", status_code=201)
 def save_timeline(schedule: Schedule):
     with database() as db:
-        # 草稿与生效在同一事务内，复核失败时不会生成残留计划。
         db.execute("BEGIN IMMEDIATE")
-        # 订单排产使用导入时的原始需求，缺料可记录在计划，不阻止工单排入时间线。
-        orders = [row.model_copy(update={"bom_id": None}) for row in schedule.batches]
-        plan = create_schedule(db, schedule.model_copy(update={"manual_order": True, "batches": orders}))
-        return publish_schedule(db, plan["id"], require_materials=False)
+        return publish_timeline(db, schedule)
+
+
+def publish_day_order(db, order):
+    # 自然日以北京时间零点为边界，结束时间取最后一天的次日零点。
+    start = datetime.combine(order.start_date, datetime.min.time(), timezone(timedelta(hours=8)))
+    finish = start + timedelta(days=order.days)
+    line = db.execute("SELECT name FROM production_lines WHERE id=?", (order.line_id,)).fetchone()
+    if line is None:
+        raise HTTPException(404, "产线不存在")
+    work = {"batch_id": order.batch_id, "bom_id": None, "days": order.days,
+            "start": utc(start).isoformat(), "finish": utc(finish).isoformat(),
+            "lines": demand_rows(db, order.batch_id), "issues": []}
+    data = {"line_id": order.line_id, "line_name": line["name"], "work_orders": [work],
+            "start": work["start"], "finish": work["finish"], "days": order.days, "reason": None}
+    record = db.execute("INSERT INTO schedules(data) VALUES(?)", (json.dumps(data, ensure_ascii=False),))
+    return publish_schedule(db, record.lastrowid, require_materials=False)
+
+
+@router.post("/schedules/timeline/days", status_code=201)
+def save_timeline_days(schedules: list[DayOrder | Schedule]):
+    with database() as db:
+        # 不同日期一起保存，任意一天校验失败时回滚整次排产。
+        db.execute("BEGIN IMMEDIATE")
+        return [publish_day_order(db, item) if isinstance(item, DayOrder) else publish_timeline(db, item)
+                for item in schedules]
 
 
 @router.post("/schedules/{schedule_id}/timeline", status_code=201)

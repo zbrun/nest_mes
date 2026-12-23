@@ -4,6 +4,7 @@ import logging
 import os
 import sqlite3
 import subprocess
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +22,10 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS batches (
     id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE,
     created TEXT DEFAULT CURRENT_TIMESTAMP, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS supplement_links (
+    child_id INTEGER PRIMARY KEY REFERENCES batches(id) ON DELETE CASCADE,
+    data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS stock (code TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS order_status (
@@ -42,6 +47,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     created TEXT DEFAULT CURRENT_TIMESTAMP, input TEXT NOT NULL,
     result TEXT NOT NULL DEFAULT '[]', error TEXT
 );
+CREATE TABLE IF NOT EXISTS nesting_checks (
+    job_id INTEGER PRIMARY KEY REFERENCES jobs(id),
+    checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, packed TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS routing_plans (
     id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id),
     digest TEXT NOT NULL UNIQUE, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -50,6 +59,16 @@ CREATE TABLE IF NOT EXISTS routing_plans (
 CREATE TABLE IF NOT EXISTS production_lines (
     id INTEGER PRIMARY KEY, code TEXT NOT NULL COLLATE NOCASE UNIQUE,
     name TEXT NOT NULL, stations TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS active_line_orders (
+    line_id INTEGER PRIMARY KEY REFERENCES production_lines(id),
+    batch_id INTEGER NOT NULL REFERENCES batches(id)
+);
+CREATE TABLE IF NOT EXISTS simulation_line (
+    id INTEGER PRIMARY KEY CHECK(id=1), line_id INTEGER UNIQUE NOT NULL REFERENCES production_lines(id),
+    enabled INTEGER NOT NULL DEFAULT 0, seconds INTEGER NOT NULL DEFAULT 5,
+    defect_rate REAL NOT NULL DEFAULT 2, task_id INTEGER, deadline REAL, remaining REAL,
+    good INTEGER NOT NULL DEFAULT 0, defective INTEGER NOT NULL DEFAULT 0, error TEXT
 );
 CREATE TABLE IF NOT EXISTS production_runs (
     id INTEGER PRIMARY KEY, line_id INTEGER NOT NULL REFERENCES production_lines(id),
@@ -64,6 +83,9 @@ CREATE TABLE IF NOT EXISTS production_tasks (
     status TEXT NOT NULL DEFAULT 'pending', version INTEGER NOT NULL DEFAULT 0,
     mypx_name TEXT, mypx_data BLOB,
     UNIQUE(run_id, sequence)
+);
+CREATE TABLE IF NOT EXISTS simulation_target (
+    id INTEGER PRIMARY KEY CHECK(id=1), run_id INTEGER NOT NULL REFERENCES production_runs(id)
 );
 CREATE TABLE IF NOT EXISTS production_task_events (
     id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES production_tasks(id),
@@ -167,13 +189,212 @@ class Job(BaseModel):
     priority: Literal["volume", "pieces"] = "volume"
 
 
+def part_key(order_no, part_no, material, length, width, height):
+    # 层内旋转不改变零件规格。
+    return order_no, part_no or "", material, *sorted((length, width)), height
+
+
+def foam_counts(foam):
+    # 核对和生产报工使用相同的层重复次数及旋转规则。
+    totals = Counter()
+    for section in foam["sections"]:
+        for layer in section["layers"]:
+            for piece in layer["parts"]:
+                key = part_key(piece["order_no"], piece.get("part_no"), foam["material"],
+                               piece["l"], piece["w"], layer["thickness"])
+                totals[key] += layer["repeat"]
+    return totals
+
+
+def demand_key(line):
+    return part_key(line["order_no"], line.get("part_no"), line["material"],
+                    line["length_mm"], line["width_mm"], line["height_mm"])
+
+
+def matching_key(line, counts):
+    # 旧导入明细仅有 order_no，后补的 BOM 标号不能让同一规格被重复排入。
+    key = demand_key(line)
+    original = (key[0], "", *key[2:])
+    return original if key not in counts and original in counts else key
+
+
+def supplemental_credits(db, receipts):
+    # 从最新补单向上回填，补单的补单也能沿来源链归回原订单。
+    credits = {}
+    for row in db.execute("SELECT * FROM supplement_links ORDER BY child_id DESC"):
+        used = Counter()
+        batch = receipts.get(row["child_id"], {})
+        for link in json.loads(row["data"]):
+            child_key = tuple(link["child_key"])
+            source_key = tuple(link["source_key"])
+            start = used[child_key]
+            end = start + link["quantity"]
+            used[child_key] = end
+            offset = 0
+            for quantity, created in sorted(batch.get(child_key, ()), key=lambda item: item[1]):
+                credit = max(0, min(end, offset + quantity) - max(start, offset))
+                offset += quantity
+                if credit:
+                    receipts.setdefault(link["batch_id"], {}).setdefault(source_key, []).append((credit, created))
+                    credits.setdefault(link["batch_id"], Counter())[source_key] += credit
+    return credits
+
+
+def receipt_totals(db):
+    totals = {}
+    for row in db.execute("""
+        SELECT j.batch_id, e.created, receipt.data
+        FROM production_part_receipts receipt
+        JOIN production_task_events e ON e.id=receipt.event_id
+        JOIN production_tasks t ON t.id=e.task_id JOIN production_runs r ON r.id=t.run_id
+        JOIN routing_plans p ON p.id=r.plan_id JOIN jobs j ON j.id=p.job_id
+        ORDER BY e.created, e.id
+    """):
+        for part in json.loads(row["data"]):
+            if part["quantity"]:
+                totals.setdefault(row["batch_id"], {}).setdefault(tuple(part["key"]), []).append(
+                    (part["quantity"], row["created"]))
+    return totals
+
+
+def checked_counts(db, batch_id=None, shortages=None):
+    # 核对时保存按规格汇总的件数，订单列表无需反复解析三维图。
+    counts = {}
+    for row in db.execute("""
+        SELECT j.batch_id, c.packed FROM nesting_checks c JOIN jobs j ON j.id=c.job_id
+        WHERE ? IS NULL OR j.batch_id=?
+    """, (batch_id, batch_id)):
+        totals = counts.setdefault(row["batch_id"], Counter())
+        for key, quantity in json.loads(row["packed"]):
+            totals[tuple(key)] += quantity
+    # 核对功能上线前已下发的旧工序，仅计入实际下发的泡体。
+    for row in db.execute("""
+        SELECT j.batch_id, p.data FROM production_runs r JOIN routing_plans p ON p.id=r.plan_id
+        JOIN jobs j ON j.id=p.job_id LEFT JOIN nesting_checks c ON c.job_id=j.id
+        WHERE c.job_id IS NULL AND (? IS NULL OR j.batch_id=?)
+    """, (batch_id, batch_id)):
+        counts.setdefault(row["batch_id"], Counter()).update(foam_counts(json.loads(row["data"])["foam"]))
+    # 末工序报工少于计划的部分释放为补排需求，未报工的泡体仍占用需求。
+    for row in db.execute("""
+        SELECT j.batch_id, receipt.data, p.data AS plan FROM production_part_receipts receipt
+        JOIN production_task_events e ON e.id=receipt.event_id
+        JOIN production_tasks t ON t.id=e.task_id JOIN production_runs r ON r.id=t.run_id
+        JOIN routing_plans p ON p.id=r.plan_id JOIN jobs j ON j.id=p.job_id
+        WHERE ? IS NULL OR j.batch_id=?
+    """, (batch_id, batch_id)):
+        totals = counts[row["batch_id"]]
+        planned = foam_counts(json.loads(row["plan"])["foam"])
+        for part in json.loads(row["data"]):
+            key = tuple(part["key"])
+            missing = max(0, planned[key] - part["quantity"])
+            totals[key] = max(0, totals[key] - missing)
+            if shortages is not None:
+                shortages.setdefault(row["batch_id"], Counter())[key] += missing
+    for source, credit in supplemental_credits(db, receipt_totals(db)).items():
+        if batch_id is None or batch_id == source:
+            totals = counts.setdefault(source, Counter())
+            for key, quantity in credit.items():
+                # 兼容不含独立零件标号的历史排料键。
+                original = (key[0], "", *key[2:])
+                totals[original if key not in totals and original in totals else key] += quantity
+    return counts
+
+
+def remaining_lines(lines, packed):
+    # 重复规格按明细顺序扣减，每件只分配一次。
+    available = packed.copy()
+    for line in lines:
+        key = matching_key(line, available)
+        used = min(line["quantity"], available[key])
+        available[key] -= used
+        yield {**line, "quantity": line["quantity"] - used}
+
+
+def allocation_version(db, batch_id):
+    # 少报后已排数量可能回到原值，但核对次数只增不减。
+    return db.execute("""
+        SELECT COUNT(*) FROM nesting_checks c JOIN jobs j ON j.id=c.job_id WHERE j.batch_id=?
+    """, (batch_id,)).fetchone()[0]
+
+
+def allocation_excess(db, batch_id, packed=None):
+    if packed is None:
+        packed = checked_counts(db, batch_id).get(batch_id, Counter())
+    batch = db.execute("SELECT data FROM batches WHERE id=?", (batch_id,)).fetchone()
+    lines = json.loads(batch["data"])
+    for row in db.execute("SELECT data FROM schedules WHERE state='released'"):
+        work = next((item for item in json.loads(row["data"])["work_orders"] if item["batch_id"] == batch_id), None)
+        if work:
+            lines = work["lines"]
+            break
+    demand = Counter()
+    for line in lines:
+        demand[matching_key(line, packed)] += line["quantity"]
+    return packed - demand
+
+
+@router.post("/nesting/jobs/{job_id}/release-conflict")
+def release_conflict(job_id: int):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""SELECT j.batch_id, c.packed FROM jobs j JOIN nesting_checks c ON c.job_id=j.id
+                            WHERE j.id=?""", (job_id,)).fetchone()
+        if not row:
+            raise HTTPException(409, "排料未核对，请刷新订单")
+        excess = allocation_excess(db, row["batch_id"])
+        if not any(tuple(key) in excess for key, _ in json.loads(row["packed"])):
+            raise HTTPException(409, "该排料没有超量冲突")
+        if db.execute("""SELECT 1 FROM routing_plans p JOIN production_runs r ON r.plan_id=p.id
+                         WHERE p.job_id=?""", (job_id,)).fetchone():
+            raise HTTPException(409, "已下发的排料不能撤回")
+        # 仅撤销冲突排图的核对，原排图和工序记录保留供追溯。
+        db.execute("DELETE FROM nesting_checks WHERE job_id=?", (job_id,))
+        return {"checked": False}
+
+
+@router.post("/nesting/jobs/{job_id}/check")
+def check_job(job_id: int):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if not row or row["status"] != "done":
+            raise HTTPException(409, "请选择计算完成的排料任务")
+        if db.execute("SELECT 1 FROM nesting_checks WHERE job_id=?", (job_id,)).fetchone():
+            return {"checked": True}
+        snapshot = json.loads(row["input"])
+        batch_id = row["batch_id"]
+        if db.execute("""SELECT 1 FROM production_runs r JOIN routing_plans p ON p.id=r.plan_id
+                         WHERE p.job_id=?""", (job_id,)).fetchone():
+            raise HTTPException(409, "历史排料已有生产任务，请按剩余需求补排")
+        previous = checked_counts(db, batch_id).get(batch_id, Counter())
+        version = snapshot.get("allocation_version")
+        if version is None and not snapshot.get("checked_quantity"):
+            version = 0
+        if (sum(previous.values()) != snapshot.get("checked_quantity", 0)
+                or (version is not None and version != allocation_version(db, batch_id))):
+            raise HTTPException(409, "该订单已有新核对结果，请对剩余零件重新排料")
+        demand = Counter()
+        for line in snapshot["lines"]:
+            demand[demand_key(line)] += line["quantity"]
+        packed = Counter()
+        for result in json.loads(row["result"]):
+            for foam in result["foams"]:
+                packed.update(foam_counts(foam))
+        if not packed or packed - demand:
+            raise HTTPException(409, "没有可核对的有效排入件数")
+        if allocation_excess(db, batch_id, previous + packed):
+            raise HTTPException(409, "排料超出订单需求，请按剩余件数重新排料")
+        db.execute("INSERT INTO nesting_checks(job_id, packed) VALUES (?, ?)",
+                   (job_id, json.dumps(list(packed.items()))))
+        return {"checked": True}
+
+
 @router.post("/nesting/jobs", status_code=202)
 def create_job(job: Job):
     if job.mode == "A" and not job.stock_code:
         raise HTTPException(422, "A 模式请选择单个实测泡体")
     with database() as db:
-        if job.schedule_id:
-            db.execute("BEGIN IMMEDIATE")
+        db.execute("BEGIN IMMEDIATE")
         batch = db.execute("SELECT data FROM batches WHERE id = ?", (job.batch_id,)).fetchone()
         if batch is None:
             raise HTTPException(404, "找不到订单批次")
@@ -198,7 +419,12 @@ def create_job(job: Job):
         lines = [line for line in lines if not job.material or line["material"] == job.material]
         if not lines:
             raise HTTPException(422, "订单批次中没有该材质")
-        snapshot = {"settings": job.model_dump(), "lines": lines, "stock": matching}
+        packed = checked_counts(db, job.batch_id).get(job.batch_id, Counter())
+        lines = [line for line in remaining_lines(lines, packed) if line["quantity"]]
+        if not lines:
+            raise HTTPException(409, "所选订单的零件已全部排入并核对")
+        snapshot = {"settings": job.model_dump(), "lines": lines, "stock": matching,
+                    "checked_quantity": sum(packed.values()), "allocation_version": allocation_version(db, job.batch_id)}
         cursor = db.execute(
             "INSERT INTO jobs(batch_id, mode, input) VALUES (?, ?, ?)",
             (job.batch_id, job.mode, json.dumps(snapshot, ensure_ascii=False)),
@@ -210,7 +436,8 @@ def create_job(job: Job):
 def list_jobs():
     with database() as db:
         return [dict(row) for row in db.execute(
-            "SELECT id, batch_id, mode, status, created, error FROM jobs ORDER BY id DESC"
+            "SELECT j.id, batch_id, mode, status, created, error, c.checked_at FROM jobs j "
+            "LEFT JOIN nesting_checks c ON c.job_id=j.id ORDER BY j.id DESC"
         )]
 
 
@@ -218,7 +445,8 @@ def list_jobs():
 def read_job(job_id: int):
     with database() as db:
         row = db.execute(
-            "SELECT id, batch_id, mode, status, created, result, error FROM jobs WHERE id = ?", (job_id,)
+            "SELECT j.id, batch_id, mode, status, created, result, error, c.checked_at FROM jobs j "
+            "LEFT JOIN nesting_checks c ON c.job_id=j.id WHERE j.id = ?", (job_id,)
         ).fetchone()
         if row is None:
             raise HTTPException(404, "找不到排料任务")
@@ -276,14 +504,17 @@ class RoutingMypxRequest(BaseModel):
     group_index: int = Field(ge=0, default=0)
 
 
+def packed_foams(results):
+    # 工序选择器、订单进度和生产下发共用排图中的有效泡体序号。
+    return [foam for result in results for foam in result["foams"]
+            if any(layer["parts"] for section in foam["sections"] for layer in section["layers"])]
+
+
 def routing_foam(db, job_id, foam_index):
-    row = db.execute("SELECT status, result FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    row = db.execute("SELECT status, result FROM jobs JOIN nesting_checks ON job_id=id WHERE id = ?", (job_id,)).fetchone()
     if row is None or row["status"] != "done":
-        raise HTTPException(422, "请选择已完成的排料任务")
-    foams = [
-        foam for result in json.loads(row["result"]) for foam in result["foams"]
-        if any(layer["parts"] for section in foam["sections"] for layer in section["layers"])
-    ]
+        raise HTTPException(422, "请选择已核对的排料任务")
+    foams = packed_foams(json.loads(row["result"]))
     if foam_index >= len(foams):
         raise HTTPException(422, "找不到所选的排料泡体")
     return foams[foam_index]
@@ -299,7 +530,11 @@ def routing_revision(row):
 def list_routing_plans():
     with database() as db:
         return [dict(row) for row in db.execute(
-            "SELECT id, job_id, created, material, stock_code FROM routing_plans ORDER BY id DESC"
+            """SELECT p.id, p.job_id, p.created, p.material, p.stock_code, j.batch_id,
+                      c.checked_at, json_extract(p.data,'$.foam_index') AS foam_index,
+                      json_extract(j.input,'$.settings.schedule_id') AS schedule_id
+               FROM routing_plans p JOIN jobs j ON j.id=p.job_id
+               LEFT JOIN nesting_checks c ON c.job_id=j.id ORDER BY p.id DESC"""
         )]
 
 

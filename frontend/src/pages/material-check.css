@@ -1,0 +1,31 @@
+.material-check-controls { grid-template-columns: repeat(auto-fit, minmax(155px, 240px)); }
+.material-report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--teal);
+  border-radius: 8px;
+}
+.material-report-summary[data-shortage='true'] { border-inline-start-color: #d89140; }
+.material-report-summary h2 { font-size: 18px; }
+.material-report-summary p, .material-report-note { color: var(--muted); font-size: 14px; }
+.material-report-summary p { margin-top: 4px; }
+.material-report-note { margin: 10px 0 16px; }
+.material-findings { display: grid; gap: 14px; }
+.material-finding { background: var(--surface); border-radius: 8px; }
+.material-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.material-facts dt { color: var(--muted); font-size: 13px; }
+.material-facts dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.material-reasons { margin: 0 0 12px; padding: 0 0 0 20px; color: var(--muted); }
+.material-finding details + details { margin-top: 10px; }
+.material-finding summary { color: var(--teal); cursor: pointer; }

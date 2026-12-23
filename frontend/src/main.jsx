@@ -7,6 +7,7 @@ import { Materials } from './pages/Materials.jsx';
 import { Nesting } from './pages/Nesting.jsx';
 import { Routing } from './pages/Routing.jsx';
 import { Production } from './pages/Production.jsx';
+import { Lines } from './pages/Lines.jsx';
 import { Planning } from './pages/Planning.jsx';
 import '@arco-design/web-react/es/Alert/style/css.js';
 import '@arco-design/web-react/es/Button/style/css.js';
@@ -27,10 +28,17 @@ const modules = [
   ['nesting', '排料'],
   ['routing', '工序'],
   ['production', '生产'],
+  ['lines', '产线'],
 ];
 
 function App() {
   const [active, setActive] = useState('orders');
+  const [handoff, setHandoff] = useState(null);
+  // 只有业务按钮携带订单上下文，普通菜单切换保留各页草稿。
+  function go(page, data = {}) {
+    setHandoff({ page, ...data });
+    selectModule(page);
+  }
   const [openMenus, setOpenMenus] = useState(['planning-group']);
   const [dark, setDark] = useState(() => localStorage.getItem('nest-mes-theme') === 'dark');
   const moduleArea = useRef(null);
@@ -74,12 +82,13 @@ function App() {
           </Menu>
         </nav>
         <Layout.Content className="module-area" ref={moduleArea}>
-          <div className="order-list-slot" hidden={active !== 'orders'}><OrderList active={active === 'orders'} /></div>
+          <div className="order-list-slot" hidden={active !== 'orders'}><OrderList active={active === 'orders'} go={go} /></div>
           <div className="order-list-slot" hidden={active !== 'materials'}><Materials active={active === 'materials'} /></div>
-          <div hidden={active !== 'schedule'}><Planning active={active === 'schedule'} /></div>
-          <div hidden={active !== 'nesting'}><Nesting active={active === 'nesting'} /></div>
-          <div hidden={active !== 'routing'}><Routing active={active === 'routing'} /></div>
-          <div hidden={active !== 'production'}><Production active={active === 'production'} /></div>
+          <div hidden={active !== 'schedule'}><Planning active={active === 'schedule'} go={go} handoff={handoff} /></div>
+          <div hidden={active !== 'nesting'}><Nesting active={active === 'nesting'} go={go} handoff={handoff} /></div>
+          <div hidden={active !== 'routing'}><Routing active={active === 'routing'} go={go} handoff={handoff} /></div>
+          <div hidden={active !== 'production'}><Production active={active === 'production'} go={go} handoff={handoff} /></div>
+          <div hidden={active !== 'lines'}><Lines active={active === 'lines'} go={go} /></div>
         </Layout.Content>
       </Layout>
     </Layout>

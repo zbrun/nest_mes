@@ -1,91 +1,122 @@
 import { useRef, useState } from 'react';
 import { Button } from '@arco-design/web-react';
-import { IconArrowDown, IconArrowUp, IconClose, IconDragDotVertical } from '@arco-design/web-react/icon';
+import { IconClose, IconDragDotVertical } from '@arco-design/web-react/icon';
 
-const minute = 60000;
-const time = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-
-export function ScheduleTimeline({ entries, start, shiftMinutes, draftOffset = 0, code, onMove, onChangeMinutes, onRemove }) {
+const day = 86400000;
+export function ScheduleTimeline({ dates, entries, code, onMove, onChangeDays, onRemove }) {
   const gesture = useRef(null);
   const track = useRef(null);
   const [target, setTarget] = useState(null);
-  const base = start != null ? new Date(start).getTime() : NaN;
-  let offset = draftOffset;
-  let draftCount = 0;
-  const spans = entries.map((entry) => {
-    if (entry.locked) return {
-      entry, first: (Date.parse(entry.start) - base) / minute, last: (Date.parse(entry.finish) - base) / minute,
-    };
-    const first = offset;
-    offset += entry.minutes;
-    return { entry, first, last: offset, draftIndex: draftCount++ };
-  }).sort((a, b) => a.first - b.first);
-  const duration = Math.max(1, shiftMinutes, ...spans.map(({ last }) => last));
-  const endOfShift = shiftMinutes / duration * 100;
-  const label = (number) => Number.isFinite(base) ? time.format(base + number * minute) : number + ' 分';
+  const origin = Date.parse(dates[0] + 'T00:00:00+08:00');
+  const scale = 100 / dates.length;
+  const sorted = [...entries].sort((a, b) => new Date(a.start) - new Date(b.start));
 
-  function movePointer(event) {
-    if (gesture.current?.pointer !== event.pointerId) return;
-    // 捕获指针后用坐标查找实际经过的行，鼠标和触屏遵循同一套顺序。
-    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-timeline-index]');
-    const next = row && track.current.contains(row) ? Number(row.dataset.timelineIndex) : null;
-    gesture.current.target = next;
-    setTarget(next);
+  function findTarget(event) {
+    // 用共享日期格定位落点，拖到同日的草稿行时可重排顺序。
+    const elements = document.elementsFromPoint(event.clientX, event.clientY);
+    const cell = elements.find((element) => element.dataset.scheduleDate && track.current.contains(element));
+    if (!cell) return null;
+    const row = cell.closest('[data-draft-id]');
+    const date = cell.dataset.scheduleDate;
+    const beforeId = row?.dataset.orderDate === date ? Number(row.dataset.draftId) : undefined;
+    return { date, beforeId };
   }
 
-  if (!entries.length) return null;
-  return <div className="schedule-timeline" ref={track}>
-    <div className="schedule-timeline-head">
-      <span>加工顺序</span>
-      <div className="schedule-ruler">{[0, 0.25, 0.5, 0.75, 1].map((fraction) =>
-        <span key={fraction}>{label(Math.round(duration * fraction))}</span>)}</div>
-      <span>预计时段</span>
+  function resizedDays(event, entry) {
+    const drag = gesture.current;
+    const delta = Math.round((event.clientX - drag.x) / drag.step);
+    return Math.min(3650, Math.max(1, entry.days + delta));
+  }
+
+  function clearDrag() {
+    gesture.current = null;
+    setTarget(null);
+  }
+
+  return <div className="schedule-timeline" ref={track} style={{ "--chart-width": 210 + dates.length * 90 + "px" }}>
+    <div className="gantt-row gantt-header">
+      <span>订单编号</span>
+      <div className="gantt-days">
+        {dates.map((date) => <time key={date} dateTime={date} data-active={target?.date === date} data-schedule-date={date}>
+          {date.slice(5).replace('-', '/')}
+        </time>)}
+      </div>
+
     </div>
-    {spans.map(({ entry, first, last, draftIndex }, index) => {
-      const deadline = entry.due ? new Date(entry.due).getTime() : NaN;
-      const late = Number.isFinite(base) && Number.isFinite(deadline) && base + last * minute > deadline;
-      const over = !entry.locked && last > shiftMinutes;
-      const name = code(entry.batch_id);
-      const editable = !entry.locked && Boolean(onMove);
-      return <div key={entry.key ?? entry.batch_id} className="schedule-timeline-row" data-timeline-index={draftIndex}
-        data-drop-target={editable && target === draftIndex}>
-        <div className="schedule-timeline-label"><span>{index + 1}</span><strong>{name}</strong></div>
-        <div className="schedule-track" style={{ '--shift-end': endOfShift + '%' }}>
-          <div className="schedule-segment" data-warning={!entry.locked && (late || over)} data-locked={Boolean(entry.locked)}
-            style={{ left: 100 * first / duration + '%', width: 100 * (last - first) / duration + '%' }}
-            title={[name, entry.minutes + ' 分钟', over && '超出班次', late && '超过交期'].filter(Boolean).join(' · ')}
-            onPointerDown={editable && draftCount > 1 ? (event) => {
-              if (event.button !== 0) return;
-              gesture.current = { pointer: event.pointerId, from: draftIndex, target: draftIndex };
-              event.currentTarget.setPointerCapture(event.pointerId);
-            } : undefined}
-            onPointerMove={editable ? movePointer : undefined}
-            onPointerUp={editable ? (event) => {
-              const drag = gesture.current;
-              if (drag?.pointer === event.pointerId && drag.target != null && drag.from !== drag.target) {
-                onMove(drag.from, drag.target);
-              }
-            } : undefined}
-            onLostPointerCapture={() => { gesture.current = null; setTarget(null); }}>
-            {editable && <IconDragDotVertical aria-hidden="true" />}
-            <span>{entry.minutes} 分</span>
-          </div>
+    {(sorted.length ? sorted : [null]).map((entry) => {
+      const name = entry && code(entry.batch_id);
+      const editable = entry && !entry.locked && Boolean(onMove);
+      // 日视图按占用的自然日绘制，午夜结束的任务不占下一天。
+      const active = entry && target?.id === entry.batch_id;
+      const date = active && !target.resize ? target.date : entry?.date;
+      const days = active && target.resize ? target.days : entry?.days;
+      const offset = entry ? (Date.parse(date + 'T00:00:00+08:00') - origin) / day : 0;
+      const first = Math.max(0, offset);
+      const last = Math.min(dates.length, offset + days);
+      return <div key={entry?.key ?? entry?.batch_id ?? 'empty'} className="gantt-row"
+        data-insert={editable && target?.beforeId === entry.batch_id && !active}
+        data-draft-id={editable ? entry.batch_id : undefined} data-order-date={entry?.date}>
+        <div className="gantt-order"><span>{name}</span>
+          {editable ? <div className="schedule-day-order-actions">
+            <Button htmlType="button" type="text" size="mini" icon={<IconClose />}
+              aria-label={'移除 ' + name} onClick={() => onRemove(entry.batch_id)} />
+          </div> : entry?.locked && <span>已锁定</span>}
         </div>
-        <div className="schedule-timeline-meta">
-          <span>{label(first)} – {label(last)}</span>
-          {entry.locked && <span className="schedule-locked-label">已锁定</span>}
-          {editable && <div className="schedule-move-buttons">
-            {onChangeMinutes && <input type="number" min="1" max="1440" step="1" required
-              aria-label={'工时分钟 ' + name} value={entry.minutes || ''}
-              onChange={(event) => onChangeMinutes(draftIndex, Number(event.target.value))} />}
-            <Button htmlType="button" type="text" size="mini" icon={<IconArrowUp />} aria-label={'上移 ' + name}
-              disabled={!draftIndex} onClick={() => onMove(draftIndex, draftIndex - 1)} />
-            <Button htmlType="button" type="text" size="mini" icon={<IconArrowDown />} aria-label={'下移 ' + name}
-              disabled={draftIndex === draftCount - 1} onClick={() => onMove(draftIndex, draftIndex + 1)} />
-            {onRemove && <Button htmlType="button" type="text" size="mini" icon={<IconClose />}
-              aria-label={'移除 ' + name} onClick={() => onRemove(draftIndex)} />}
+        <div className="gantt-track">
+          <div className="gantt-days">
+            {dates.map((date) => <div key={date} data-schedule-date={date}
+              aria-hidden="true" />)}
+          </div>
+          {entry && last > first && <div className="gantt-bar" data-locked={entry.locked} data-warning={entry.over}
+            style={{ left: first * scale + '%', width: (last - first) * scale + '%' }}>
+            {editable ? <><button type="button" className="gantt-handle" aria-label={'拖动 ' + name}
+              title="拖到目标日期或同日订单"
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (gesture.current?.pointer !== event.pointerId) return;
+                const destination = findTarget(event);
+                setTarget(destination && { ...destination, id: entry.batch_id });
+              }}
+              onPointerUp={(event) => {
+                const drag = gesture.current;
+                if (drag?.pointer !== event.pointerId) return;
+                const destination = findTarget(event);
+                if (destination && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4) {
+                  onMove(entry.batch_id, destination.date, destination.beforeId);
+                }
+                clearDrag();
+              }}
+              onLostPointerCapture={clearDrag}>
+              <IconDragDotVertical aria-hidden="true" />
+              {active && !target.resize ? date.slice(5).replace('-', '/') : days + ' 天'}
+            </button>
+            <button type="button" className="gantt-resize" aria-label={'调整工期 ' + name}
+              title="拖动调整天数"
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                const width = event.currentTarget.closest('.gantt-track').getBoundingClientRect().width;
+                gesture.current = { pointer: event.pointerId, x: event.clientX, step: width / dates.length };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                const drag = gesture.current;
+                if (drag?.pointer !== event.pointerId) return;
+                const duration = resizedDays(event, entry);
+                setTarget({ id: entry.batch_id, resize: true, days: duration });
+              }}
+              onPointerUp={(event) => {
+                const drag = gesture.current;
+                if (drag?.pointer !== event.pointerId) return;
+                onChangeDays(entry.batch_id, resizedDays(event, entry));
+                clearDrag();
+              }}
+              onLostPointerCapture={clearDrag} />
+            </>
+              : <span className="gantt-locked-hit" title={name + ' · 已锁定'}>{days} 天</span>}
           </div>}
         </div>
       </div>;

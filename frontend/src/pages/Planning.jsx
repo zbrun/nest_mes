@@ -1,49 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Tag } from '@arco-design/web-react';
 import { api, json, useRecords } from '../api.js';
 import { ActionButton, Messages, SectionHeader } from '../ui.jsx';
 import { ScheduleTimeline } from './ScheduleTimeline.jsx';
 import './planning.css';
 
-const dateInput = (value) => new Date(new Date(value).getTime() + 8 * 3600000).toISOString().slice(0, 16);
-const defaultStart = () => dateInput(new Date()).slice(0, 10) + 'T08:00';
+const day = 86400000;
+const dateInput = (value) => new Date(value + 8 * 3600000).toISOString().slice(0, 10);
+const midnight = (date) => Date.parse(date + 'T00:00:00+08:00');
+const defaultStart = () => dateInput(Date.now());
 const orderType = 'application/x-nest-order';
-const minute = 60000;
-const shift = 480;
 
-export function placeSchedule(startTime, lineId, minutes, plans) {
-  const requested = Date.parse(startTime);
-  if (!Number.isFinite(requested)) return { locked: [], start: null, axis: null, availableMinutes: 0 };
-  const midnight = Date.parse(dateInput(requested).slice(0, 10) + 'T00:00:00+08:00');
-  const shiftEnd = requested + shift * minute;
-  const linePlans = plans.filter((plan) => plan.state === 'released' && plan.line_id === lineId)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-  // 后端一张计划必须连续排产，按可容纳整批待排订单的第一个空档计算开始时间。
-  let start = requested;
-  for (const plan of linePlans) {
-    const from = Date.parse(plan.start);
-    const to = Date.parse(plan.finish);
-    if (to <= start) continue;
-    if (from >= start + Math.max(minutes, 1) * minute) break;
-    start = to;
-  }
-  const locked = linePlans.flatMap((plan) => plan.work_orders.map((work) => ({
-    ...work, locked: true, key: plan.id + '/' + work.batch_id,
-  }))).filter((work) =>
-    Date.parse(work.finish) > midnight && Date.parse(work.start) < Math.max(midnight + 24 * 60 * minute, shiftEnd),
-  );
-  const axis = Math.min(requested, ...locked.map((work) => Date.parse(work.start)));
-  return { locked, start, axis, availableMinutes: Math.max(0, Math.floor((shiftEnd - start) / minute)),
-    shiftEnd, requested };
-}
-
-export function Planning({ active }) {
+export function Planning({ active, go, handoff }) {
   const [orders, orderError] = useRecords('/orders', active);
   const [lines, lineError] = useRecords('/production/lines', active);
   const [entries, setEntries] = useState([]);
   const [lineId, setLineId] = useState('');
   const [start, setStart] = useState(defaultStart);
   const [saved, setSaved] = useState(null);
+  const handled = useRef(null);
+  useEffect(() => {
+    if (handoff?.page === 'schedule' && handoff.lineId) setLineId(String(handoff.lineId));
+  }, [handoff]);
   const [recentPlans, setRecentPlans] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,29 +29,65 @@ export function Planning({ active }) {
   const [plans, planError, refreshPlans, plansLoaded] = useRecords('/schedules', active);
   const code = (id) => orders.find((item) => item.batch_id === id)?.order_code ?? '#' + id;
   const available = ordersToSchedule.filter((item) => !entries.some((entry) => entry.batch_id === item.batch_id));
-  const minutes = entries.reduce((sum, entry) => sum + entry.minutes, 0);
-  const startTime = start ? start + ':00+08:00' : null;
+  const firstDay = midnight(start);
   const chosenLine = Number(lineId || lines[0]?.id);
   const displayedPlans = [...plans, ...recentPlans.filter((item) => !plans.some((plan) => plan.id === item.id))];
-  const placement = placeSchedule(startTime, chosenLine, minutes, displayedPlans);
-  const scheduledEntries = [...placement.locked, ...entries];
-  const cannotFit = minutes > placement.availableMinutes;
+  // 历史计划按实际覆盖的自然日占用产线，结束于零点时不占次日。
+  const occupied = displayedPlans.filter((plan) => plan.state === 'released' && plan.line_id === chosenLine)
+    .flatMap((plan) => plan.work_orders.map((work) => {
+      const date = dateInput(Date.parse(work.start));
+      const days = Math.ceil((Date.parse(work.finish) - midnight(date)) / day);
+      return { ...work, locked: true, date, days, key: plan.id + '/' + work.batch_id };
+    }));
+  const drafts = entries.map((entry) => {
+    const begin = midnight(entry.date);
+    const finish = begin + entry.days * day;
+    const over = [...occupied, ...entries].some((other) => other !== entry &&
+      midnight(other.date) < finish && midnight(other.date) + other.days * day > begin);
+    return { ...entry, start: begin, over };
+  });
+  const cannotFit = drafts.some((entry) => entry.over);
+  const origin = Math.min(firstDay, ...drafts.map((entry) => entry.start));
+  const end = Math.max(firstDay + 7 * day, ...drafts.map((entry) => entry.start + entry.days * day));
+  const dates = Number.isFinite(origin)
+    ? Array.from({ length: (end - origin) / day }, (_, index) => dateInput(origin + index * day)) : [];
+  const locked = occupied.filter((work) => Date.parse(work.finish) > origin && Date.parse(work.start) < end);
+  useEffect(() => {
+    if (!active || handoff?.page !== 'schedule' || !handoff.batchId || handled.current === handoff) return;
+    if (!plansLoaded || !chosenLine || !start || !queueLoaded) return;
+    const item = ordersToSchedule.find((row) => row.batch_id === handoff.batchId);
+    if (!item) return;
+    handled.current = handoff;
+    addOrder(item);
+  }, [active, handoff, plansLoaded, chosenLine, start, queueLoaded, ordersToSchedule]);
 
-  function addOrder(item, position) {
+  function addOrder(item, date, beforeId) {
+    if (!date && start) {
+      let next = firstDay;
+      while ([...occupied, ...entries].some((item) =>
+        midnight(item.date) <= next && next < midnight(item.date) + item.days * day)) next += day;
+      date = dateInput(next);
+    }
+    if (!date) return;
     setSaved(null);
     setEntries((rows) => {
       if (rows.some((row) => row.batch_id === item.batch_id)) return rows;
       const next = [...rows];
-      next.splice(position ?? next.length, 0, { batch_id: item.batch_id, minutes: 30 });
+      const position = next.findIndex((row) => row.batch_id === beforeId && row.date === date);
+      next.splice(position < 0 ? next.length : position, 0, { batch_id: item.batch_id, days: 1, date });
       return next;
     });
   }
 
-  function move(from, to) {
+  function move(id, date, beforeId) {
+    if (busy || id === beforeId) return;
     setSaved(null);
     setEntries((rows) => {
-      const next = [...rows];
-      next.splice(to, 0, ...next.splice(from, 1));
+      const source = rows.find((row) => row.batch_id === id);
+      if (!source) return rows;
+      const next = rows.filter((row) => row.batch_id !== id);
+      const position = next.findIndex((row) => row.batch_id === beforeId && row.date === date);
+      next.splice(position < 0 ? next.length : position, 0, { ...source, date });
       return next;
     });
   }
@@ -83,12 +97,11 @@ export function Planning({ active }) {
     setBusy(true);
     setError('');
     try {
-      const result = await api('/schedules/timeline', json('POST', {
-        line_id: chosenLine, start: new Date(placement.start).toISOString(),
-        shift_minutes: placement.availableMinutes, batches: entries,
-      }));
+      const result = await api('/schedules/timeline/days', json('POST', entries.map((entry) => ({
+        line_id: chosenLine, start_date: entry.date, days: entry.days, batch_id: entry.batch_id,
+      }))));
       setSaved(result);
-      setRecentPlans((current) => [...current, result]);
+      setRecentPlans((current) => [...current, ...result]);
       setEntries([]);
       refreshQueue();
       refreshPlans();
@@ -101,21 +114,28 @@ export function Planning({ active }) {
 
   return <section className="report-section">
     <SectionHeader title="订单排产" />
+    {!lines.length && !lineError && <ActionButton type="button" onClick={() => go('lines')}>配置产线</ActionButton>}
     <Messages error={error || orderError || lineError || queueError || planError}
-      message={saved ? '计划 #' + saved.id + ' 已生效' : ''} />
+      message={saved ? saved.length + ' 张订单已排产' : ''} />
+    {saved && <div className="actions">{saved.map((plan) => {
+      const work = plan.work_orders[0];
+      return <ActionButton key={plan.id} type="button" onClick={() => go('nesting', {
+        batchId: work.batch_id, workId: work.number, lineId: plan.line_id,
+      })}>{code(work.batch_id)} · 去排料</ActionButton>;
+    })}</div>}
     <form onSubmit={save}>
       <div className="planning-controls">
         <label>产线<select required disabled={busy} value={lineId || lines[0]?.id || ''} onChange={(event) => {
           setLineId(event.target.value); setSaved(null);
         }}>
           {!lines.length && <option value="">请先配置产线</option>}
-          {lines.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          {lines.map(({ id, code, name }) => <option key={id} value={id}>{code} · {name}</option>)}
         </select></label>
-        <label>开始时间<input type="datetime-local" required value={start} onChange={(event) => {
+        <label>开始日期<input type="date" required value={start} onChange={(event) => {
           setStart(event.target.value); setSaved(null);
         }} /></label>
         <div className="planning-save">
-          <ActionButton loading={busy} disabled={!entries.length || !chosenLine || !plansLoaded || Boolean(planError) || cannotFit}>
+          <ActionButton loading={busy} disabled={busy || !start || !entries.length || !chosenLine || !plansLoaded || Boolean(planError) || cannotFit}>
             保存排产
           </ActionButton>
         </div>
@@ -144,24 +164,22 @@ export function Planning({ active }) {
             if (busy) return;
             const id = Number(event.dataTransfer.getData(orderType));
             const item = available.find((row) => row.batch_id === id);
-            const row = event.target.closest('[data-timeline-index]');
-            if (item) addOrder(item, row ? Number(row.dataset.timelineIndex) : undefined);
+            const cell = document.elementsFromPoint(event.clientX, event.clientY).find((element) => element.dataset.scheduleDate);
+            if (item && cell) addOrder(item, cell.dataset.scheduleDate, Number(cell.closest('[data-draft-id]')?.dataset.draftId));
           }}>
           <div className="planning-stage-heading">
             <h2>生产时间线</h2>
-            <span>{placement.locked.length} 条已锁定 · {cannotFit
-              ? <Tag color="orangered">班次内连续空档不足</Tag>
-              : minutes + ' 分钟待保存'}</span>
+            <span>{locked.length} 条已锁定 · {cannotFit
+              ? <Tag color="orangered">产线日期重叠</Tag>
+              : entries.length + ' 张待保存'}</span>
           </div>
-          {scheduledEntries.length > 0 && placement.axis != null &&
-            <ScheduleTimeline entries={scheduledEntries} start={placement.axis}
-              draftOffset={(placement.start - placement.axis) / minute}
-              shiftMinutes={(placement.shiftEnd - placement.axis) / minute} code={code}
-              onMove={busy ? undefined : move} onChangeMinutes={(index, value) => {
+          {dates.length > 0 &&
+            <ScheduleTimeline dates={dates} entries={[...locked, ...drafts]} code={code}
+              onMove={busy ? undefined : move} onChangeDays={(id, value) => {
                 setSaved(null);
-                setEntries((rows) => rows.map((row, i) => i === index ? { ...row, minutes: value } : row));
-              }} onRemove={(index) => {
-                setSaved(null); setEntries((rows) => rows.filter((_, i) => i !== index));
+                setEntries((rows) => rows.map((row) => row.batch_id === id ? { ...row, days: value } : row));
+              }} onRemove={(id) => {
+                setSaved(null); setEntries((rows) => rows.filter((row) => row.batch_id !== id));
               }} />}
           {!entries.length && <p className="planning-drop-empty">把上方订单拖到这里，或直接点击订单</p>}
         </div>

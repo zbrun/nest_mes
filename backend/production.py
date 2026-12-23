@@ -1,13 +1,12 @@
 import json
 import sqlite3
-from collections import Counter
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from workspace import Name, RoutingDevice, RoutingMypxRequest, RoutingStep, build_routing_mypx, database, vertical_cut_groups
-from orders import part_key
+from workspace import allocation_excess, foam_counts
 
 
 router = APIRouter(prefix="/api/production")
@@ -31,10 +30,9 @@ class ProductionLine(BaseModel):
 
 
 class ProductionRun(BaseModel):
-    line_id: int = Field(gt=0)
+    # 下发只接收工序版本，禁止客户端覆盖排产和工位。
+    model_config = {"extra": "forbid"}
     plan_id: int = Field(gt=0)
-    workpiece: Name
-    assignments: dict[StationKind, Name] = Field(default_factory=dict)
 
 
 class TaskEvent(BaseModel):
@@ -54,13 +52,16 @@ def find_line(db, line_id):
     row = db.execute("SELECT * FROM production_lines WHERE id = ?", (line_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "找不到产线")
-    return as_line(row)
+    return {**as_line(row), "simulation": bool(db.execute("SELECT 1 FROM simulation_line WHERE line_id=?", (line_id,)).fetchone())}
 
 
 @router.get("/lines")
 def list_lines():
     with database() as db:
-        return [as_line(row) for row in db.execute("SELECT * FROM production_lines ORDER BY code")]
+        return [as_line(row) for row in db.execute("""
+            SELECT *, id IN (SELECT line_id FROM simulation_line) AS simulation
+            FROM production_lines ORDER BY simulation, code
+        """)]
 
 
 @router.post("/lines", status_code=201)
@@ -98,18 +99,19 @@ def save_line(line, line_id=None):
         raise HTTPException(409, "产线编号已存在") from issue
 
 
-def plan_task_specs(snapshot, line, request):
-    selected = {
-        station["kind"]: station for station in line["stations"]
-        if station["enabled"] and request.assignments.get(station["kind"]) == station["code"]
-    }
+def plan_task_specs(snapshot, line):
+    # 同类型有多个可用工位时，按产线配置顺序使用第一个。
+    selected = {}
+    for station in line["stations"]:
+        if station["enabled"]:
+            selected.setdefault(station["kind"], station)
     for index, saved_step in enumerate(snapshot["steps"]):
         step = RoutingStep.model_validate(saved_step)
         kind = "GHH" if step.operation == "片切" else "GHL" if step.operation.startswith("立切") else "manual"
         station = selected.get(kind)
         if not station:
             label = "人工" if kind == "manual" else kind
-            raise HTTPException(422, f"请为工序「{step.operation}」选择启用的{label}工位")
+            raise HTTPException(422, f"排产产线缺少「{step.operation}」需要的{label}工位，请检查产线配置")
         if kind == "manual":
             yield station, step, step.target, None
             continue
@@ -138,20 +140,48 @@ def check_workpiece(db, workpiece):
         raise HTTPException(409, f"该工件已有任务批次 #{row['id']}，请在任务列表查看")
 
 
+def check_dispatch(db, request):
+    # 工件号可以修改，同一排图的同一块泡体只能下发一次，包括另存的工序版本。
+    row = db.execute("""
+        SELECT p.job_id, j.batch_id, json_extract(p.data,'$.foam_index') AS foam_index
+        FROM routing_plans p JOIN nesting_checks c ON c.job_id=p.job_id
+        JOIN jobs j ON j.id=p.job_id WHERE p.id=?
+    """, (request.plan_id,)).fetchone()
+    if not row:
+        raise HTTPException(409, "请先核对工序对应的排料结果")
+    if allocation_excess(db, row["batch_id"]):
+        raise HTTPException(409, "排料超出订单需求，请先在订单进度中处理冲突")
+    # 补排和历史排料也按订单追溯，只有唯一生效产线才允许下发。
+    lines = db.execute("""
+        SELECT DISTINCT json_extract(s.data, '$.line_id') AS line_id
+        FROM schedules s, json_each(s.data, '$.work_orders') w
+        WHERE s.state='released' AND json_extract(w.value, '$.batch_id')=?
+    """, (row["batch_id"],)).fetchall()
+    if len(lines) != 1:
+        raise HTTPException(409, "订单未绑定唯一生效产线，请检查订单排产")
+    run = db.execute("""
+        SELECT r.id FROM production_runs r JOIN routing_plans p ON p.id=r.plan_id
+        WHERE p.job_id=? AND json_extract(p.data,'$.foam_index')=?
+    """, (row["job_id"], row["foam_index"])).fetchone()
+    if run:
+        raise HTTPException(409, f"该泡体已下发任务批次 #{run['id']}")
+    return lines[0]["line_id"]
+
+
 @router.post("/runs", status_code=201)
 def create_run(request: ProductionRun):
     with database() as db:
-        line = find_line(db, request.line_id)
-        check_workpiece(db, request.workpiece)
+        line = find_line(db, check_dispatch(db, request))
         plan = db.execute("SELECT data FROM routing_plans WHERE id = ?", (request.plan_id,)).fetchone()
-    if plan is None:
-        raise HTTPException(404, "找不到已保存的工序")
+        if plan is None:
+            raise HTTPException(404, "找不到已保存的工序")
     snapshot = json.loads(plan["data"])
-    specifications = list(plan_task_specs(snapshot, line, request))
+    workpiece = f"N-{snapshot['job_id']}-{snapshot['foam_index'] + 1}"
+    specifications = list(plan_task_specs(snapshot, line))
     tasks = []
     for station, step, target, export in specifications:
         filename, data = None, None
-        if export:
+        if export and not line.get("simulation"):
             try:
                 filename, data = build_routing_mypx(snapshot["foam"], export)
             except HTTPException as issue:
@@ -160,13 +190,15 @@ def create_run(request: ProductionRun):
 
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
-        check_workpiece(db, request.workpiece)
+        check_workpiece(db, workpiece)
+        if check_dispatch(db, request) != line["id"]:
+            raise HTTPException(409, "排产已变更，请重新下发")
         if find_line(db, line["id"])["revision"] != line["revision"]:
-            raise HTTPException(409, "产线配置已更新，请重新选择工位")
+            raise HTTPException(409, "产线配置已更新，请重新下发")
         run_id = db.execute(
             """INSERT INTO production_runs(line_id, plan_id, workpiece, line_code, line_name)
                VALUES (?, ?, ?, ?, ?)""",
-            (line["id"], request.plan_id, request.workpiece, line["code"], line["name"]),
+            (line["id"], request.plan_id, workpiece, line["code"], line["name"]),
         ).lastrowid
         predecessor = None
         for sequence, task in enumerate(tasks, 1):
@@ -180,12 +212,14 @@ def create_run(request: ProductionRun):
 
 
 TASK_SELECT = """
-SELECT t.id, t.run_id, t.sequence, t.predecessor_id, t.station, t.action, t.target, t.instructions,
+SELECT EXISTS(SELECT 1 FROM simulation_line s WHERE s.line_id=r.line_id AND s.enabled=1) AS auto_managed,
+       t.id, t.run_id, j.batch_id, t.sequence, t.predecessor_id, t.station, t.action, t.target, t.instructions,
        t.status, t.version, t.mypx_name, r.workpiece, r.plan_id, r.line_id, r.line_code, r.line_name,
        p.status AS predecessor_status, e.status AS receipt_status, e.operator AS receipt_operator,
        e.created AS receipt_created, e.quantity AS receipt_quantity, e.note AS receipt_note
 FROM production_tasks t
 JOIN production_runs r ON r.id = t.run_id
+JOIN routing_plans route ON route.id=r.plan_id JOIN jobs j ON j.id=route.job_id
 LEFT JOIN production_tasks p ON p.id = t.predecessor_id
 LEFT JOIN production_task_events e ON e.id = (
     SELECT id FROM production_task_events WHERE task_id = t.id AND status IN ('completed', 'failed')
@@ -194,10 +228,42 @@ LEFT JOIN production_task_events e ON e.id = (
 """
 
 
-def as_task(row):
+def line_queue(db):
+    # 按实际下发产线分组。已开工的订单持续占线，直到该线同单任务全部结束。
+    rows = db.execute("""
+        WITH dates AS (
+            SELECT json_extract(w.value,'$.batch_id') AS batch_id,
+                   MIN(julianday(json_extract(w.value,'$.start'))) AS planned
+            FROM schedules s, json_each(s.data,'$.work_orders') w
+            WHERE s.state='released' GROUP BY 1
+        )
+        SELECT r.line_id,j.batch_id, MAX(t.status='running') AS running,
+               MAX(e.id) AS started, MIN(r.id) AS first_run, dates.planned
+        FROM production_runs r JOIN routing_plans p ON p.id=r.plan_id
+        JOIN jobs j ON j.id=p.job_id JOIN production_tasks t ON t.run_id=r.id
+        LEFT JOIN production_task_events e ON e.task_id=t.id AND e.status='running'
+        LEFT JOIN dates ON dates.batch_id=j.batch_id
+        LEFT JOIN active_line_orders a ON a.line_id=r.line_id
+        WHERE r.id IN (SELECT run_id FROM production_tasks WHERE status!='completed')
+        GROUP BY r.line_id,j.batch_id
+        ORDER BY r.line_id, (a.batch_id=j.batch_id) DESC, running DESC, started IS NULL, started DESC,
+                 dates.planned IS NULL, dates.planned, first_run
+    """)
+    queues = {}
+    for row in rows:
+        queue = queues.setdefault(row["line_id"], {})
+        queue[row["batch_id"]] = len(queue) + 1
+    return queues
+
+
+def as_task(row, queues):
     task = dict(row)
     task["station"] = json.loads(task["station"])
-    task["ready"] = task["predecessor_id"] is None or task["predecessor_status"] == "completed"
+    position = queues.get(task["line_id"], {}).get(task["batch_id"])
+    task["queue_position"] = position
+    task["ready"] = task["status"] == "completed" or (
+        position == 1 and (task["predecessor_id"] is None or task["predecessor_status"] == "completed")
+    )
     return task
 
 
@@ -206,24 +272,20 @@ def final_task_parts(db, task):
         return []
     record = db.execute("SELECT data FROM routing_plans WHERE id=?", (task["plan_id"],)).fetchone()
     foam = json.loads(record["data"])["foam"]
-    totals = Counter()
-    for section in foam["sections"]:
-        for layer in section["layers"]:
-            for piece in layer["parts"]:
-                key = part_key(piece["order_no"], piece.get("part_no"), foam["material"],
-                               piece["l"], piece["w"], layer["thickness"])
-                totals[key] += layer["repeat"]
+    totals = foam_counts(foam)
     return [{"key": key, "planned": quantity} for key, quantity in sorted(totals.items())]
 
 
 @router.get("/tasks")
 def list_tasks(line_id: int | None = None):
     with database() as db:
+        db.execute("BEGIN")
+        queues = line_queue(db)
         rows = db.execute(
             TASK_SELECT + " WHERE (? IS NULL OR r.line_id = ?) ORDER BY r.id DESC, t.sequence",
             (line_id, line_id),
         )
-        return [as_task(row) for row in rows]
+        return [as_task(row, queues) for row in rows]
 
 
 @router.get("/tasks/{task_id}")
@@ -236,7 +298,7 @@ def read_task(task_id: int):
             "SELECT id, status, operator, quantity, note, created FROM production_task_events WHERE task_id = ? ORDER BY id",
             (task_id,),
         )]
-        task = as_task(row)
+        task = as_task(row, line_queue(db))
         return {**task, "events": events, "receipt_parts": final_task_parts(db, task)}
 
 
@@ -252,38 +314,62 @@ def download_task_mypx(task_id: int):
 
 @router.post("/tasks/{task_id}/events")
 def record_task_event(task_id: int, event: TaskEvent):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("""SELECT 1 FROM production_tasks t JOIN production_runs r ON r.id=t.run_id
+                         JOIN simulation_line s ON s.line_id=r.line_id
+                         WHERE t.id=? AND s.enabled=1""", (task_id,)).fetchone():
+            raise HTTPException(409, "请先暂停模拟产线再手动报工")
+        apply_event(db, task_id, event)
+    return read_task(task_id)
+
+
+def apply_event(db, task_id, event):
+    # 模拟和人工共用前置工序校验、乐观锁和末工序报工逻辑。
     note = event.note.strip()
     if event.status == "failed" and not note:
         raise HTTPException(422, "请填写异常原因")
-    with database() as db:
-        db.execute("BEGIN IMMEDIATE")
-        row = db.execute(TASK_SELECT + " WHERE t.id = ?", (task_id,)).fetchone()
-        if row is None:
-            raise HTTPException(404, "找不到产线任务")
-        task = as_task(row)
-        if task["version"] != event.version:
-            raise HTTPException(409, "任务状态已更新，请刷新任务详情")
-        allowed = {"pending": {"running"}, "running": {"completed", "failed"}, "failed": {"running"}}
-        if not task["ready"] or event.status not in allowed.get(task["status"], set()):
-            raise HTTPException(409, "当前任务状态或前置任务不允许执行该操作")
-        parts = final_task_parts(db, task) if event.status == "completed" else []
-        if parts and event.part_quantities is None:
-            raise HTTPException(422, "泡体最后一道工序需要按零件填写实际合格件数")
-        receipts = None
-        if event.part_quantities is not None:
-            if not parts or len(parts) != len(event.part_quantities) or any(
-                actual < 0 or actual > part["planned"] for part, actual in zip(parts, event.part_quantities)
-            ):
-                raise HTTPException(422, "请按泡体最后一道工序的零件明细填写实际合格件数")
-            receipts = [{"key": part["key"], "quantity": actual} for part, actual in zip(parts, event.part_quantities)]
-        quantity = sum(part["quantity"] for part in receipts) if receipts is not None else event.quantity
-        db.execute("UPDATE production_tasks SET status = ?, version = version + 1 WHERE id = ?", (event.status, task_id))
-        saved = db.execute(
-            "INSERT INTO production_task_events(task_id, status, operator, quantity, note) VALUES (?, ?, ?, ?, ?)",
-            (task_id, event.status, event.operator, quantity if event.status == "completed" else None, note),
-        )
-        # 工序回执和逐件合格数量一起保存，事务失败时不会留下半条完工记录。
-        if receipts is not None:
-            db.execute("INSERT INTO production_part_receipts(event_id, data) VALUES(?,?)",
-                       (saved.lastrowid, json.dumps(receipts, ensure_ascii=False)))
-    return read_task(task_id)
+    row = db.execute(TASK_SELECT + " WHERE t.id = ?", (task_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "找不到产线任务")
+    task = as_task(row, line_queue(db))
+    if task["queue_position"] and task["queue_position"] > 1:
+        raise HTTPException(409, "该订单正在排队，请先完成产线当前订单")
+    if task["version"] != event.version:
+        raise HTTPException(409, "任务状态已更新，请刷新任务详情")
+    allowed = {"pending": {"running"}, "running": {"completed", "failed"}, "failed": {"running"}}
+    if not task["ready"] or event.status not in allowed.get(task["status"], set()):
+        raise HTTPException(409, "当前任务状态或前置任务不允许执行该操作")
+    parts = final_task_parts(db, task) if event.status == "completed" else []
+    if parts and event.part_quantities is None:
+        raise HTTPException(422, "泡体最后一道工序需要按零件填写实际合格件数")
+    receipts = None
+    if event.part_quantities is not None:
+        if not parts or len(parts) != len(event.part_quantities) or any(
+            actual < 0 or actual > part["planned"] for part, actual in zip(parts, event.part_quantities)
+        ):
+            raise HTTPException(422, "请按泡体最后一道工序的零件明细填写实际合格件数")
+        receipts = [{"key": part["key"], "quantity": actual} for part, actual in zip(parts, event.part_quantities)]
+    quantity = sum(part["quantity"] for part in receipts) if receipts is not None else event.quantity
+    db.execute("UPDATE production_tasks SET status = ?, version = version + 1 WHERE id = ?", (event.status, task_id))
+    # 和开工、回执同事务更新。一个泡体做完时，同单其他泡体仍可能占用产线。
+    if event.status == "running":
+        db.execute("INSERT OR IGNORE INTO active_line_orders(line_id,batch_id) VALUES(?,?)",
+                   (task["line_id"], task["batch_id"]))
+    elif event.status == "completed":
+        db.execute("""
+            DELETE FROM active_line_orders WHERE line_id=? AND batch_id=? AND NOT EXISTS (
+                SELECT 1 FROM production_runs r JOIN production_tasks t ON t.run_id=r.id
+                JOIN routing_plans p ON p.id=r.plan_id JOIN jobs j ON j.id=p.job_id
+                WHERE r.line_id=active_line_orders.line_id AND j.batch_id=active_line_orders.batch_id
+                  AND t.status!='completed'
+            )
+        """, (task["line_id"], task["batch_id"]))
+    saved = db.execute(
+        "INSERT INTO production_task_events(task_id, status, operator, quantity, note) VALUES (?, ?, ?, ?, ?)",
+        (task_id, event.status, event.operator, quantity if event.status == "completed" else None, note),
+    )
+    # 工序回执和逐件合格数量一起保存，事务失败时不会留下半条完工记录。
+    if receipts is not None:
+        db.execute("INSERT INTO production_part_receipts(event_id, data) VALUES(?,?)",
+                   (saved.lastrowid, json.dumps(receipts, ensure_ascii=False)))

@@ -48,3 +48,21 @@ body[arco-theme='dark'] .workspace :is(dialog, .routing-flow-piece, .routing-vis
 body[arco-theme='dark'] .workspace .navigation .arco-menu-item.arco-menu-selected {
   background: #00786d;
 }
+
+/* 禁用状态优先于各页面的主色、悬停和选中样式。 */
+.workspace {
+  --disabled-button-bg: #e5e6eb;
+  --disabled-button-text: #737780;
+}
+body[arco-theme='dark'] .workspace {
+  --disabled-button-bg: #383b40;
+  --disabled-button-text: #a4a7ae;
+}
+.workspace :is(button, .arco-btn):is(:disabled, [aria-disabled='true'], .arco-btn-disabled) {
+  background: var(--disabled-button-bg) !important;
+  color: var(--disabled-button-text) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  opacity: 1;
+  cursor: not-allowed;
+}

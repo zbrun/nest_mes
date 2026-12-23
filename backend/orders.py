@@ -6,7 +6,9 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from workspace import database
+from workspace import allocation_excess, checked_counts, database, matching_key, packed_foams, remaining_lines
+
+from workspace import receipt_totals, supplemental_credits
 
 router = APIRouter(prefix="/api/orders")
 
@@ -15,28 +17,42 @@ class OrderStatus(BaseModel):
     status: Literal["pending", "completed"]
 
 
-def part_key(order_no, part_no, material, length, width, height):
-    # 排料允许在片层内旋转，长宽互换后仍匹配同一零件规格。
-    return order_no, part_no or "", material, *sorted((length, width)), height
+@router.post("/supplements")
+def reject_split_order():
+    raise HTTPException(410, "请从原订单进入排剩余需求")
 
 
-def part_totals(db):
-    totals = {}
+def foam_progress(db):
+    # 同一泡体可保存多个工序版本；已下发的版本优先，否则取最新版本。
+    routes = {}
     for row in db.execute("""
-        SELECT j.batch_id, e.created, receipt.data
-        FROM production_part_receipts receipt
-        JOIN production_task_events e ON e.id = receipt.event_id
-        JOIN production_tasks t ON t.id = e.task_id
-        JOIN production_runs r ON r.id = t.run_id
-        JOIN routing_plans p ON p.id = r.plan_id
-        JOIN jobs j ON j.id = p.job_id
-        ORDER BY e.created, e.id
+        SELECT p.id, p.job_id, json_extract(p.data,'$.foam_index') AS idx, r.id AS run_id
+        FROM routing_plans p LEFT JOIN production_runs r ON r.plan_id=p.id
+        ORDER BY r.id IS NOT NULL, p.id
     """):
-        batch = totals.setdefault(row["batch_id"], {})
-        for part in json.loads(row["data"]):
-            if part["quantity"]:
-                batch.setdefault(tuple(part["key"]), []).append((part["quantity"], row["created"]))
-    return totals
+        routes[row["job_id"], row["idx"]] = row
+    current = {}
+    for task in db.execute("SELECT id, run_id, action, status FROM production_tasks WHERE status!='completed' ORDER BY sequence"):
+        current.setdefault(task["run_id"], dict(task))
+    progress = {}
+    for row in db.execute("""
+        SELECT j.id, j.batch_id, j.result, c.checked_at FROM jobs j
+        LEFT JOIN nesting_checks c ON c.job_id=j.id
+        WHERE c.job_id IS NOT NULL OR EXISTS (
+            SELECT 1 FROM routing_plans p JOIN production_runs r ON r.plan_id=p.id WHERE p.job_id=j.id
+        ) ORDER BY j.id
+    """):
+        items = progress.setdefault(row["batch_id"], [])
+        for index, foam in enumerate(packed_foams(json.loads(row["result"]))):
+            route = routes.get((row["id"], index))
+            run_id = route["run_id"] if route else None
+            if not row["checked_at"] and not run_id:
+                continue
+            items.append({"jobId": row["id"], "foamIndex": index,
+                          "material": foam["material"], "stock": foam["code"], "task": current.get(run_id),
+                          "planId": route["id"] if route else None,
+                          "runId": run_id})
+    return progress
 
 
 @router.get("")
@@ -48,7 +64,29 @@ def list_orders():
             SELECT batch_id, version, data FROM batch_boms
             WHERE id IN (SELECT MAX(id) FROM batch_boms GROUP BY batch_id)
         """)}
-        production = part_totals(db)
+        production = receipt_totals(db)
+        # 历史补单仍按原有来源关系回填。
+        supplemental_credits(db, production)
+        for items in production.values():
+            for entries in items.values():
+                entries.sort(key=lambda item: item[1])
+        shortages = {}
+        checked = checked_counts(db, shortages=shortages)
+        progress = foam_progress(db)
+        conflicts = {key: allocation_excess(db, key, counts) for key, counts in checked.items()}
+        for row in db.execute("SELECT c.job_id, j.batch_id, c.packed FROM nesting_checks c JOIN jobs j ON j.id=c.job_id"):
+            excess = conflicts[row["batch_id"]]
+            if any(tuple(key) in excess for key, _ in json.loads(row["packed"])):
+                for foam in progress.get(row["batch_id"], []):
+                    if foam["jobId"] == row["job_id"]:
+                        foam["conflict"] = True
+        nesting = {row["batch_id"] for row in db.execute("SELECT DISTINCT batch_id FROM jobs")}
+        scheduled = {}
+        for row in db.execute("SELECT data FROM schedules WHERE state='released'"):
+            plan = json.loads(row["data"])
+            for work in plan["work_orders"]:
+                scheduled[work["batch_id"]] = {"workId": work["number"], "lineId": plan["line_id"],
+                                              "lineName": plan["line_name"], "start": work["start"]}
 
     orders = []
     daily_sequence = Counter()
@@ -63,12 +101,26 @@ def list_orders():
         bom = latest.get(batch["id"])
         # 列表以批次为单位。需求优先使用批次最新 BOM，历史批次可直接展开已导入的零件规格。
         requirements = json.loads(bom["data"])["lines"] if bom else original
+        packed = checked.get(batch["id"])
+        missing = shortages.get(batch["id"], Counter())
+        loss_total = sum(missing.values())
+        if packed is not None:
+            for part, remaining in zip(requirements, remaining_lines(requirements, packed)):
+                part["unplaced_quantity"] = remaining["quantity"]
+                # 同规格多次补排时按当前缺口封顶，累计损耗单独留在进度明细。
+                key = matching_key(part, missing)
+                part["rework_quantity"] = min(remaining["quantity"], missing[key])
+                missing[key] -= part["rework_quantity"]
         receipts = production.get(batch["id"], {})
         allocated = Counter()
         completion_dates = []
         for part in requirements:
-            key = part_key(part["order_no"], part.get("part_no"), part["material"],
-                           part["length_mm"], part["width_mm"], part["height_mm"])
+            key = matching_key(part, receipts)
+            original_key = (key[0], "", *key[2:])
+            # 补单可能使用正式 BOM 标号，历史回执仍可能使用旧键。
+            entries = receipts.get(key, ())
+            if key != original_key and original_key in receipts:
+                entries = sorted([*entries, *receipts[original_key]], key=lambda item: item[1])
             # 同规格有多条需求时顺次分配产量，避免同一回执被重复计算。
             already_allocated = allocated[key]
             allocated[key] += part["quantity"]
@@ -78,7 +130,7 @@ def list_orders():
                 completion_dates.append(state["completed_at"])
                 continue
             received = 0
-            for quantity, date in receipts.get(key, ()):
+            for quantity, date in entries:
                 received += quantity
                 if received >= allocated[key]:
                     completion_dates.append(date)
@@ -86,7 +138,41 @@ def list_orders():
             part["completed_quantity"] = min(part["quantity"], max(0, received - already_allocated))
         total_completed = sum(part["completed_quantity"] for part in requirements)
         all_completed = bool(requirements) and len(completion_dates) == len(requirements)
+        # 以最靠后的实际进度为准，完成仍要求全部零件足数报工。
+        unplaced = sum(part["unplaced_quantity"] for part in requirements) if packed is not None else None
+        excess = conflicts.get(batch["id"], Counter())
+        foams = progress.get(batch["id"], [])
+        unrouted = [item for item in foams if not item["planId"]]
+        pending = [item for item in foams if item["planId"] and not item["runId"]]
+        unfinished = [item["task"] for item in foams if item["task"]]
+        stage = "未排产"
+        if all_completed:
+            stage = "生产完成"
+        elif any(task["status"] == "running" for task in unfinished):
+            stage = "生产中"
+        elif unfinished:
+            stage = "等待生产"
+        elif unplaced and not unrouted and not pending:
+            stage = "待补排"
+        elif unplaced == 0:
+            stage = "排料完成" if unrouted else "等待生产"
+        elif batch["id"] in nesting:
+            # 已提交但尚未核对，或还有零件需要补排。
+            stage = "等待排料"
+        elif batch["id"] in scheduled:
+            stage = "排产完成"
         orders.append({
+            "loss_total": loss_total,
+            "rework_quantity": sum(part.get("rework_quantity", 0) for part in requirements),
+            "schedule": scheduled.get(batch["id"]),
+            "foams": foams,
+            "next_foam": next(iter(unrouted or pending), None),
+            "foam_count": len(foams), "routed_count": len(foams) - len(unrouted),
+            "dispatched_count": len(foams) - len(unrouted) - len(pending),
+            "stage": stage,
+            "excess_quantity": sum(excess.values()),
+            "conflicts": [{"part": key[1] or key[0], "quantity": qty} for key, qty in excess.items()],
+            "unplaced_quantity": unplaced,
             "batch_id": batch["id"], "created": batch["created"],
             "order_code": f"OR_{day}_{daily_sequence[day]}",
             "order_numbers": sorted(order_numbers),
