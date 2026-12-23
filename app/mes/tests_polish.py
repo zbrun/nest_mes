@@ -22,7 +22,7 @@ class TraceabilityPolishTest(TestCase):
         names = {t["name"]: t for t in resp.context["tables"]}
         self.assertEqual(names["Product"]["rows"], 2)
         self.assertEqual(names["BomLine"]["rows"], 1)
-        self.assertIn("Product", [r["name"] for r in names["BomLine"]["relations"]])
+        self.assertIn("Product", [r["name"] for r in names["BomLine"]["relations"]])  # model class names stay as link targets
         self.assertGreater(resp.context["total_links"], 10)
 
     def test_data_table_shows_rows_links_and_csv(self):
@@ -37,9 +37,9 @@ class TraceabilityPolishTest(TestCase):
     def test_breadcrumbs_trace_the_path(self):
         resp = self.client.get(reverse("bom", args=[self.finished.pk]))
         labels = [label for label, _ in resp.context["breadcrumbs"]]
-        self.assertEqual(labels, ["Dashboard", "Catalogue", "Products", "FG1000", "Bill of materials"])
+        self.assertEqual(labels, ["生产看板", "物料目录", "产品", "FG1000", "物料清单"])
         resp = self.client.get(reverse("operator", args=[self.order.pk]))
-        self.assertEqual(resp.context["breadcrumbs"][-1][0], "Work order 9001")
+        self.assertEqual(resp.context["breadcrumbs"][-1][0], "生产工单 9001")
         self.assertEqual(self.client.get(reverse("dashboard")).context["breadcrumbs"], [])
 
     def test_work_order_page_links_related_records(self):

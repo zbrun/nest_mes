@@ -5,76 +5,76 @@
 <div class="page-head">
   <div>
     <h1><span class="code">{{ product.code }}</span> {{ product.name }}</h1>
-    <p class="sub">Bill of materials and cost roll-up &middot; <span class="pill {% if product.kind == 'finished' %}ok{% else %}info{% endif %}">{{ product.get_kind_display }}</span>
-      &middot; <a href="{{ product.get_absolute_url }}">Product page</a>
-      &middot; created {{ product.created_at|date:"d M Y H:i" }} &middot; updated {{ product.updated_at|date:"d M Y H:i" }}</p>
+    <p class="sub">物料清单与成本汇总 &middot; <span class="pill {% if product.kind == 'finished' %}ok{% else %}info{% endif %}">{{ product.get_kind_display }}</span>
+      &middot; <a href="{{ product.get_absolute_url }}">产品页面</a>
+      &middot; 创建于 {{ product.created_at|date:"d M Y H:i" }} &middot; 更新于 {{ product.updated_at|date:"d M Y H:i" }}</p>
   </div>
-  {% if view == "tree" %}<div class="row"><a href="?view=tree&amp;format=csv"><button class="small" type="button">Export explosion CSV</button></a></div>{% endif %}
+  {% if view == "tree" %}<div class="row"><a href="?view=tree&amp;format=csv"><button class="small" type="button">导出展开清单 CSV</button></a></div>{% endif %}
 </div>
 
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-parts"/></svg></div>
-    <div><div class="label">BOM cost</div><div class="num">&pound;{{ material|floatformat:2 }}</div><div class="note">materials</div></div>
+    <div><div class="label">BOM 成本</div><div class="num">&pound;{{ material|floatformat:2 }}</div><div class="note">材料</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-amber"><svg class="icon"><use href="#i-clock"/></svg></div>
-    <div><div class="label">Build time</div><div class="num">{{ minutes|floatformat:"-1" }} min</div><div class="note">incl. sub-assemblies</div></div>
+    <div><div class="label">生产工时</div><div class="num">{{ minutes|floatformat:"-1" }} 分钟</div><div class="note">含子装配件</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-violet"><svg class="icon"><use href="#i-activity"/></svg></div>
-    <div><div class="label">Labour cost</div><div class="num">&pound;{{ labour|floatformat:2 }}</div><div class="note">at &pound;{{ labour_rate|floatformat:"-2" }}/hour</div></div>
+    <div><div class="label">人工成本</div><div class="num">&pound;{{ labour|floatformat:2 }}</div><div class="note">按 &pound;{{ labour_rate|floatformat:"-2" }}/小时 计算</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-green"><svg class="icon"><use href="#i-trend"/></svg></div>
-    <div><div class="label">Cost to manufacture</div><div class="num">&pound;{{ total|floatformat:2 }}</div><div class="note">{{ component_count }} distinct component{{ component_count|pluralize }}</div></div>
+    <div><div class="label">制造成本</div><div class="num">&pound;{{ total|floatformat:2 }}</div><div class="note">{{ component_count }} 种零部件</div></div>
   </div></div>
 </div>
 
 <div class="row" style="margin:16px 0 12px">
-  <a href="?view=tree"><button class="small" type="button"{% if view != 'tree' %} style="background:var(--accent-soft);color:var(--accent)"{% endif %}>Indented explosion</button></a>
-  <a href="?view=flat"><button class="small" type="button"{% if view != 'flat' %} style="background:var(--accent-soft);color:var(--accent)"{% endif %}>All components (flattened)</button></a>
+  <a href="?view=tree"><button class="small" type="button"{% if view != 'tree' %} style="background:var(--accent-soft);color:var(--accent)"{% endif %}>层级展开</button></a>
+  <a href="?view=flat"><button class="small" type="button"{% if view != 'flat' %} style="background:var(--accent-soft);color:var(--accent)"{% endif %}>全部零部件（平铺）</button></a>
 </div>
 
 {% if view == "flat" %}
   {% include "mes/_table.html" %}
 {% else %}
 <div class="card">
-  <div class="card-head"><h2>Indented explosion</h2>
-    <span class="hint">{{ rows|length }} line{{ rows|length|pluralize }} &middot; {{ assembly_count }} sub-assembl{{ assembly_count|pluralize:"y,ies" }} &middot; {{ max_level|add:1 }} level{{ max_level|add:1|pluralize }}</span></div>
+  <div class="card-head"><h2>层级展开</h2>
+    <span class="hint">{{ rows|length }} 行 &middot; {{ assembly_count }} 个子装配件 &middot; {{ max_level|add:1 }} 层</span></div>
   <div style="overflow-x:auto"><table>
-    <tr><th>Item</th><th>Name</th><th style="text-align:right">Qty</th><th style="text-align:right">Total qty</th>
-      <th style="text-align:right">Unit cost</th><th style="text-align:right">Line cost</th><th style="text-align:right">Extended cost</th><th style="text-align:right">Build</th></tr>
+    <tr><th>物料</th><th>名称</th><th style="text-align:right">数量</th><th style="text-align:right">总用量</th>
+      <th style="text-align:right">单位成本</th><th style="text-align:right">行成本</th><th style="text-align:right">累计成本</th><th style="text-align:right">工时</th></tr>
     <tr style="background:var(--accent-soft);font-weight:700">
       <td><span class="code">{{ product.code }}</span></td><td>{{ product.name }}</td><td></td><td style="text-align:right">1</td>
-      <td></td><td></td><td style="text-align:right">&pound;{{ material|floatformat:2 }}</td><td style="text-align:right">{{ minutes|floatformat:"-1" }} min</td>
+      <td></td><td></td><td style="text-align:right">&pound;{{ material|floatformat:2 }}</td><td style="text-align:right">{{ minutes|floatformat:"-1" }} 分钟</td>
     </tr>
     {% for r in rows %}
     <tr{% if r.is_assembly %} style="font-weight:600"{% endif %}>
       <td style="padding-left:{{ r.indent|add:12 }}px">
         {% if r.level %}<span class="muted">&#8627;</span> {% endif %}<a href="{% if r.is_assembly %}{% url 'bom' r.child.pk %}{% else %}{% url 'component_detail' r.child.pk %}{% endif %}" style="text-decoration:none;font-weight:700"><span class="code">{{ r.child.code }}</span></a>
       </td>
-      <td>{{ r.child.name }}{% if r.is_assembly %} <span class="pill info">Assembly</span>{% endif %}</td>
+      <td>{{ r.child.name }}{% if r.is_assembly %} <span class="pill info">装配件</span>{% endif %}</td>
       <td style="text-align:right">{{ r.quantity|floatformat:"-2" }}</td>
       <td style="text-align:right" class="muted">{{ r.ext_quantity|floatformat:"-2" }}</td>
       <td style="text-align:right">{{ r.unit_cost|money }}</td>
       <td style="text-align:right">{{ r.line_cost|money }}</td>
       <td style="text-align:right">{% if r.is_assembly %}<strong>{{ r.ext_cost|money }}</strong>{% else %}<span class="muted">{{ r.ext_cost|money }}</span>{% endif %}</td>
-      <td style="text-align:right" class="muted">{% if r.minutes %}{{ r.minutes|floatformat:"-1" }} min{% endif %}</td>
+      <td style="text-align:right" class="muted">{% if r.minutes %}{{ r.minutes|floatformat:"-1" }} 分钟{% endif %}</td>
     </tr>
     {% empty %}
-    <tr><td colspan="8" class="empty">This item has no bill of materials (purchased component, unit cost &pound;{{ product.unit_cost|default:"0" }}).</td></tr>
+    <tr><td colspan="8" class="empty">该物料没有物料清单（外购零部件，单位成本 &pound;{{ product.unit_cost|default:"0" }}）。</td></tr>
     {% endfor %}
   </table></div>
-  <p class="muted" style="margin:12px 0 0;font-size:13px">Assembly unit cost is rolled up from its own BOM. Total qty is the quantity needed per one {{ product.code }}. Extended cost = total qty &times; unit cost.</p>
+  <p class="muted" style="margin:12px 0 0;font-size:13px">装配件的单位成本由其自身 BOM 汇总得出。总用量指生产一个 {{ product.code }} 所需的数量。累计成本 = 总用量 &times; 单位成本。</p>
 </div>
 {% endif %}
 
 {% if where_used %}
 <div class="card" style="margin-top:14px">
-  <div class="card-head"><h2>Used in finished products</h2><span class="hint">{{ where_used|length }}</span></div>
+  <div class="card-head"><h2>用于以下成品</h2><span class="hint">{{ where_used|length }}</span></div>
   <div style="overflow-x:auto"><table>
-    <tr><th>Product</th><th>Name</th><th style="text-align:right">Qty per unit</th></tr>
+    <tr><th>产品</th><th>名称</th><th style="text-align:right">每件用量</th></tr>
     {% for w in where_used %}
     <tr><td><a href="{% url 'bom' w.product.pk %}" style="text-decoration:none;font-weight:700"><span class="code">{{ w.product.code }}</span></a></td><td>{{ w.product.name }}</td><td style="text-align:right">{{ w.quantity|floatformat:"-2" }}</td></tr>
     {% endfor %}

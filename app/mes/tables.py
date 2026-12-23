@@ -187,7 +187,7 @@ def build_table(request, columns, rows, filename="export", per_page=50, default_
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
         writer = csv.writer(response)
-        writer.writerow([c.label for c in columns])
+        writer.writerow([COLUMN_LABELS_ZH.get(c.label, c.label) for c in columns])
         for r in rows:
             writer.writerow([_csv_value(_get(r, c.value)) for c in columns])
         return None, response

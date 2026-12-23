@@ -6,25 +6,25 @@
     <h1><span class="code">{{ product.code }}</span> {{ product.name }}</h1>
     <p class="sub"><span class="pill info">{{ product.get_kind_display }}</span> <span class="pill">{{ product.category }}</span></p>
   </div>
-  {% if has_bom %}<a href="{% url 'bom' product.pk %}"><button type="button">View bill of materials</button></a>{% endif %}
+  {% if has_bom %}<a href="{% url 'bom' product.pk %}"><button type="button">查看物料清单</button></a>{% endif %}
 </div>
 
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-clock"/></svg></div>
-    <div><div class="label">Build time</div><div class="num">{{ build_minutes|floatformat:0 }} min</div><div class="note">all routing steps</div></div>
+    <div><div class="label">生产工时</div><div class="num">{{ build_minutes|floatformat:0 }} 分钟</div><div class="note">所有工序</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-amber"><svg class="icon"><use href="#i-parts"/></svg></div>
-    <div><div class="label">BOM cost</div><div class="num">£{{ bom_cost|floatformat:2 }}</div><div class="note">materials</div></div>
+    <div><div class="label">BOM 成本</div><div class="num">£{{ bom_cost|floatformat:2 }}</div><div class="note">材料</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-violet"><svg class="icon"><use href="#i-activity"/></svg></div>
-    <div><div class="label">Labour cost</div><div class="num">£{{ labour_cost|floatformat:2 }}</div><div class="note">at £{{ labour_rate|floatformat:2 }} per hour</div></div>
+    <div><div class="label">人工成本</div><div class="num">£{{ labour_cost|floatformat:2 }}</div><div class="note">按 £{{ labour_rate|floatformat:2 }}/小时 计算</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-green"><svg class="icon"><use href="#i-trend"/></svg></div>
-    <div><div class="label">Total cost to manufacture</div><div class="num">£{{ total_cost|floatformat:2 }}</div><div class="note">BOM plus labour</div></div>
+    <div><div class="label">总制造成本</div><div class="num">£{{ total_cost|floatformat:2 }}</div><div class="note">BOM 加人工</div></div>
   </div></div>
 </div>
 
@@ -32,40 +32,40 @@
 <div class="grid">
   <div class="card span-4"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-orders"/></svg></div>
-    <div><div class="label">RRP</div><div class="num">£{{ product.rrp|floatformat:2 }}</div><div class="note">{% if product.rrp_estimated %}estimated (not on the price list){% elif product.range_name %}{{ product.range_name }} range{% else %}list price{% endif %}</div></div>
+    <div><div class="label">建议零售价</div><div class="num">£{{ product.rrp|floatformat:2 }}</div><div class="note">{% if product.rrp_estimated %}估算值（不在价目表中）{% elif product.range_name %}{{ product.range_name }} 系列{% else %}价目表价格{% endif %}</div></div>
   </div></div>
   <div class="card span-4"><div class="kpi">
     <div class="kpi-icon tone-green"><svg class="icon"><use href="#i-trend"/></svg></div>
-    <div><div class="label">Margin</div><div class="num">£{{ product.margin|floatformat:2 }}</div><div class="note">RRP minus cost to manufacture</div></div>
+    <div><div class="label">毛利</div><div class="num">£{{ product.margin|floatformat:2 }}</div><div class="note">建议零售价减去制造成本</div></div>
   </div></div>
   <div class="card span-4"><div class="kpi">
     <div class="kpi-icon {% if product.margin_pct >= 50 %}tone-green{% elif product.margin_pct >= 30 %}tone-amber{% else %}tone-red{% endif %}"><svg class="icon"><use href="#i-check"/></svg></div>
-    <div><div class="label">Margin %</div><div class="num">{{ product.margin_pct }}%</div><div class="note">BOM cost is {% widthratio product.bom_cost product.rrp 100 %}% of RRP</div></div>
+    <div><div class="label">毛利率</div><div class="num">{{ product.margin_pct }}%</div><div class="note">BOM 成本占建议零售价的 {% widthratio product.bom_cost product.rrp 100 %}%</div></div>
   </div></div>
 </div>
 {% endif %}
 
 <div class="grid">
   <div class="card span-4">
-    <h3>Information</h3>
+    <h3>基本信息</h3>
     <table>
-      <tr><td class="muted">Code</td><td><span class="code">{{ product.code }}</span></td></tr>
-      <tr><td class="muted">Name</td><td>{{ product.name }}</td></tr>
-      <tr><td class="muted">Kind</td><td>{{ product.get_kind_display }}</td></tr>
-      <tr><td class="muted">Category</td><td>{{ product.category }}</td></tr>
-      {% if product.erp_type %}<tr><td class="muted">ERP item type</td><td>{{ product.erp_type }}{% if product.revision %} · rev {{ product.revision }}{% endif %}</td></tr>{% endif %}
-      {% if product.standard_cost is not None %}<tr><td class="muted">ERP standard cost</td><td>&pound;{{ product.standard_cost|floatformat:"2" }}
-        {% with v=product.cost_variance %}{% if v is not None %}<span class="muted">· BOM roll-up is &pound;{{ product.bom_cost|floatformat:"2" }} ({% if v > 0 %}ERP is &pound;{{ v|floatformat:"2" }} higher{% elif v < 0 %}ERP is &pound;{{ v|floatformat:"2"|cut:"-" }} lower{% else %}same{% endif %})</span>{% endif %}{% endwith %}</td></tr>{% endif %}
-      <tr><td class="muted">Units sold</td><td>{{ units_sold }}</td></tr>
-      <tr><td class="muted">Created</td><td>{{ product.created_at|date:"d M Y H:i" }}</td></tr>
-      <tr><td class="muted">Updated</td><td>{{ product.updated_at|date:"d M Y H:i" }}</td></tr>
+      <tr><td class="muted">编号</td><td><span class="code">{{ product.code }}</span></td></tr>
+      <tr><td class="muted">名称</td><td>{{ product.name }}</td></tr>
+      <tr><td class="muted">类型</td><td>{{ product.get_kind_display }}</td></tr>
+      <tr><td class="muted">类别</td><td>{{ product.category }}</td></tr>
+      {% if product.erp_type %}<tr><td class="muted">ERP 物料类型</td><td>{{ product.erp_type }}{% if product.revision %} · 版本 {{ product.revision }}{% endif %}</td></tr>{% endif %}
+      {% if product.standard_cost is not None %}<tr><td class="muted">ERP 标准成本</td><td>&pound;{{ product.standard_cost|floatformat:"2" }}
+        {% with v=product.cost_variance %}{% if v is not None %}<span class="muted">· BOM 汇总成本为 &pound;{{ product.bom_cost|floatformat:"2" }} ({% if v > 0 %}ERP 高出 &pound;{{ v|floatformat:"2" }}{% elif v < 0 %}ERP 低 &pound;{{ v|floatformat:"2"|cut:"-" }}{% else %}一致{% endif %})</span>{% endif %}{% endwith %}</td></tr>{% endif %}
+      <tr><td class="muted">销量</td><td>{{ units_sold }}</td></tr>
+      <tr><td class="muted">创建时间</td><td>{{ product.created_at|date:"d M Y H:i" }}</td></tr>
+      <tr><td class="muted">更新时间</td><td>{{ product.updated_at|date:"d M Y H:i" }}</td></tr>
     </table>
   </div>
   <div class="card span-8">
-    <h3>Last built</h3>
+    <h3>最近生产</h3>
     <div style="overflow-x:auto">
     <table>
-      <tr><th>Work order</th><th>Quantity</th><th>Status</th><th>Due</th><th>Updated</th></tr>
+      <tr><th>生产工单</th><th>数量</th><th>状态</th><th>交期</th><th>更新时间</th></tr>
       {% for wo in work_orders %}
       <tr>
         <td><a href="{% url 'operator' wo.pk %}" style="font-weight:700;text-decoration:none">{{ wo.number }}</a></td>
@@ -74,14 +74,14 @@
         <td>{{ wo.due_date|date:"d M Y" }}</td>
         <td>{{ wo.updated_at|date:"d M Y H:i" }}</td>
       </tr>
-      {% empty %}<tr><td colspan="5" class="empty">No work orders for this product yet.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="5" class="empty">该产品暂无生产工单。</td></tr>{% endfor %}
     </table>
     </div>
     {% if units %}
-    <h3 style="margin-top:16px">Recent serial numbers</h3>
+    <h3 style="margin-top:16px">最近序列号</h3>
     <div style="overflow-x:auto">
     <table>
-      <tr><th>Serial</th><th>Work order</th><th>Result</th><th>Built</th></tr>
+      <tr><th>序列号</th><th>生产工单</th><th>结果</th><th>生产时间</th></tr>
       {% for u in units %}
       <tr>
         <td><a href="{% url 'traceability' %}?serial={{ u.serial|urlencode }}" style="font-weight:700;text-decoration:none">{{ u.serial }}</a></td>
@@ -97,7 +97,7 @@
 </div>
 
 
-<h2 style="margin-top:8px">Sales history</h2>
+<h2 style="margin-top:8px">销售记录</h2>
 {% with table=sales %}{% include "mes/_table.html" %}{% endwith %}
 
 {% include "mes/bom/_product_panel.html" %}

@@ -18,8 +18,8 @@ def _explosion_csv(product, rows):
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = f'attachment; filename="bom-{product.code}.csv"'
     writer = csv.writer(response)
-    writer.writerow(["Level", "Code", "Name", "Kind", "Qty per parent", "Extended qty",
-                     "Unit cost", "Line cost", "Extended cost", "Build minutes"])
+    writer.writerow(["层级", "编号", "名称", "类型", "每个上级用量", "总用量",
+                     "单位成本", "行成本", "累计成本", "工时（分钟）"])
     for r in rows:
         writer.writerow([r.level, r.child.code, r.child.name, r.child.get_kind_display(), r.quantity,
                          r.ext_quantity, f"{r.unit_cost:.2f}", f"{r.line_cost:.2f}", f"{r.ext_cost:.2f}",
@@ -38,13 +38,13 @@ def bom(request, pk):
     table = None
     if view == "flat":
         columns = [
-            Column("code", "Code", "product.code", url=lambda f: f.product.get_absolute_url(), mono=True),
-            Column("name", "Name", "product.name"),
-            Column("category", "Category", "product.category"),
-            Column("qty", "Total qty", "quantity", numeric=True),
-            Column("unit", "Unit cost", "unit_cost", numeric=True, fmt="money"),
-            Column("cost", "Total cost", "cost", numeric=True, fmt="money"),
-            Column("used", "BOM lines", "used_in", numeric=True),
+            Column("code", "编号", "product.code", url=lambda f: f.product.get_absolute_url(), mono=True),
+            Column("name", "名称", "product.name"),
+            Column("category", "类别", "product.category"),
+            Column("qty", "总用量", "quantity", numeric=True),
+            Column("unit", "单位成本", "unit_cost", numeric=True, fmt="money"),
+            Column("cost", "总成本", "cost", numeric=True, fmt="money"),
+            Column("used", "BOM 行数", "used_in", numeric=True),
         ]
         table, csv_response = build_table(request, columns, flat, filename=f"components-{product.code}",
                                           default_sort="code")
@@ -73,12 +73,12 @@ def component_detail(request, pk):
         return "; ".join(" > ".join(p.code for p in path) for path in w.paths)
 
     columns = [
-        Column("code", "Used in", "product.code", url=lambda w: w.product.get_absolute_url(), mono=True),
-        Column("name", "Name", "product.name"),
-        Column("kind", "Type", lambda w: w.product.get_kind_display(),
+        Column("code", "被使用于", "product.code", url=lambda w: w.product.get_absolute_url(), mono=True),
+        Column("name", "名称", "product.name"),
+        Column("kind", "类型", lambda w: w.product.get_kind_display(),
                pill=lambda w: "ok" if w.is_finished else "info"),
-        Column("qty", "Qty per unit", "quantity", numeric=True),
-        Column("paths", "Path", path_text, sortable=False),
+        Column("qty", "每件用量", "quantity", numeric=True),
+        Column("paths", "路径", path_text, sortable=False),
     ]
     table, csv_response = build_table(request, columns, ancestors, filename=f"where-used-{product.code}",
                                       default_sort="code")

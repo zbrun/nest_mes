@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in · Open-MES</title>
+<title>登录 · Open-MES</title>
 <style>
   :root { --bg:#f1f4f9; --card:#fff; --ink:#172033; --muted:#667085; --line:#e4e8f0; --accent:#2457d6; --bad:#c0362c; --bad-soft:#fbe7e5; }
   @media (prefers-color-scheme: dark) {
@@ -26,14 +26,14 @@
 <body>
 <form class="box" method="post">{% csrf_token %}
   <div class="brand"><span class="logo"></span> Open-MES</div>
-  {% if form.errors %}<div class="err">That username and password did not match. Try again.</div>{% endif %}
-  <label for="id_username">Username</label>
+  {% if form.errors %}<div class="err">用户名或密码不正确，请重试。</div>{% endif %}
+  <label for="id_username">用户名</label>
   <input id="id_username" name="username" autocomplete="username" autofocus required>
-  <label for="id_password">Password</label>
+  <label for="id_password">密码</label>
   <input id="id_password" name="password" type="password" autocomplete="current-password" required>
   <input type="hidden" name="next" value="{{ next }}">
-  <button>Sign in</button>
-  <p class="muted">Ask an administrator if you need an account.</p>
+  <button>登录</button>
+  <p class="muted">如需账号，请联系管理员。</p>
 </form>
 </body>
 </html>

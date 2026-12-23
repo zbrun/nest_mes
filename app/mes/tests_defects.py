@@ -40,21 +40,21 @@ class DefectsPageTest(DefectsTestBase):
     def test_list_renders(self):
         r = self.client.get(reverse("defects"))
         self.assertContains(r, "Wrong screw fitted")
-        self.assertContains(r, "Whole unit")
-        self.assertContains(r, "Defects this month")
+        self.assertContains(r, "整件产品")
+        self.assertContains(r, "本月不良品")
         self.assertContains(r, reverse("operator", args=[self.order.pk]))
         self.assertContains(r, "?serial=FIN1-0001")
 
     def test_search_filters(self):
         r = self.client.get(reverse("defects"), {"q": "SCR1"})
         self.assertContains(r, "Wrong screw fitted")
-        self.assertContains(r, "1 row")
+        self.assertContains(r, "共 1 条")
 
     def test_csv_export(self):
         r = self.client.get(reverse("defects"), {"format": "csv"})
         self.assertEqual(r["Content-Type"], "text/csv")
         body = r.content.decode()
-        self.assertIn("Total cost", body)
+        self.assertIn("总成本", body)
         self.assertIn("0.75", body)
         self.assertIn("20.00", body)
 
@@ -67,7 +67,7 @@ class DefectAddTest(DefectsTestBase):
     def test_component_defect_uses_part_cost(self):
         r = self.add(component=self.screw.pk, quantity="6", description="Stripped thread",
                      serial="FIN1-0001", reported_by=self.tech.pk)
-        self.assertRedirects(r, f"/operator/{self.order.pk}/?notice=Defect%20recorded%3A%206%20x%20SCR1%2C%20cost%20%C2%A31.50",
+        self.assertRedirects(r, f"/operator/{self.order.pk}/?notice=%E5%B7%B2%E8%AE%B0%E5%BD%95%E4%B8%8D%E8%89%AF%EF%BC%9A6%20x%20SCR1%EF%BC%8C%E6%88%90%E6%9C%AC%20%C2%A31.50",
                              fetch_redirect_response=False)
         d = Defect.objects.get()
         self.assertEqual((d.component, d.unit_cost, d.quantity, d.cost), (self.screw, Decimal("0.25"), 6, Decimal("1.50")))
@@ -106,12 +106,12 @@ class DefectAddTest(DefectsTestBase):
 
     def test_operator_page_shows_form_with_flattened_parts(self):
         r = self.client.get(reverse("operator", args=[self.order.pk]))
-        self.assertContains(r, "Record a defect")
+        self.assertContains(r, "记录不良")
         self.assertContains(r, "SCR1")
         self.assertContains(r, "PCB1")
         self.order.status = WorkOrder.ISSUED
         self.order.save()
-        self.assertNotContains(self.client.get(reverse("operator", args=[self.order.pk])), "Record a defect")
+        self.assertNotContains(self.client.get(reverse("operator", args=[self.order.pk])), "记录不良")
 
 
 class ScrapDefectTest(DefectsTestBase):
@@ -142,9 +142,9 @@ class DashboardAndPanelTest(DefectsTestBase):
     def test_dashboard_shows_defects_tile(self):
         Defect.objects.create(product=self.finished, quantity=2, unit_cost=Decimal("10.00"), description="x")
         r = self.client.get(reverse("dashboard"))
-        self.assertContains(r, "Defects this month")
+        self.assertContains(r, "本月不良品")
         self.assertContains(r, "20.00")
-        self.assertContains(r, "Cost of defects by week")
+        self.assertContains(r, "每周不良成本")
         self.assertEqual(len(r.context["chart_data"]["defectWeeks"]), 8)
 
     def test_dashboard_without_defects(self):
@@ -152,10 +152,10 @@ class DashboardAndPanelTest(DefectsTestBase):
 
     def test_product_panel(self):
         url = self.screw.get_absolute_url()
-        self.assertNotContains(self.client.get(url), "View all defects")
+        self.assertNotContains(self.client.get(url), "查看全部不良")
         Defect.objects.create(product=self.finished, component=self.screw, quantity=2,
                               unit_cost=Decimal("0.25"), description="Bent leg")
         r = self.client.get(url)
-        self.assertContains(r, "View all defects")
+        self.assertContains(r, "查看全部不良")
         self.assertContains(r, "Bent leg")
         self.assertContains(self.client.get(self.finished.get_absolute_url()), "Bent leg")

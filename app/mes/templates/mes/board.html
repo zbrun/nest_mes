@@ -3,12 +3,12 @@
 <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:18px">
   <div>
     <h1>生产工单看板</h1>
-    <p class="sub" style="margin:0">Every order from entry to completion.</p>
+    <p class="sub" style="margin:0">从录入到完成的所有工单。</p>
   </div>
   <form method="get">
-    <label>Workstation
+    <label>工位
       <select name="station" onchange="this.form.submit()">
-        <option value="">All workstations</option>
+        <option value="">全部工位</option>
         {% for s in stations %}<option value="{{ s.id }}" {% if selected == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
       </select>
     </label>
@@ -23,23 +23,23 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;align-items:center;gap:6px">
             <span class="order-no" style="color:var(--ink)">{{ o.number }}</span>
-            {% if o.is_overdue %}<span class="pill bad">Overdue</span>{% elif o.due_soon %}<span class="pill warn">Due soon</span>{% endif %}
+            {% if o.is_overdue %}<span class="pill bad">已逾期</span>{% elif o.due_soon %}<span class="pill warn">即将到期</span>{% endif %}
           </div>
           <div style="margin-top:6px"><span class="code">{{ o.product.code }}</span></div>
           <div style="margin-top:4px;color:var(--ink);font-size:15px">{{ o.product.name }} &times; {{ o.quantity }}</div>
           <div class="meta">
-            <span>{{ o.workstation|default:"No workstation" }}</span>
-            {% if o.due_date %}<span>Due {{ o.due_date|date:"d M" }}</span>{% endif %}
-            <span>{{ o.technician|default:"Unassigned" }}</span>
-            {% if o.est_minutes %}<span>{{ o.est_minutes }} min</span>{% endif %}
-            {% if o.printed %}<span>Printed</span>{% endif %}
+            <span>{{ o.workstation|default:"未指定工位" }}</span>
+            {% if o.due_date %}<span>交期 {{ o.due_date|date:"n月j日" }}</span>{% endif %}
+            <span>{{ o.technician|default:"未分配" }}</span>
+            {% if o.est_minutes %}<span>{{ o.est_minutes }} 分钟</span>{% endif %}
+            {% if o.printed %}<span>已打印</span>{% endif %}
           </div>
           <div class="bar-track"><div class="bar-fill" style="width:{{ o.progress_pct }}%"></div></div>
-          <div class="muted" style="margin-top:4px;font-size:12px">{{ o.units_recorded }} / {{ o.quantity }} units recorded</div>
+          <div class="muted" style="margin-top:4px;font-size:12px">{{ o.units_recorded }} / {{ o.quantity }} 件已记录</div>
         </div>
       </a>
-    {% empty %}<p class="muted" style="padding:0 4px">Nothing here.</p>{% endfor %}
-    {% if hidden %}<p class="muted" style="padding:0 4px">+ {{ hidden }} earlier completed orders</p>{% endif %}
+    {% empty %}<p class="muted" style="padding:0 4px">暂无工单。</p>{% endfor %}
+    {% if hidden %}<p class="muted" style="padding:0 4px">+ 另有 {{ hidden }} 张较早完成的工单</p>{% endif %}
   </section>
 {% endfor %}
 </div>

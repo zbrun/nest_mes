@@ -71,7 +71,7 @@ class PricingTest(TestCase):
     def test_products_page_shows_rrp_margin_and_range_filter(self):
         resp = self.client.get(reverse("products"))
         self.assertContains(resp, "Wind trainer")
-        self.assertContains(resp, "Margin")
+        self.assertContains(resp, "毛利")
         filtered = self.client.get(reverse("products"), {"range": "Renewables"})
         codes = [row[0].text for row in filtered.context["table"].rows]
         self.assertEqual(sorted(codes), ["XX1000", "XX2000"])

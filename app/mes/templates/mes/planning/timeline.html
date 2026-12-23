@@ -71,61 +71,61 @@
 <div class="page-head">
   <div>
     <h1>排产时间线</h1>
-    <p class="sub">What needs to be built when, and shipped when &middot; {{ win_start|date:"j M Y" }} to {{ win_end|date:"j M Y" }}.</p>
+    <p class="sub">各工单的生产与发货时间安排 &middot; {{ win_start|date:"Y年n月j日" }} 至 {{ win_end|date:"Y年n月j日" }}。</p>
   </div>
   <div class="tl-nav">
-    <a href="{{ prev_url }}"><button type="button" class="small">&larr; Earlier</button></a>
-    <a href="{{ today_url }}"><button type="button" class="small">Today</button></a>
-    <a href="{{ next_url }}"><button type="button" class="small">Later &rarr;</button></a>
+    <a href="{{ prev_url }}"><button type="button" class="small">&larr; 更早</button></a>
+    <a href="{{ today_url }}"><button type="button" class="small">今天</button></a>
+    <a href="{{ next_url }}"><button type="button" class="small">更晚 &rarr;</button></a>
   </div>
 </div>
 
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-clock"/></svg></div>
-    <div><div class="label">Due this week</div><div class="num">{{ kpi.due_week }}</div><div class="note">open orders, to {{ kpi.week_end|date:"D j M" }}</div></div>
+    <div><div class="label">本周到期</div><div class="num">{{ kpi.due_week }}</div><div class="note">未完工单，截至 {{ kpi.week_end|date:"n月j日" }}</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-red"><svg class="icon"><use href="#i-alert"/></svg></div>
-    <div><div class="label">Overdue</div><div class="num">{{ kpi.overdue }}</div><div class="note">open past their due date</div></div>
+    <div><div class="label">已逾期</div><div class="num">{{ kpi.overdue }}</div><div class="note">超过交期仍未完成</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-green"><svg class="icon"><use href="#i-box"/></svg></div>
-    <div><div class="label">Shipping this week</div><div class="num">{{ kpi.ship_week }}</div><div class="note">customer orders, to {{ kpi.week_end|date:"D j M" }}</div></div>
+    <div><div class="label">本周发货</div><div class="num">{{ kpi.ship_week }}</div><div class="note">客户订单，截至 {{ kpi.week_end|date:"n月j日" }}</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-amber"><svg class="icon"><use href="#i-calendar"/></svg></div>
-    <div><div class="label">Shipping late</div><div class="num">{{ kpi.ship_late }}</div><div class="note">ship date passed, build unfinished</div></div>
+    <div><div class="label">发货延迟</div><div class="num">{{ kpi.ship_late }}</div><div class="note">已过发货日期但生产未完成</div></div>
   </div></div>
 </div>
 
 <div class="card">
   <form method="get" class="row" style="margin-bottom:14px">
     {% if p.shift %}<input type="hidden" name="shift" value="{{ p.shift }}">{% endif %}
-    <label>Product
+    <label>产品
       <select name="product" onchange="this.form.submit()">
-        <option value="">All products</option>
+        <option value="">全部产品</option>
         {% for pr in products %}<option value="{{ pr.pk }}" {% if p.product == pr.pk|stringformat:"s" %}selected{% endif %}>{{ pr.code }} &middot; {{ pr.name|truncatechars:34 }}</option>{% endfor %}
       </select>
     </label>
-    <label>Technician
+    <label>生产技师
       <select name="tech" onchange="this.form.submit()">
-        <option value="">Everyone</option>
+        <option value="">全部人员</option>
         {% for t in technicians %}<option value="{{ t.pk }}" {% if p.tech == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
       </select>
     </label>
-    <label>Status
+    <label>状态
       <select name="status" onchange="this.form.submit()">
         {% for key, label in status_filters %}<option value="{{ key }}" {% if p.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>
-    <label>Look ahead
+    <label>展望周期
       <select name="weeks" onchange="this.form.submit()">
-        {% for w in week_choices %}<option value="{{ w }}" {% if p.weeks == w %}selected{% endif %}>{{ w }} weeks</option>{% endfor %}
+        {% for w in week_choices %}<option value="{{ w }}" {% if p.weeks == w %}selected{% endif %}>{{ w }} 周</option>{% endfor %}
       </select>
     </label>
-    <button class="small">Apply</button>
-    <a href="{% url 'timeline' %}" style="align-self:center;font-weight:600;font-size:14px">Reset</a>
+    <button class="small">应用</button>
+    <a href="{% url 'timeline' %}" style="align-self:center;font-weight:600;font-size:14px">重置</a>
   </form>
 
   <div class="tl-scroll" id="tl-scroll">
@@ -134,7 +134,7 @@
       <div class="tl-head">
         <div class="tl-headwrap">
           <div class="tl-corner">{{ win_start|date:"M Y" }}</div>
-          <div class="tl-weeks">{% for w in weeks %}<div>Week of {{ w.label }}</div>{% endfor %}</div>
+          <div class="tl-weeks">{% for w in weeks %}<div>{{ w.label }} 起一周</div>{% endfor %}</div>
           <div class="tl-days">{% for d in days %}<div class="{% if d.weekday >= 5 %}we{% endif %}{% if d == today %} today{% endif %}" title="{{ d|date:'l j F Y' }}">{% if d == today %}<span>{{ d.day }}</span>{% else %}{{ d.day }}{% endif %}</div>{% endfor %}</div>
         </div>
       </div>
@@ -149,15 +149,15 @@
         {% elif r.type == "wo" %}
         <div class="tl-row">
           <div class="tl-label">
-            <div class="l1"><a href="{% url 'operator' r.wo.pk %}">{{ r.wo.number }}</a><span>&times;{{ r.wo.quantity }}</span>{% if r.wo.is_overdue %}<span class="tl-od">Overdue</span>{% endif %}</div>
-            <div class="l2">{{ r.wo.get_status_display }} &middot; {% firstof r.wo.technician.name "unassigned" %}</div>
+            <div class="l1"><a href="{% url 'operator' r.wo.pk %}">{{ r.wo.number }}</a><span>&times;{{ r.wo.quantity }}</span>{% if r.wo.is_overdue %}<span class="tl-od">已逾期</span>{% endif %}</div>
+            <div class="l2">{{ r.wo.get_status_display }} &middot; {% firstof r.wo.technician.name "未分配" %}</div>
           </div>
           <div class="tl-track">
             <a class="tl-bar st-{{ r.wo.status }}{% if r.bar.label_pos != 'in' %} out{% endif %}{% if r.bar.label_pos == 'left' %} left{% endif %}{% if r.wo.is_overdue %} od{% endif %}{% if r.bar.clip_l %} clip-l{% endif %}{% if r.bar.clip_r %} clip-r{% endif %}"
                href="{% url 'operator' r.wo.pk %}" title="{{ r.tip }}" data-orders="{{ r.orders }}"
                style="left:calc(var(--dw) * {{ r.bar.left }} + 1px);width:calc(var(--dw) * {{ r.bar.width }} - 2px)">
               <span class="fill" style="width:{{ r.progress }}%"></span>
-              <span class="txt">{{ r.wo.number }} &middot; {{ r.wo.product.code }} &times;{{ r.wo.quantity }}{% if r.bar.no_start %} &middot; no start date{% endif %}</span>
+              <span class="txt">{{ r.wo.number }} &middot; {{ r.wo.product.code }} &times;{{ r.wo.quantity }}{% if r.bar.no_start %} &middot; 无开始日期{% endif %}</span>
             </a>
           </div>
         </div>
@@ -172,7 +172,7 @@
             {% if r.conn %}<div class="tl-conn{% if r.late %} bad{% endif %}" style="left:calc(var(--dw) * {{ r.conn.left }} + var(--dw) / 2);width:calc(var(--dw) * {{ r.conn.width }})"></div>{% endif %}
             <a class="tl-ship {{ r.tone }}{% if r.label_left %} left{% endif %}" href="{% url 'customer_order' r.order.pk %}" title="{{ r.tip }}"
                style="left:calc(var(--dw) * {{ r.idx }} + var(--dw) / 2 - 8px)"><i></i>
-              <span class="txt">{{ r.order.ship_date|date:"D j M" }}{% if r.linked %} &middot; WO {{ r.linked|join:", " }}{% endif %}{% if r.unlinked %} &middot; <span style="color:var(--bad)">{% if r.linked %}{{ r.unlinked }} line{{ r.unlinked|pluralize }} unplanned{% else %}no works order raised{% endif %}</span>{% endif %}</span>
+              <span class="txt">{{ r.order.ship_date|date:"D j M" }}{% if r.linked %} &middot; 生产工单 {{ r.linked|join:"、" }}{% endif %}{% if r.unlinked %} &middot; <span style="color:var(--bad)">{% if r.linked %}{{ r.unlinked }} 行未排产{% else %}未创建生产工单{% endif %}</span>{% endif %}</span>
             </a>
           </div>
         </div>
@@ -186,20 +186,20 @@
 
   <div class="tl-legend">
     {% for key, label in status_filters %}{% if key != "open" and key != "all" %}<span class="st-{{ key }}"><i></i>{{ label }}</span>{% endif %}{% endfor %}
-    <span style="color:var(--bad)"><i style="background:none;border:2px solid currentColor;box-sizing:border-box"></i>Overdue</span>
-    <span style="color:var(--info)"><i class="dia"></i>Ship date</span>
-    <span style="color:var(--bad)"><i class="dia"></i>Late or at risk</span>
-    <span>Bar fill shows units recorded. Hover a ship date to highlight its works orders.</span>
+    <span style="color:var(--bad)"><i style="background:none;border:2px solid currentColor;box-sizing:border-box"></i>已逾期</span>
+    <span style="color:var(--info)"><i class="dia"></i>发货日期</span>
+    <span style="color:var(--bad)"><i class="dia"></i>延迟或有风险</span>
+    <span>条形填充表示已记录的产品数量。将鼠标悬停在发货日期上可高亮其生产工单。</span>
   </div>
 
   {% if unscheduled %}
-  <div style="margin-top:14px"><strong style="font-size:13px">Not scheduled (no due date)</strong>
+  <div style="margin-top:14px"><strong style="font-size:13px">未排产（无交期）</strong>
     <div class="chips">{% for wo in unscheduled %}<a class="pill info" href="{% url 'operator' wo.pk %}" style="text-decoration:none">{{ wo.number }} &middot; {{ wo.product.code }} &times;{{ wo.quantity }}</a>{% endfor %}</div>
   </div>
   {% endif %}
 </div>
 
-<h2 style="margin:22px 0 10px;font-size:18px">Schedule data</h2>
+<h2 style="margin:22px 0 10px;font-size:18px">排产数据</h2>
 {% include "mes/_table.html" %}
 
 <script>

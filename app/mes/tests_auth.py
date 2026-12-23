@@ -51,7 +51,7 @@ class RolesAndLoginTest(TestCase):
 
     def test_signing_in_works_and_wrong_password_is_refused(self):
         bad = self.client.post(reverse("login"), {"username": "pat", "password": "wrong"})
-        self.assertContains(bad, "did not match")
+        self.assertContains(bad, "用户名或密码不正确")
         good = self.client.post(reverse("login"), {"username": "pat", "password": "correct-horse-battery"})
         self.assertRedirects(good, "/", fetch_redirect_response=False)
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)

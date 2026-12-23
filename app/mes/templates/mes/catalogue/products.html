@@ -7,7 +7,7 @@
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-box"/></svg></div>
-    <div><div class="label">产品</div><div class="num">{{ stats.count }}</div><div class="note">{% if selected %}in {{ selected }}{% else %}成品{% endif %}</div></div>
+    <div><div class="label">产品</div><div class="num">{{ stats.count }}</div><div class="note">{% if selected %}{{ selected }} 系列{% else %}成品{% endif %}</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-violet"><svg class="icon"><use href="#i-orders"/></svg></div>
@@ -32,5 +32,5 @@
 </div>
 {% endif %}
 {% include "mes/_table.html" %}
-<p class="muted" style="margin-top:-6px">Amber RRPs are estimates for products that are not on the price list (3&times; materials, at least 2.5&times; full cost). Margin is RRP minus cost to manufacture.</p>
+<p class="muted" style="margin-top:-6px">橙色的建议零售价是对不在价目表中的产品的估算（材料成本的 3 倍，且不低于完全成本的 2.5 倍）。毛利 = 建议零售价 − 制造成本。</p>
 {% endblock %}

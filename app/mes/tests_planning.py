@@ -56,8 +56,8 @@ class PlanningTimelineTest(TestCase):
     def test_overdue_and_late_detection(self):
         self.assertTrue(self.overdue.is_overdue)
         self.assertEqual(order_state(self.late_order, TODAY)[2], True)
-        self.assertEqual(order_state(self.shipped_order, TODAY)[0], "Shipped")
-        self.assertEqual(order_state(self.unplanned_order, TODAY)[0], "No works order")
+        self.assertEqual(order_state(self.shipped_order, TODAY)[0], "已发货")
+        self.assertEqual(order_state(self.unplanned_order, TODAY)[0], "无生产工单")
         kpi = self.get().context["kpi"]
         self.assertEqual(kpi["overdue"], 1)
         self.assertEqual(kpi["ship_late"], 1)
@@ -67,12 +67,12 @@ class PlanningTimelineTest(TestCase):
         self.assertIn(f'href="{reverse("operator", args=[self.overdue.pk])}"', content)
         self.assertIn(f'href="{reverse("customer_order", args=[self.late_order.pk])}"', content)
         self.assertIn("tl-bar", content)
-        self.assertIn("Overdue", content)
+        self.assertIn("已逾期", content)
 
     def test_orders_without_start_or_due_date(self):
         response = self.get()
-        self.assertContains(response, "no start date")
-        self.assertContains(response, "Not scheduled")
+        self.assertContains(response, "无开始日期")
+        self.assertContains(response, "未排产")
         self.assertContains(response, "9004")
 
     def test_filters_narrow_the_chart(self):
@@ -84,7 +84,7 @@ class PlanningTimelineTest(TestCase):
         response = self.get(format="csv", status="all")
         self.assertEqual(response["Content-Type"], "text/csv")
         text = response.content.decode()
-        self.assertIn("Type,Number", text.splitlines()[0])
-        self.assertIn("Build,9001", text)
-        self.assertIn("Ship,29001", text)
-        self.assertIn("Updated", text.splitlines()[0])
+        self.assertIn("类型,单号", text.splitlines()[0])
+        self.assertIn("生产,9001", text)
+        self.assertIn("发货,29001", text)
+        self.assertIn("更新时间", text.splitlines()[0])

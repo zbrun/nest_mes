@@ -12,18 +12,18 @@ def alerts(request):
 
 # url_name -> (section, section url name, page label). The last crumb is the page itself.
 _PAGES = {
-    "products": ("Catalogue", "Products"),
-    "assemblies": ("Catalogue", "Assemblies"),
-    "components": ("Catalogue", "Components"),
-    "board": ("Production", "Work orders"),
-    "my_jobs": ("Production", "My jobs"),
-    "timeline": ("Production", "Planning timeline"),
-    "machines": ("Production", "Machines"),
-    "customer_orders": ("Sales", "Customer orders"),
-    "test_reports": ("Quality", "Test reports"),
-    "defects": ("Quality", "Defects"),
-    "traceability": ("Quality", "Traceability"),
-    "data_browser": ("System", "Data browser"),
+    "products": ("物料目录", "产品"),
+    "assemblies": ("物料目录", "装配件"),
+    "components": ("物料目录", "零部件"),
+    "board": ("生产", "生产工单"),
+    "my_jobs": ("生产", "我的任务"),
+    "timeline": ("生产", "排产时间线"),
+    "machines": ("生产", "设备"),
+    "customer_orders": ("销售", "客户订单"),
+    "test_reports": ("质量", "检验报告"),
+    "defects": ("质量", "不良品"),
+    "traceability": ("质量", "追溯"),
+    "data_browser": ("系统", "数据浏览"),
 }
 
 
@@ -33,7 +33,7 @@ def breadcrumbs(request):
     if not match or match.url_name in (None, "dashboard"):
         return {"breadcrumbs": []}
     name, kw = match.url_name, match.kwargs
-    trail = [("Dashboard", reverse("dashboard"))]
+    trail = [("生产看板", reverse("dashboard"))]
 
     def page(url_name):
         section, label = _PAGES[url_name]
@@ -47,19 +47,19 @@ def breadcrumbs(request):
         if product:
             page({"assembly": "assemblies", "component": "components"}.get(product.kind, "products"))
             if name == "bom":
-                trail.extend([(product.code, product.get_absolute_url()), ("Bill of materials", "")])
+                trail.extend([(product.code, product.get_absolute_url()), ("物料清单", "")])
             else:
                 trail.append((product.code, ""))
     elif name == "operator":
         order = WorkOrder.objects.filter(pk=kw["pk"]).first()
         if order:
             page("board")
-            trail.append((f"Work order {order.number}", ""))
+            trail.append((f"生产工单 {order.number}", ""))
     elif name == "customer_order":
         order = CustomerOrder.objects.filter(pk=kw["pk"]).first()
         if order:
             page("customer_orders")
-            trail.append((f"Order {order.number}", ""))
+            trail.append((f"订单 {order.number}", ""))
     elif name == "machine_detail":
         machine = Machine.objects.filter(pk=kw["pk"]).first()
         if machine:
@@ -72,7 +72,8 @@ def breadcrumbs(request):
             trail.append((report.report_id, ""))
     elif name == "data_table":
         page("data_browser")
-        trail.append((kw["model_name"], ""))
+        from .views_data import MODEL_LABELS, model_label
+        trail.append((model_label(next((m for m in MODEL_LABELS if m.lower() == kw["model_name"].lower()), kw["model_name"])), ""))
     else:
         return {"breadcrumbs": []}
     return {"breadcrumbs": trail}
@@ -81,6 +82,9 @@ def breadcrumbs(request):
 def project(request):
     """The repository URL shown in the footer."""
     return {"project_url": getattr(settings, "MES_PROJECT_URL", "")}
+
+
+ROLE_LABELS = {"Planner": "生产计划员", "Technician": "生产技师", "Team leader": "班组长", "Admin": "管理员"}
 
 
 def access(request):
@@ -92,7 +96,7 @@ def access(request):
     names = permissions.role_names(user)
     label = ""
     if user.is_authenticated:
-        label = "Administrator" if user.is_superuser else ", ".join(sorted(names)) or "Viewer"
+        label = "管理员" if user.is_superuser else "、".join(sorted(ROLE_LABELS.get(n, n) for n in names)) or "查看者"
     return {
         "can": {action: permissions.allowed(user, action, names) for action in permissions.ACTIONS},
         "require_login": settings.MES_REQUIRE_LOGIN,

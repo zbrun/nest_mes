@@ -27,7 +27,7 @@ def component_choices(order):
 
 def record_scrap(unit, order, description):
     """Create the whole-unit defect for a scrapped unit, once per unit and description."""
-    description = (description or "Scrapped")[:300]
+    description = (description or "已报废")[:300]
     if Defect.objects.filter(unit=unit, description=description, component__isnull=True).exists():
         return None
     return Defect.objects.create(
@@ -70,24 +70,24 @@ def _with_pct(rows):
 def defects(request):
     qs = list(Defect.objects.select_related("product", "component", "work_order", "unit", "reported_by"))
     columns = [
-        Column("when", "When", "occurred_at", fmt="datetime"),
-        Column("part", "Defective part", lambda d: d.component.code if d.component else "Whole unit",
+        Column("when", "时间", "occurred_at", fmt="datetime"),
+        Column("part", "不良零部件", lambda d: d.component.code if d.component else "整件产品",
                url=lambda d: d.component.get_absolute_url() if d.component else None, mono=True),
-        Column("part_desc", "Part description",
+        Column("part_desc", "零部件描述",
                lambda d: d.component.name if d.component else f"Complete {d.product.name}"),
-        Column("product", "Product being built", "product.code",
+        Column("product", "所属产品", "product.code",
                url=lambda d: d.product.get_absolute_url(), mono=True),
-        Column("order", "Work order", "work_order.number",
+        Column("order", "生产工单", "work_order.number",
                url=lambda d: f"/operator/{d.work_order_id}/" if d.work_order_id else None),
-        Column("serial", "Serial", "unit.serial",
+        Column("serial", "序列号", "unit.serial",
                url=lambda d: f"/traceability/?serial={quote(d.unit.serial)}" if d.unit else None),
-        Column("qty", "Qty", "quantity", numeric=True),
-        Column("unit_cost", "Unit cost", "unit_cost", numeric=True, fmt="money"),
-        Column("cost", "Total cost", lambda d: d.cost, numeric=True, fmt="money"),
-        Column("description", "Description", "description"),
-        Column("by", "Reported by", "reported_by.name"),
-        Column("created", "Created", "created_at", fmt="datetime"),
-        Column("updated", "Updated", "updated_at", fmt="datetime"),
+        Column("qty", "数量", "quantity", numeric=True),
+        Column("unit_cost", "单位成本", "unit_cost", numeric=True, fmt="money"),
+        Column("cost", "总成本", lambda d: d.cost, numeric=True, fmt="money"),
+        Column("description", "描述", "description"),
+        Column("by", "报告人", "reported_by.name"),
+        Column("created", "创建时间", "created_at", fmt="datetime"),
+        Column("updated", "更新时间", "updated_at", fmt="datetime"),
     ]
     table, csv_response = build_table(request, columns, qs, filename="defects",
                                       default_sort="when", default_desc=True)
@@ -128,21 +128,21 @@ def defect_add(request, order_pk):
         return redirect(f"/operator/{order.pk}/{param}")
 
     if order.status not in (WorkOrder.IN_PROGRESS, WorkOrder.QA):
-        return back("Defects can only be recorded while the order is in progress or in QA")
+        return back("只有在工单生产中或待质检时才能记录不良")
     try:
         quantity = int(post.get("quantity", ""))
     except ValueError:
         quantity = 0
     if quantity < 1 or quantity > 10000:
-        return back("Quantity must be a whole number of at least 1")
+        return back("数量必须是不小于 1 的整数")
     if not description:
-        return back("Describe the defect")
+        return back("请填写不良描述")
 
     unit = None
     if serial:
         unit = Unit.objects.filter(work_order=order, serial=serial).first()
         if not unit:
-            return back(f"Serial {serial} is not on this order")
+            return back(f"序列号 {serial} 不属于该工单")
 
     component = None
     if part == WHOLE_UNIT:
@@ -150,22 +150,22 @@ def defect_add(request, order_pk):
     elif part:
         component = next((p for p in component_choices(order) if str(p.pk) == part), None)
         if not component:
-            return back("That part is not in the bill of materials for this product")
+            return back("该零部件不在此产品的物料清单中")
         unit_cost = component.unit_cost
     else:
-        return back("Choose the defective part")
+        return back("请选择不良零部件")
 
     reporter = None
     if post.get("reported_by"):
         reporter = ProductionTechnician.objects.filter(pk=post["reported_by"]).first() \
             if post["reported_by"].isdigit() else None
         if not reporter:
-            return back("Unknown technician")
+            return back("未知的技师")
 
     defect = Defect.objects.create(
         product=order.product, component=component, work_order=order, unit=unit, quantity=quantity,
         unit_cost=money(unit_cost), description=description, reported_by=reporter or order.technician)
-    what = component.code if component else "whole unit"
+    what = component.code if component else "整件产品"
     Event.objects.create(work_order=order, unit=unit, action="defect recorded",
                          detail=f"{quantity} x {what}: {description}"[:300])
-    return back(notice=f"Defect recorded: {quantity} x {what}, cost £{defect.cost:,.2f}")
+    return back(notice=f"已记录不良：{quantity} x {what}，成本 £{defect.cost:,.2f}")

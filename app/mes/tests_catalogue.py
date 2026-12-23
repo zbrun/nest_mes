@@ -35,10 +35,10 @@ class CatalogueTests(TestCase):
         response = self.client.get(reverse("products"), {"format": "csv"})
         self.assertEqual(response["Content-Type"], "text/csv")
         text = response.content.decode()
-        self.assertIn("Total cost to manufacture", text.splitlines()[0])
+        self.assertIn("总制造成本", text.splitlines()[0])
         self.assertIn("FG1000", text)
         self.assertIn(",7,", text)
-        self.assertIn("Used in", self.client.get(reverse("assemblies"), {"format": "csv"}).content.decode())
+        self.assertIn("被使用于", self.client.get(reverse("assemblies"), {"format": "csv"}).content.decode())
         self.assertIn("COM1", self.client.get(reverse("components"), {"format": "csv"}).content.decode())
 
     def test_assembly_used_in_count(self):
@@ -64,7 +64,7 @@ class CatalogueTests(TestCase):
     def test_no_bom_button_without_bom_lines(self):
         lone = Product.objects.create(code="FG3000", name="Lone", kind=Product.FINISHED)
         response = self.client.get(reverse("product_detail", args=[lone.pk]))
-        self.assertNotContains(response, "View bill of materials")
+        self.assertNotContains(response, "查看物料清单")
 
     def test_sales_csv(self):
         response = self.client.get(reverse("product_detail", args=[self.finished.pk]), {"format": "csv"})

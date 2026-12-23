@@ -32,7 +32,7 @@ class Product(TimeStamped):
     """
 
     FINISHED, ASSEMBLY, COMPONENT = "finished", "assembly", "component"
-    KIND_CHOICES = [(FINISHED, "Finished product"), (ASSEMBLY, "Assembly"), (COMPONENT, "Component")]
+    KIND_CHOICES = [(FINISHED, "成品"), (ASSEMBLY, "装配件"), (COMPONENT, "零部件")]
 
     code = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=200)
@@ -142,7 +142,7 @@ class BomLine(TimeStamped):
         from . import costing
         if self.parent_id and self.child_id and (
                 self.parent_id == self.child_id or costing.would_create_cycle(self.parent, self.child)):
-            raise ValidationError("A BOM cannot contain itself, directly or indirectly.")
+            raise ValidationError("BOM 不能直接或间接包含自身。")
 
     def save(self, *args, **kwargs):
         self.clean()
@@ -151,7 +151,7 @@ class BomLine(TimeStamped):
 
 class Machine(TimeStamped):
     AVAILABLE, IN_USE, MAINTENANCE, DOWN = "available", "in_use", "maintenance", "down"
-    STATUS_CHOICES = [(AVAILABLE, "Available"), (IN_USE, "In use"), (MAINTENANCE, "Maintenance"), (DOWN, "Down")]
+    STATUS_CHOICES = [(AVAILABLE, "可用"), (IN_USE, "使用中"), (MAINTENANCE, "维护中"), (DOWN, "停机")]
 
     name = models.CharField(max_length=100, unique=True)
     kind = models.CharField(max_length=60, blank=True)  # e.g. Laser, Press, Test rig
@@ -194,12 +194,12 @@ class WorkOrder(TimeStamped):
     ENTERED, ALLOCATED, ISSUED, IN_PROGRESS, QA, COMPLETE = (
         "entered", "allocated", "issued", "in_progress", "qa", "complete")
     STATUS_CHOICES = [
-        (ENTERED, "Entered"),
-        (ALLOCATED, "Allocated"),
-        (ISSUED, "Issued"),
-        (IN_PROGRESS, "In progress"),
-        (QA, "QA"),
-        (COMPLETE, "Complete"),
+        (ENTERED, "已录入"),
+        (ALLOCATED, "已分配"),
+        (ISSUED, "已发料"),
+        (IN_PROGRESS, "生产中"),
+        (QA, "待质检"),
+        (COMPLETE, "已完成"),
     ]
 
     number = models.CharField(max_length=30, unique=True)
@@ -277,10 +277,10 @@ class Unit(TimeStamped):
 
     PENDING, PASS, REWORK, SCRAP = "pending", "pass", "rework", "scrap"
     RESULT_CHOICES = [
-        (PENDING, "Pending"),
-        (PASS, "Pass"),
-        (REWORK, "Rework"),
-        (SCRAP, "Scrap"),
+        (PENDING, "待检"),
+        (PASS, "合格"),
+        (REWORK, "返工"),
+        (SCRAP, "报废"),
     ]
 
     work_order = models.ForeignKey(WorkOrder, on_delete=models.CASCADE, related_name="units")

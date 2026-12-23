@@ -90,7 +90,7 @@ def machine_status(request, pk):
     machine = get_object_or_404(Machine, pk=pk)
     status = request.POST.get("status", "")
     if status not in dict(Machine.STATUS_CHOICES):
-        return HttpResponseBadRequest("Unknown status")
+        return HttpResponseBadRequest("未知状态")
     machine.status = status
     machine.save()
     return redirect("machine_detail", pk=pk)

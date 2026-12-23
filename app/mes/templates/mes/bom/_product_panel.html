@@ -5,14 +5,14 @@
 {% if lines %}
 <div class="card" style="margin-top:14px">
   <div class="card-head">
-    <h2>Bill of materials</h2>
+    <h2>物料清单（BOM）</h2>
     <div class="row" style="align-items:center">
-      <span class="hint">{{ lines|length }} line{{ lines|length|pluralize }} &middot; BOM cost <strong>&pound;{{ product.bom_cost|floatformat:2 }}</strong></span>
-      <a href="{% url 'bom' product.pk %}"><button class="small" type="button">View full BOM</button></a>
+      <span class="hint">{{ lines|length }} 行 &middot; BOM 成本 <strong>&pound;{{ product.bom_cost|floatformat:2 }}</strong></span>
+      <a href="{% url 'bom' product.pk %}"><button class="small" type="button">查看完整 BOM</button></a>
     </div>
   </div>
   <div style="overflow-x:auto"><table>
-    <tr><th>Code</th><th>Name</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit cost</th><th style="text-align:right">Line cost</th></tr>
+    <tr><th>编号</th><th>名称</th><th style="text-align:right">数量</th><th style="text-align:right">单位成本</th><th style="text-align:right">行成本</th></tr>
     {% for line, cost, line_cost in lines %}
     <tr>
       <td><a href="{% if line.child.kind == 'component' %}{% url 'component_detail' line.child.pk %}{% else %}{% url 'bom' line.child.pk %}{% endif %}" style="text-decoration:none;font-weight:600"><span class="code">{{ line.child.code }}</span></a></td>
@@ -28,11 +28,11 @@
 {% if parents %}
 <div class="card" style="margin-top:14px">
   <div class="card-head">
-    <h2>Where used</h2>
-    <span class="hint">{{ parents|length }} direct parent{{ parents|length|pluralize }}{% if finished %} &middot; ends up in {{ finished|length }} finished product{{ finished|length|pluralize }}{% endif %}</span>
+    <h2>使用位置</h2>
+    <span class="hint">{{ parents|length }} 个直接上级{% if finished %} &middot; 最终用于 {{ finished|length }} 个成品{% endif %}</span>
   </div>
   <div style="overflow-x:auto"><table>
-    <tr><th>Parent</th><th>Name</th><th>Type</th><th style="text-align:right">Qty per parent</th></tr>
+    <tr><th>上级</th><th>名称</th><th>类型</th><th style="text-align:right">每个上级用量</th></tr>
     {% for line in parents %}
     <tr>
       <td><a href="{{ line.parent.get_absolute_url }}" style="text-decoration:none;font-weight:600"><span class="code">{{ line.parent.code }}</span></a></td>

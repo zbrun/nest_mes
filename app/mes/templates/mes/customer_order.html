@@ -1,10 +1,10 @@
 {% extends "mes/base.html" %}
 {% block content %}
-<h1 style="margin-top:8px">Order {{ order.number }}</h1>
-<p class="sub">{{ order.customer }} · {{ order.order_date|date:"d M Y" }}{% if order.customer_ref %} · Ref: {{ order.customer_ref }}{% endif %}</p>
+<h1 style="margin-top:8px">订单 {{ order.number }}</h1>
+<p class="sub">{{ order.customer }} · {{ order.order_date|date:"d M Y" }}{% if order.customer_ref %} · 客户参考号：{{ order.customer_ref }}{% endif %}</p>
 <div class="card">
   <table>
-    <tr><th>Product code</th><th>Description</th><th>Qty</th><th>Works order</th></tr>
+    <tr><th>产品编号</th><th>描述</th><th>数量</th><th>生产工单</th></tr>
     {% for l in order.lines.all %}
     <tr>
       <td><a href="{{ l.product.get_absolute_url }}" class="code" style="text-decoration:none">{{ l.product.code }}</a></td>
@@ -16,8 +16,8 @@
           <span class="badge st-{{ l.work_order.status }}" style="margin-left:6px">{{ l.work_order.get_status_display }}</span>
         {% else %}
           {% if can.raise %}<form method="post" action="{% url 'raise_work_order' order.pk l.pk %}">{% csrf_token %}
-            <button class="small">Raise works order</button>
-          </form>{% else %}<span class="muted">Not raised</span>{% endif %}
+            <button class="small">创建生产工单</button>
+          </form>{% else %}<span class="muted">未创建</span>{% endif %}
         {% endif %}
       </td>
     </tr>

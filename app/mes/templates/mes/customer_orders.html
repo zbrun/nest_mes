@@ -1,13 +1,13 @@
 {% extends "mes/base.html" %}
 {% block content %}
 <h1>客户订单</h1>
-<p class="sub">Orders to fulfil. Raise a works order from any line.</p>
+<p class="sub">待交付的订单，可从任意明细行创建生产工单。</p>
 <div style="max-width:760px">
 {% for o in orders %}
   <a href="{% url 'customer_order' o.pk %}" class="card-link">
     <div class="card">
       <div class="row" style="justify-content:space-between;align-items:center">
-        <span class="order-no" style="color:var(--ink)">Order {{ o.number }}</span>
+        <span class="order-no" style="color:var(--ink)">订单 {{ o.number }}</span>
         <span class="muted">{{ o.order_date|date:"d M Y" }}</span>
       </div>
       <div style="margin-top:4px;color:var(--ink)">{{ o.customer }}{% if o.customer_ref %} <span class="muted">· {{ o.customer_ref }}</span>{% endif %}</div>
@@ -16,6 +16,6 @@
       </div>
     </div>
   </a>
-{% empty %}<p class="muted">No customer orders yet. Run the seed command.</p>{% endfor %}
+{% empty %}<p class="muted">暂无客户订单。请运行 seed 命令导入数据。</p>{% endfor %}
 </div>
 {% endblock %}

@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>Work order {{ order.number }}</title>
+<title>生产工单 {{ order.number }}</title>
 <style>
   body { font:14px/1.4 Arial, sans-serif; color:#000; margin:24px; }
   h1 { font-size:22px; margin:0 0 4px; }
@@ -14,23 +14,23 @@
 </style>
 </head>
 <body>
-<p class="noprint"><button onclick="window.print()">Print</button></p>
-<h1>Work order {{ order.number }}</h1>
+<p class="noprint"><button onclick="window.print()">打印</button></p>
+<h1>生产工单 {{ order.number }}</h1>
 <table>
-  <tr><th>Product</th><td>{{ order.product.code }} &mdash; {{ order.product.name }}</td></tr>
-  <tr><th>Quantity</th><td>{{ order.quantity }}</td></tr>
-  <tr><th>Workstation</th><td>{{ order.workstation|default:"" }}</td></tr>
-  <tr><th>Production technician</th><td>{{ order.technician|default:"" }}</td></tr>
-  <tr><th>Estimated time</th><td>{% if order.est_minutes %}{{ order.est_minutes }} min{% endif %}</td></tr>
-  <tr><th>Due date</th><td>{{ order.due_date|date:"d M Y" }}</td></tr>
-  <tr><th>Status</th><td>{{ order.get_status_display }}</td></tr>
+  <tr><th>产品</th><td>{{ order.product.code }} &mdash; {{ order.product.name }}</td></tr>
+  <tr><th>数量</th><td>{{ order.quantity }}</td></tr>
+  <tr><th>工位</th><td>{{ order.workstation|default:"" }}</td></tr>
+  <tr><th>生产技师</th><td>{{ order.technician|default:"" }}</td></tr>
+  <tr><th>预计工时</th><td>{% if order.est_minutes %}{{ order.est_minutes }} 分钟{% endif %}</td></tr>
+  <tr><th>交期</th><td>{{ order.due_date|date:"d M Y" }}</td></tr>
+  <tr><th>状态</th><td>{{ order.get_status_display }}</td></tr>
 </table>
 <table class="sign">
-  <tr><th>Serial numbers</th><td></td></tr>
-  <tr><th>Built by / date</th><td></td></tr>
-  <tr><th>Test passed (Y/N)</th><td></td></tr>
-  <tr><th>QA by team leader / date</th><td></td></tr>
-  <tr><th>Notes / problems</th><td style="height:80px"></td></tr>
+  <tr><th>序列号</th><td></td></tr>
+  <tr><th>生产人员 / 日期</th><td></td></tr>
+  <tr><th>检验通过（是/否）</th><td></td></tr>
+  <tr><th>班组长质检 / 日期</th><td></td></tr>
+  <tr><th>备注 / 问题</th><td style="height:80px"></td></tr>
 </table>
 </body>
 </html>

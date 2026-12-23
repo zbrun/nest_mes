@@ -164,4 +164,4 @@ class TestReportImportTest(TestCase):
 
         self.assertContains(self.client.get(reverse("test_reports")), "XX-1-SN1")
         self.assertContains(self.client.get(reverse("test_report", args=[report.pk])), "Tenth step")
-        self.assertContains(self.client.get(reverse("traceability"), {"serial": "SN1"}), "View test report")
+        self.assertContains(self.client.get(reverse("traceability"), {"serial": "SN1"}), "查看检验报告")

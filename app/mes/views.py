@@ -134,13 +134,13 @@ def add_unit(request, pk):
     result = request.POST.get("result", Unit.PENDING)
     reason = request.POST.get("reason", "").strip()
     if order.status != WorkOrder.IN_PROGRESS:
-        return _back(pk, "Start the job first")
+        return _back(pk, "请先开始生产")
     if not serial:
-        return _back(pk, "Serial number required")
+        return _back(pk, "请输入序列号")
     if Unit.objects.filter(serial=serial).exists():
-        return _back(pk, f"Serial {serial} already exists")
+        return _back(pk, f"序列号 {serial} 已存在")
     if result in (Unit.REWORK, Unit.SCRAP) and not reason:
-        return _back(pk, "Give a reason for rework or scrap")
+        return _back(pk, "请填写返工或报废原因")
     unit = Unit.objects.create(
         work_order=order, serial=serial, result=result, reason=reason,
         first_pass=result in (Unit.PASS, Unit.PENDING),
@@ -177,7 +177,7 @@ def finish(request, pk):
         return _back(pk)
     open_units = order.units.filter(result__in=[Unit.PENDING, Unit.REWORK]).count()
     if open_units:
-        return _back(pk, f"{open_units} unit(s) still pending or in rework")
+        return _back(pk, f"仍有 {open_units} 件产品待检或返工中")
     order.status = WorkOrder.QA
     order.save()
     _log(order, "sent to QA")
@@ -276,9 +276,9 @@ def dashboard(request):
         row = per_day.setdefault(d, [0, 0])
         row[0] += 1
         row[1] += unit.first_pass and unit.result == Unit.PASS
-    units_per_day = [{"label": d.strftime("%d %b"), "value": per_day.get(d, [0, 0])[0]} for d in days]
+    units_per_day = [{"label": d.strftime("%m-%d"), "value": per_day.get(d, [0, 0])[0]} for d in days]
     fpy_per_day = [
-        {"label": d.strftime("%d %b"),
+        {"label": d.strftime("%m-%d"),
          "value": round(100 * per_day[d][1] / per_day[d][0], 1) if d in per_day and per_day[d][0] else None}
         for d in days
     ]
@@ -290,9 +290,9 @@ def dashboard(request):
                 .values("technician__name").annotate(m=Sum("est_minutes")).order_by("-m"))
 
     alerts = (
-        [("bad", f"Order {o.number} overdue", f"{o.product.code} was due {o.due_date:%d %b}", o) for o in overdue]
-        + [("warn", f"Order {o.number} due soon", f"{o.product.code} due {o.due_date:%d %b}", o) for o in due_soon]
-        + [("info", f"Order {o.number} awaiting QA", f"{o.product.code} ready for team leader sign-off", o)
+        [("bad", f"工单 {o.number} 已逾期", f"{o.product.code} 原定 {o.due_date:%m月%d日} 交付", o) for o in overdue]
+        + [("warn", f"工单 {o.number} 即将到期", f"{o.product.code} 交期 {o.due_date:%m月%d日}", o) for o in due_soon]
+        + [("info", f"工单 {o.number} 待质检", f"{o.product.code} 等待班组长签核", o)
            for o in in_qa]
     )[:6]
 
@@ -327,7 +327,7 @@ def dashboard(request):
             "unitsPerDay": units_per_day,
             "fpyPerDay": fpy_per_day,
             "causes": [{"label": c["reason"], "value": c["n"]} for c in causes],
-            "defectWeeks": [{"label": w.strftime("%d %b"), "value": float(c)} for w, c in week_cost.items()],
+            "defectWeeks": [{"label": w.strftime("%m-%d"), "value": float(c)} for w, c in week_cost.items()],
             "workload": [{"label": w["technician__name"], "value": w["m"] or 0} for w in workload],
         },
     })
@@ -378,5 +378,5 @@ def healthz(request):
     try:
         connection.ensure_connection()
     except Exception:
-        return JsonResponse({"status": "database unavailable"}, status=503)
+        return JsonResponse({"status": "database unavailable", "message": "数据库不可用"}, status=503)
     return JsonResponse({"status": "ok"})

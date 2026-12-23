@@ -1,43 +1,44 @@
 {% extends "mes/base.html" %}
+{% load zh %}
 {% block title %}检验报告 · Open-MES{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>检验报告</h1>
-    <p class="sub">Electrical test results for every built unit.</p>
+    <p class="sub">每件已生产产品的电气检验结果。</p>
   </div>
 </div>
 
 <div class="grid">
   <div class="card span-4"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-shield"/></svg></div>
-    <div><div class="label">Reports</div><div class="num">{{ stats.count }}</div><div class="note">units tested</div></div>
+    <div><div class="label">报告数</div><div class="num">{{ stats.count }}</div><div class="note">已检验产品</div></div>
   </div></div>
   <div class="card span-4"><div class="kpi">
     <div class="kpi-icon tone-green"><svg class="icon"><use href="#i-check"/></svg></div>
-    <div><div class="label">Pass rate</div><div class="num">{% if stats.rate is None %}&ndash;{% else %}{{ stats.rate }}%{% endif %}</div><div class="note">{{ stats.passed }} passed</div></div>
+    <div><div class="label">合格率</div><div class="num">{% if stats.rate is None %}&ndash;{% else %}{{ stats.rate }}%{% endif %}</div><div class="note">{{ stats.passed }} 份合格</div></div>
   </div></div>
   <div class="card span-4"><div class="kpi">
     <div class="kpi-icon tone-red"><svg class="icon"><use href="#i-x"/></svg></div>
-    <div><div class="label">Failed</div><div class="num">{{ stats.failed }}</div><div class="note">need rework</div></div>
+    <div><div class="label">不合格</div><div class="num">{{ stats.failed }}</div><div class="note">需要返工</div></div>
   </div></div>
 </div>
 
 <div class="card">
   <form method="get" class="row" style="margin-bottom:14px">
-    <label style="flex:1;min-width:220px">Search<input name="q" value="{{ q }}" placeholder="Serial, report ID, product or tester"></label>
-    <label>Result
+    <label style="flex:1;min-width:220px">搜索<input name="q" value="{{ q }}" placeholder="序列号、报告编号、产品或检验人"></label>
+    <label>结果
       <select name="result" onchange="this.form.submit()">
-        <option value="">All</option>
-        <option value="PASS" {% if result == "PASS" %}selected{% endif %}>Pass</option>
-        <option value="FAIL" {% if result == "FAIL" %}selected{% endif %}>Fail</option>
+        <option value="">全部</option>
+        <option value="PASS" {% if result == "PASS" %}selected{% endif %}>合格</option>
+        <option value="FAIL" {% if result == "FAIL" %}selected{% endif %}>不合格</option>
       </select>
     </label>
-    <button>Filter</button>
+    <button>筛选</button>
   </form>
   <div style="overflow-x:auto">
   <table>
-    <tr><th>Report</th><th>Date</th><th>Product</th><th>Serial</th><th>Tested by</th><th>Steps</th><th>Result</th><th>Comments</th></tr>
+    <tr><th>报告</th><th>日期</th><th>产品</th><th>序列号</th><th>检验人</th><th>步骤</th><th>结果</th><th>备注</th></tr>
     {% for r in reports %}
     <tr>
       <td><a href="{% url 'test_report' r.pk %}" style="font-weight:700;text-decoration:none">{{ r.report_id }}</a></td>
@@ -46,10 +47,10 @@
       <td><a href="{% url 'traceability' %}?serial={{ r.serial|urlencode }}" style="font-weight:700;text-decoration:none">{{ r.serial }}</a></td>
       <td>{% if r.technician %}<a href="{% url 'my_jobs' %}?technician={{ r.technician.pk }}" style="text-decoration:none">{{ r.tester }}</a>{% else %}{{ r.tester }}{% endif %}</td>
       <td>{{ r.passed_steps }} / {{ r.total }}</td>
-      <td><span class="pill {% if r.passed %}ok{% else %}bad{% endif %}">{{ r.overall_result }}</span></td>
+      <td><span class="pill {% if r.passed %}ok{% else %}bad{% endif %}">{{ r.overall_result|zh_result }}</span></td>
       <td class="muted">{{ r.comments|truncatechars:48 }}</td>
     </tr>
-    {% empty %}<tr><td colspan="8" class="empty">No test reports match.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="empty">没有匹配的检验报告。</td></tr>{% endfor %}
   </table>
   </div>
 </div>

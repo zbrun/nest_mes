@@ -22,7 +22,7 @@ WEEKS_BACK = 2
 LATE_LOOKBACK_DAYS = 21  # older past ship dates are assumed shipped: there is no shipped flag
 INSIDE_LABEL_PX = 170
 
-STATUS_FILTERS = [("open", "Open only"), ("all", "All statuses")] + [
+STATUS_FILTERS = [("open", "仅未完成"), ("all", "全部状态")] + [
     (key, label) for key, label in WorkOrder.STATUS_CHOICES]
 
 
@@ -86,15 +86,15 @@ def order_state(order, today):
     ship = order.ship_date
     if ship and ship < today:
         if done or ship < today - timedelta(days=LATE_LOOKBACK_DAYS):
-            return "Shipped" if done else "Assumed shipped", "ok", False
-        return "Late", "bad", True
+            return "已发货" if done else "推定已发货", "ok", False
+        return "延迟", "bad", True
     if unlinked:
-        return "No works order", "warn", False
+        return "无生产工单", "warn", False
     if done:
-        return "Built", "ok", False
+        return "已生产", "ok", False
     if ship and any(wo.due_date and wo.due_date > ship and wo.status != WorkOrder.COMPLETE for wo in orders):
-        return "At risk", "bad", False
-    return "In build", "info", False
+        return "有风险", "bad", False
+    return "生产中", "info", False
 
 
 def _order_matches(order, p, today):
@@ -107,7 +107,7 @@ def _order_matches(order, p, today):
         return True
     state, _, _ = order_state(order, today)
     if p.status == "open":
-        return state not in ("Shipped", "Assumed shipped")
+        return state not in ("已发货", "推定已发货")
     return any(line.work_order and line.work_order.status == p.status for line in lines)
 
 
@@ -116,16 +116,16 @@ def _tip(lines):
 
 
 def _wo_tip(wo, customers):
-    units = f"{wo.units_recorded} of {wo.quantity} units recorded"
+    units = f"已记录 {wo.units_recorded} / {wo.quantity} 件"
     return _tip([
-        f"Works order {wo.number}" + ("  (OVERDUE)" if wo.is_overdue else ""),
+        f"生产工单 {wo.number}" + ("  （已逾期）" if wo.is_overdue else ""),
         f"{wo.product.code} {wo.product.name}",
-        f"Quantity {wo.quantity}  |  {wo.get_status_display()}  |  {units}",
-        f"Start {wo.start_date:%a %d %b %Y}" if wo.start_date else "No start date",
-        f"Due {wo.due_date:%a %d %b %Y}" if wo.due_date else "No due date",
-        f"Technician: {wo.technician.name}" if wo.technician else "Technician: unassigned",
-        f"Workstation: {wo.workstation.name}" if wo.workstation else "",
-        f"For: {', '.join(customers)}" if customers else "",
+        f"数量 {wo.quantity}  |  {wo.get_status_display()}  |  {units}",
+        f"开始 {wo.start_date:%Y-%m-%d}" if wo.start_date else "无开始日期",
+        f"交期 {wo.due_date:%Y-%m-%d}" if wo.due_date else "无交期",
+        f"生产技师：{wo.technician.name}" if wo.technician else "生产技师：未分配",
+        f"工位：{wo.workstation.name}" if wo.workstation else "",
+        f"客户：{'、'.join(customers)}" if customers else "",
     ])
 
 
@@ -136,19 +136,19 @@ def _customers(wo):
 def _wo_item(wo):
     tone = "ok" if wo.status == WorkOrder.COMPLETE else "bad" if wo.is_overdue else \
         "info" if wo.status == WorkOrder.IN_PROGRESS else "warn" if wo.due_soon else ""
-    label = wo.get_status_display() + (" (overdue)" if wo.is_overdue else "")
-    return Item("Build", wo.number, reverse("operator", args=[wo.pk]), wo.product.code,
-                ", ".join(_customers(wo)), wo.start_date, wo.due_date, label, tone,
+    label = wo.get_status_display() + ("（已逾期）" if wo.is_overdue else "")
+    return Item("生产", wo.number, reverse("operator", args=[wo.pk]), wo.product.code,
+                "、".join(_customers(wo)), wo.start_date, wo.due_date, label, tone,
                 wo.technician.name if wo.technician else "", wo.updated_at)
 
 
 def _order_item(order, state, tone):
     lines = list(order.lines.all())
-    products = ", ".join(f"{line.product.code} x{line.quantity}" for line in lines)
+    products = "、".join(f"{line.product.code} x{line.quantity}" for line in lines)
     techs = sorted({line.work_order.technician.name for line in lines
                     if line.work_order and line.work_order.technician})
-    return Item("Ship", order.number, reverse("customer_order", args=[order.pk]), products, order.customer,
-                order.order_date, order.ship_date, state, tone, ", ".join(techs), order.updated_at)
+    return Item("发货", order.number, reverse("customer_order", args=[order.pk]), products, order.customer,
+                order.order_date, order.ship_date, state, tone, "、".join(techs), order.updated_at)
 
 
 def _kpis(today):
@@ -218,7 +218,7 @@ def timeline(request):
         groups.setdefault(wo.product_id, []).append(wo)
     ordered_groups = sorted(groups.values(), key=lambda g: min((w.start_date or w.due_date, w.number) for w in g))
 
-    rows = [{"type": "section", "title": "Build", "note": "work orders, start to due date"}]
+    rows = [{"type": "section", "title": "生产", "note": "生产工单，从开始到交期"}]
     for group in ordered_groups:
         group.sort(key=lambda w: (w.start_date or w.due_date, w.due_date, w.number))
         product = group[0].product
@@ -232,13 +232,13 @@ def timeline(request):
                     line.order.number for line in wo.order_lines.all()})),
             })
     if not ordered_groups:
-        rows.append({"type": "empty", "text": "No work orders in this window for the selected filters."})
+        rows.append({"type": "empty", "text": "当前时间范围内没有符合筛选条件的生产工单。"})
 
     customer_orders = CustomerOrder.objects.filter(ship_date__gte=win_start, ship_date__lte=win_end).prefetch_related(
         "lines__product", "lines__work_order__technician")
     ship_orders = [o for o in customer_orders if _order_matches(o, p, today)]
     ship_orders.sort(key=lambda o: (o.ship_date, o.number))
-    rows.append({"type": "section", "title": "Ship", "note": "customer orders, diamond on ship date"})
+    rows.append({"type": "section", "title": "发货", "note": "客户订单，菱形标记为发货日期"})
     items = [_wo_item(wo) for wo in scheduled + unscheduled]
     for order in ship_orders:
         state, tone, late = order_state(order, today)
@@ -252,13 +252,13 @@ def timeline(request):
         lines = list(order.lines.all())
         unlinked = sum(1 for line in lines if not line.work_order_id)
         tip = _tip([
-            f"Customer order {order.number}" + ("  (LATE)" if late else ""),
+            f"客户订单 {order.number}" + ("  （延迟）" if late else ""),
             order.customer,
-            f"Ordered {order.order_date:%a %d %b %Y}  |  Ships {order.ship_date:%a %d %b %Y}",
-            f"Status: {state}",
-            "Lines: " + ", ".join(f"{line.product.code} x{line.quantity}" for line in lines),
-            "Works orders: " + (", ".join(sorted({wo.number for wo in linked})) or "none raised"),
-            f"{unlinked} line(s) with no works order raised" if unlinked and linked else "",
+            f"下单 {order.order_date:%Y-%m-%d}  |  发货 {order.ship_date:%Y-%m-%d}",
+            f"状态：{state}",
+            "明细：" + "、".join(f"{line.product.code} x{line.quantity}" for line in lines),
+            "生产工单：" + ("、".join(sorted({wo.number for wo in linked})) or "未创建"),
+            f"{unlinked} 行未创建生产工单" if unlinked and linked else "",
         ])
         rows.append({
             "type": "ship", "order": order, "state": state, "tone": tone, "late": late, "tip": tip,
@@ -267,18 +267,18 @@ def timeline(request):
         })
         items.append(_order_item(order, state, tone))
     if not ship_orders:
-        rows.append({"type": "empty", "text": "No shipments in this window for the selected filters."})
+        rows.append({"type": "empty", "text": "当前时间范围内没有符合筛选条件的发货。"})
 
     columns = [
-        Column("kind", "Type", lambda r: r.kind),
-        Column("number", "Number", lambda r: r.number, url=lambda r: r.url, mono=True),
-        Column("product", "Product", lambda r: r.product),
-        Column("customer", "Customer", lambda r: r.customer),
-        Column("start", "Start / ordered", lambda r: r.start),
-        Column("end", "Due / ships", lambda r: r.end),
-        Column("status", "Status", lambda r: r.status, pill=lambda r: r.tone),
-        Column("tech", "Technician", lambda r: r.technician),
-        Column("updated", "Updated", lambda r: r.updated, fmt="datetime"),
+        Column("kind", "类型", lambda r: r.kind),
+        Column("number", "单号", lambda r: r.number, url=lambda r: r.url, mono=True),
+        Column("product", "产品", lambda r: r.product),
+        Column("customer", "客户", lambda r: r.customer),
+        Column("start", "开始 / 下单", lambda r: r.start),
+        Column("end", "交期 / 发货", lambda r: r.end),
+        Column("status", "状态", lambda r: r.status, pill=lambda r: r.tone),
+        Column("tech", "生产技师", lambda r: r.technician),
+        Column("updated", "更新时间", lambda r: r.updated, fmt="datetime"),
     ]
     table, csv_response = build_table(request, columns, items, filename="planning-timeline",
                                       default_sort="end")
@@ -286,7 +286,7 @@ def timeline(request):
         return csv_response
 
     days = [win_start + timedelta(days=i) for i in range(ndays)]
-    weeks = [{"start": days[i], "label": f"{days[i].day} {days[i]:%b}"} for i in range(0, ndays, 7)]
+    weeks = [{"start": days[i], "label": f"{days[i].month}月{days[i].day}日"} for i in range(0, ndays, 7)]
     base = Params(product=p.product, tech=p.tech, status=p.status, weeks=p.weeks)
     return render(request, "mes/planning/timeline.html", {
         "p": p, "rows": rows, "days": days, "weeks": weeks, "ndays": ndays, "today": today,

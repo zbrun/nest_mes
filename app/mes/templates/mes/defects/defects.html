@@ -4,49 +4,49 @@
 <div class="page-head">
   <div>
     <h1>不良品</h1>
-    <p class="sub">Parts and units wasted on the shop floor, and what they cost. Record new defects from a work order.</p>
+    <p class="sub">车间报废的零部件和产品及其成本。新增不良请在生产工单中记录。</p>
   </div>
 </div>
 
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-amber"><svg class="icon"><use href="#i-alert"/></svg></div>
-    <div><div class="label">Defects this month</div><div class="num">{{ stats.month_count }}</div><div class="note">{{ stats.total_count }} recorded in total</div></div>
+    <div><div class="label">本月不良品</div><div class="num">{{ stats.month_count }}</div><div class="note">累计记录 {{ stats.total_count }} 条</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-red"><svg class="icon"><use href="#i-trend"/></svg></div>
-    <div><div class="label">Total waste cost</div><div class="num">&pound;{{ stats.total_cost|floatformat:0 }}</div><div class="note">&pound;{{ stats.month_cost|floatformat:2 }} this month</div></div>
+    <div><div class="label">报废总成本</div><div class="num">&pound;{{ stats.total_cost|floatformat:0 }}</div><div class="note">本月 &pound;{{ stats.month_cost|floatformat:2 }}</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-violet"><svg class="icon"><use href="#i-parts"/></svg></div>
-    <div><div class="label">Most defective part</div>
+    <div><div class="label">不良最多的零部件</div>
       {% if stats.top_part %}<div class="num" style="font-size:20px"><a href="{{ stats.top_part.obj.get_absolute_url }}" style="color:inherit;text-decoration:none">{{ stats.top_part.label }}</a></div>
-      <div class="note">{{ stats.top_part.qty }} wasted · &pound;{{ stats.top_part.cost|floatformat:2 }}</div>
+      <div class="note">报废 {{ stats.top_part.qty }} 件 · &pound;{{ stats.top_part.cost|floatformat:2 }}</div>
       {% else %}<div class="num">&ndash;</div>{% endif %}</div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-box"/></svg></div>
-    <div><div class="label">Most affected product</div>
+    <div><div class="label">受影响最大的产品</div>
       {% if stats.top_product %}<div class="num" style="font-size:20px"><a href="{{ stats.top_product.obj.get_absolute_url }}" style="color:inherit;text-decoration:none">{{ stats.top_product.label }}</a></div>
-      <div class="note">{{ stats.top_product.qty }} wasted · &pound;{{ stats.top_product.cost|floatformat:2 }}</div>
+      <div class="note">报废 {{ stats.top_product.qty }} 件 · &pound;{{ stats.top_product.cost|floatformat:2 }}</div>
       {% else %}<div class="num">&ndash;</div>{% endif %}</div>
   </div></div>
 </div>
 
 <div class="grid">
   <div class="card span-6">
-    <div class="card-head"><h2>Waste cost by part</h2><span class="hint">Top components</span></div>
+    <div class="card-head"><h2>按零部件统计报废成本</h2><span class="hint">主要零部件</span></div>
     {% for p in parts %}
     <div class="hbar"><a href="{{ p.obj.get_absolute_url }}" style="color:inherit;text-decoration:none" title="{{ p.obj.name }}"><span class="code">{{ p.label }}</span></a>
       <div class="track"><div class="fill" style="width:{{ p.pct|floatformat:1 }}%"></div></div><b>&pound;{{ p.cost|floatformat:0 }}</b></div>
-    {% empty %}<div class="empty">No component defects yet.</div>{% endfor %}
+    {% empty %}<div class="empty">暂无零部件不良。</div>{% endfor %}
   </div>
   <div class="card span-6">
-    <div class="card-head"><h2>Waste cost by cause</h2><span class="hint">Top descriptions</span></div>
+    <div class="card-head"><h2>按原因统计报废成本</h2><span class="hint">主要描述</span></div>
     {% for c in causes %}
     <div class="hbar"><span>{{ c.label|truncatechars:34 }}</span>
       <div class="track"><div class="fill" style="width:{{ c.pct|floatformat:1 }}%"></div></div><b>&pound;{{ c.cost|floatformat:0 }}</b></div>
-    {% empty %}<div class="empty">No defects yet.</div>{% endfor %}
+    {% empty %}<div class="empty">暂无不良记录。</div>{% endfor %}
   </div>
 </div>
 

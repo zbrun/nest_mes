@@ -2,20 +2,20 @@
 <div class="card">
   <div class="card-head">
     <h2>不良品</h2>
-    <a href="{% url 'defects' %}?q={{ product.code|urlencode }}" style="font-weight:600;font-size:13px">View all defects &rarr;</a>
+    <a href="{% url 'defects' %}?q={{ product.code|urlencode }}" style="font-weight:600;font-size:13px">查看全部不良 &rarr;</a>
   </div>
   <p class="sub" style="margin:0 0 12px">
-    <b>{{ ds.count }}</b> record{{ ds.count|pluralize }} · <b>{{ ds.quantity }}</b> wasted · <b>&pound;{{ ds.cost|floatformat:2 }}</b> cost
-    {% if ds.built %}<span class="muted">· {{ ds.built }} while building this</span>{% endif %}
-    {% if ds.faulty %}<span class="muted">· {{ ds.faulty }} as the faulty part</span>{% endif %}
+    <b>{{ ds.count }}</b> 条记录 · 报废 <b>{{ ds.quantity }}</b> 件 · 成本 <b>&pound;{{ ds.cost|floatformat:2 }}</b>
+    {% if ds.built %}<span class="muted">· {{ ds.built }} 条发生在生产该产品时</span>{% endif %}
+    {% if ds.faulty %}<span class="muted">· {{ ds.faulty }} 条中它是不良零部件</span>{% endif %}
   </p>
   <div style="overflow-x:auto">
   <table>
-    <tr><th>When</th><th>Part</th><th>Built in</th><th>Order</th><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Cost</th></tr>
+    <tr><th>时间</th><th>零部件</th><th>所属产品</th><th>工单</th><th>描述</th><th style="text-align:right">数量</th><th style="text-align:right">成本</th></tr>
     {% for d in ds.rows %}
     <tr>
       <td>{{ d.occurred_at|date:"d M Y H:i" }}</td>
-      <td>{% if d.component %}<a href="{{ d.component.get_absolute_url }}"><span class="code">{{ d.component.code }}</span></a>{% else %}<span class="muted">Whole unit</span>{% endif %}</td>
+      <td>{% if d.component %}<a href="{{ d.component.get_absolute_url }}"><span class="code">{{ d.component.code }}</span></a>{% else %}<span class="muted">整件产品</span>{% endif %}</td>
       <td><a href="{{ d.product.get_absolute_url }}"><span class="code">{{ d.product.code }}</span></a></td>
       <td>{% if d.work_order %}<a href="{% url 'operator' d.work_order.pk %}">{{ d.work_order.number }}</a>{% endif %}{% if d.unit %} <a class="muted" href="{% url 'traceability' %}?serial={{ d.unit.serial|urlencode }}">{{ d.unit.serial }}</a>{% endif %}</td>
       <td>{{ d.description|truncatechars:56 }}</td>

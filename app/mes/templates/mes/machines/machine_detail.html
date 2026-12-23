@@ -34,7 +34,7 @@
     {% if can.machine %}
     <form method="post" action="{% url 'machine_status' machine.pk %}" class="row" style="align-items:flex-end">
       {% csrf_token %}
-      <label>Status
+      <label>状态
         <select name="status">
           {% for value, label in statuses %}<option value="{{ value }}" {% if value == machine.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>

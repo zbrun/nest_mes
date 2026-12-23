@@ -1,11 +1,11 @@
 {% extends "mes/base.html" %}
 {% block content %}
 <h1>我的任务</h1>
-<p class="sub">Issued, in-progress and QA orders for a production technician.</p>
+<p class="sub">生产技师已发料、生产中和待质检的工单。</p>
 <form method="get" style="margin-bottom:18px">
-  <label style="max-width:280px">Production technician
+  <label style="max-width:280px">生产技师
     <select name="technician" onchange="this.form.submit()">
-      <option value="">Choose technician&hellip;</option>
+      <option value="">请选择技师&hellip;</option>
       {% for o in technicians %}<option value="{{ o.id }}" {% if selected == o.id|stringformat:"s" %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
     </select>
   </label>
@@ -14,9 +14,9 @@
   {% if orders %}
   <div class="grid" style="max-width:640px">
     <div class="card span-6"><div class="kpi"><div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-jobs"/></svg></div>
-      <div><div class="label">Jobs</div><div class="num">{{ orders|length }}</div></div></div></div>
+      <div><div class="label">任务数</div><div class="num">{{ orders|length }}</div></div></div></div>
     <div class="card span-6"><div class="kpi"><div class="kpi-icon tone-violet"><svg class="icon"><use href="#i-clock"/></svg></div>
-      <div><div class="label">Est. workload</div><div class="num">{{ total_minutes }}<span style="font-size:15px;font-weight:600"> min</span></div></div></div></div>
+      <div><div class="label">预计工作量</div><div class="num">{{ total_minutes }}<span style="font-size:15px;font-weight:600"> 分钟</span></div></div></div></div>
   </div>
   {% endif %}
   <div style="max-width:640px">
@@ -29,13 +29,13 @@
         </div>
         <div style="margin-top:6px"><span class="code">{{ o.product.code }}</span> {{ o.product.name }} &times; {{ o.quantity }}</div>
         <div class="meta">
-          <span>{{ o.workstation|default:"No workstation" }}</span>
-          {% if o.due_date %}<span>Due {{ o.due_date|date:"d M" }}</span>{% endif %}
-          {% if o.est_minutes %}<span>{{ o.est_minutes }} min</span>{% endif %}
+          <span>{{ o.workstation|default:"未指定工位" }}</span>
+          {% if o.due_date %}<span>交期 {{ o.due_date|date:"n月j日" }}</span>{% endif %}
+          {% if o.est_minutes %}<span>{{ o.est_minutes }} 分钟</span>{% endif %}
         </div>
       </div>
     </a>
-  {% empty %}<p class="muted">No jobs issued to this technician.</p>{% endfor %}
+  {% empty %}<p class="muted">该技师暂无已下发的任务。</p>{% endfor %}
   </div>
 {% endif %}
 {% endblock %}

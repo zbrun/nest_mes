@@ -28,7 +28,7 @@ class MachineViewTests(MachineFixture):
     def test_list_renders(self):
         r = self.client.get(reverse("machines"))
         self.assertContains(r, "Oven")
-        self.assertContains(r, "Down")
+        self.assertContains(r, "停机")
         self.assertEqual(r.context["counts"]["down"], 1)
 
     def test_list_csv(self):
@@ -38,8 +38,8 @@ class MachineViewTests(MachineFixture):
 
     def test_detail_renders_with_banner(self):
         r = self.client.get(reverse("machine_detail", args=[self.oven.pk]))
-        self.assertContains(r, "1 finished product and 1 open work order impacted")
-        self.assertContains(r, "Finished products affected")
+        self.assertContains(r, "影响 1 种成品、1 张未完工单")
+        self.assertContains(r, "受影响的成品")
 
     def test_detail_csv(self):
         r = self.client.get(reverse("machine_detail", args=[self.oven.pk]), {"format": "csv"})
@@ -89,15 +89,15 @@ class ProductPanelTests(MachineFixture):
 
     def test_panel_with_routing(self):
         html = self.render(self.board)
-        self.assertIn("Routing", html)
+        self.assertIn("工艺路线", html)
         self.assertIn("Oven", html)
-        self.assertIn("Machine not available", html)
+        self.assertIn("设备不可用", html)
 
     def test_panel_manual_step_and_total(self):
         html = self.render(self.other)
-        self.assertIn("Manual (no machine)", html)
-        self.assertNotIn("Machine not available", html)
+        self.assertIn("人工（无需设备）", html)
+        self.assertNotIn("设备不可用", html)
         self.assertIn("<strong>7</strong>", html)
 
     def test_panel_empty_without_routing(self):
-        self.assertNotIn("Routing", self.render(self.unit))
+        self.assertNotIn("工艺路线", self.render(self.unit))

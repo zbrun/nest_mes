@@ -13,16 +13,16 @@ def _product_url(p):
 
 def _cost_columns():
     return [
-        Column("build", "Build time", lambda p: p.build_minutes, numeric=True, fmt="minutes"),
-        Column("bom", "BOM cost", lambda p: p.bom_cost, numeric=True, fmt="money"),
-        Column("total", "Total cost to manufacture", lambda p: p.total_cost, numeric=True, fmt="money"),
+        Column("build", "生产工时", lambda p: p.build_minutes, numeric=True, fmt="minutes"),
+        Column("bom", "BOM 成本", lambda p: p.bom_cost, numeric=True, fmt="money"),
+        Column("total", "总制造成本", lambda p: p.total_cost, numeric=True, fmt="money"),
     ]
 
 
 def _stamp_columns():
     return [
-        Column("created", "Created", "created_at", fmt="datetime"),
-        Column("updated", "Updated", "updated_at", fmt="datetime"),
+        Column("created", "创建时间", "created_at", fmt="datetime"),
+        Column("updated", "更新时间", "updated_at", fmt="datetime"),
     ]
 
 
@@ -51,16 +51,16 @@ def products(request):
         p.margin_pct_cached = (round(100 * (p.rrp - p.cost_total) / p.rrp, 1) if p.rrp else None)
 
     columns = [
-        Column("code", "Code", "code", url=_product_url, mono=True),
-        Column("name", "Name", "name"),
-        Column("range", "Range", "range_name"),
-        Column("rrp", "RRP", "rrp", numeric=True, fmt="money", pill=lambda p: "warn" if p.rrp_estimated else None),
-        Column("bom", "BOM cost", lambda p: p.bom_cost, numeric=True, fmt="money"),
-        Column("build", "Build time", lambda p: p.build_minutes, numeric=True, fmt="minutes"),
-        Column("total", "Total cost to manufacture", "cost_total", numeric=True, fmt="money"),
-        Column("margin", "Margin", "margin_pct_cached", numeric=True, fmt="percent", pill=_margin_pill),
-        Column("last_built", "Last built", "last_built", fmt="date"),
-        Column("sold", "Units sold", "units_sold", numeric=True),
+        Column("code", "编号", "code", url=_product_url, mono=True),
+        Column("name", "名称", "name"),
+        Column("range", "系列", "range_name"),
+        Column("rrp", "建议零售价", "rrp", numeric=True, fmt="money", pill=lambda p: "warn" if p.rrp_estimated else None),
+        Column("bom", "BOM 成本", lambda p: p.bom_cost, numeric=True, fmt="money"),
+        Column("build", "生产工时", lambda p: p.build_minutes, numeric=True, fmt="minutes"),
+        Column("total", "总制造成本", "cost_total", numeric=True, fmt="money"),
+        Column("margin", "毛利", "margin_pct_cached", numeric=True, fmt="percent", pill=_margin_pill),
+        Column("last_built", "最近生产", "last_built", fmt="date"),
+        Column("sold", "销量", "units_sold", numeric=True),
         *_stamp_columns(),
     ]
     table, csv_response = build_table(request, columns, rows, filename="products", default_sort="code")
@@ -81,10 +81,10 @@ def assemblies(request):
     rows = list(Product.objects.filter(kind=Product.ASSEMBLY)
                 .annotate(parents=Count("used_in__parent", distinct=True)))
     columns = [
-        Column("code", "Code", "code", url=_product_url, mono=True),
-        Column("name", "Name", "name"),
-        Column("category", "Category", "category"),
-        Column("parents", "Used in", "parents", numeric=True),
+        Column("code", "编号", "code", url=_product_url, mono=True),
+        Column("name", "名称", "name"),
+        Column("category", "类别", "category"),
+        Column("parents", "被使用于", "parents", numeric=True),
         *_cost_columns(),
         *_stamp_columns(),
     ]
@@ -103,16 +103,16 @@ def components(request):
     qs = base.filter(category=selected) if selected else base
     rows = list(qs.annotate(uses=Count("used_in")))
     columns = [
-        Column("code", "Code", "code", url=_product_url, mono=True),
-        Column("name", "Name", "name"),
-        Column("category", "Category", "category"),
-        Column("cost", "Unit cost", "unit_cost", numeric=True, fmt="money"),
-        Column("rrp", "Spare RRP", "rrp", numeric=True, fmt="money"),
-        Column("stock", "Free stock", "free_stock", numeric=True,
+        Column("code", "编号", "code", url=_product_url, mono=True),
+        Column("name", "名称", "name"),
+        Column("category", "类别", "category"),
+        Column("cost", "单位成本", "unit_cost", numeric=True, fmt="money"),
+        Column("rrp", "备件建议零售价", "rrp", numeric=True, fmt="money"),
+        Column("stock", "可用库存", "free_stock", numeric=True,
                pill=lambda p: "bad" if p.low_stock else None),
-        Column("reorder", "Re-order level", "reorder_level", numeric=True),
-        Column("supplier", "Supplier", "supplier_code"),
-        Column("uses", "Used in", "uses", numeric=True),
+        Column("reorder", "补货点", "reorder_level", numeric=True),
+        Column("supplier", "供应商", "supplier_code"),
+        Column("uses", "被使用于", "uses", numeric=True),
         *_stamp_columns(),
     ]
     table, csv_response = build_table(request, columns, rows, filename="components", default_sort="code")
@@ -135,11 +135,11 @@ def product_detail(request, pk):
     sales_qs = (CustomerOrderLine.objects.filter(product=product).select_related("order")
                 .order_by("-order__order_date", "-order__number"))
     sales_columns = [
-        Column("date", "Order date", "order.order_date", fmt="date"),
-        Column("customer", "Customer", "order.customer"),
-        Column("order", "Order", "order.number", url=lambda l: _order_url(l.order), mono=True),
-        Column("qty", "Quantity", "quantity", numeric=True),
-        Column("ship", "Ship date", "order.ship_date", fmt="date"),
+        Column("date", "下单日期", "order.order_date", fmt="date"),
+        Column("customer", "客户", "order.customer"),
+        Column("order", "订单", "order.number", url=lambda l: _order_url(l.order), mono=True),
+        Column("qty", "数量", "quantity", numeric=True),
+        Column("ship", "发货日期", "order.ship_date", fmt="date"),
     ]
     sales, csv_response = build_table(request, sales_columns, sales_qs, filename=f"{product.code}-sales",
                                       per_page=10)
