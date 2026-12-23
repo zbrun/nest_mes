@@ -1,9 +1,11 @@
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-from . import views
+from . import nest_work, views
 
 urlpatterns = [
+    path("foam/mypx/<int:task_id>/", nest_work.machine_file, name="nest_machine_file"),
+    path("foam/<slug:stage>/", nest_work.work, name="nest_work"),
     path("login/", auth_views.LoginView.as_view(template_name="mes/login.html", redirect_authenticated_user=True),
          name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

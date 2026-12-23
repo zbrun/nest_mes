@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -52,9 +52,6 @@
                           box-shadow:inset 3px 0 0 var(--accent); }
   .sidebar .count { margin-left:auto; background:var(--bad); color:#fff; border-radius:99px; font-size:11px; font-weight:800;
                     padding:1px 8px; }
-  .side-card { margin-top:auto; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1);
-               border-radius:12px; padding:14px; font-size:13px; color:#c3cde6; }
-  .side-card strong { display:block; color:#fff; margin-bottom:2px; }
 
   .content { display:flex; flex-direction:column; min-width:0; min-height:100vh; }
   .topbar { position:sticky; top:0; z-index:5; background:color-mix(in srgb,var(--card) 88%,transparent);
@@ -80,12 +77,6 @@
   .crumbs { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:13px; color:var(--muted); margin:-6px 0 14px; }
   .crumbs a { color:var(--muted); text-decoration:none; font-weight:600; } .crumbs a:hover { color:var(--accent); }
   .crumbs .sep { opacity:.5; } .crumbs .here { color:var(--ink); font-weight:700; }
-  footer { border-top:1px solid var(--line); padding:16px 28px; display:flex; flex-wrap:wrap; gap:8px 24px;
-           color:var(--muted); font-size:13px; align-items:center; background:var(--card); }
-  footer .sp { margin-left:auto; display:flex; gap:18px; }
-  footer a { color:var(--muted); text-decoration:none; } footer a:hover { color:var(--accent); }
-  .live { display:inline-flex; align-items:center; gap:6px; }
-  .live::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft); }
 
   h1 { font-size:26px; line-height:1.2; letter-spacing:-.02em; margin:0 0 4px; }
   h2 { font-size:15px; margin:0; }
@@ -202,7 +193,7 @@
     .sidebar { position:fixed; left:0; top:0; z-index:20; width:var(--side-w); transform:translateX(-100%); transition:transform .2s; }
     body.nav-open .sidebar { transform:none; box-shadow:0 0 40px rgba(0,0,0,.4); }
     .menu-btn { display:block; } .user div { display:none; }
-    .topbar { padding:10px 16px; } main { padding:20px 16px 30px; } footer { padding:14px 16px; }
+    .topbar { padding:10px 16px; } main { padding:20px 16px 30px; }
   }
   @media (max-width:600px) { .span-3 { grid-column:span 12; } h1 { font-size:22px; } .search { display:none; } }
 </style>
@@ -237,67 +228,64 @@
   <aside class="sidebar">
     <a class="brand" href="{% url 'dashboard' %}"><span class="logo"><svg class="icon"><use href="#i-gear"/></svg></span>Open-MES</a>
 
-    <div class="nav-label">Overview</div>
-    <a class="nav {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><svg class="icon"><use href="#i-dashboard"/></svg>Dashboard</a>
+    <div class="nav-label">概览</div>
+    <a class="nav {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><svg class="icon"><use href="#i-dashboard"/></svg>生产看板</a>
 
-    <div class="nav-label">Catalogue</div>
-    <a class="nav {% if request.resolver_match.url_name == 'products' or request.resolver_match.url_name == 'product_detail' or request.resolver_match.url_name == 'bom' %}active{% endif %}" href="{% url 'products' %}"><svg class="icon"><use href="#i-box"/></svg>Products</a>
-    <a class="nav {% if request.resolver_match.url_name == 'assemblies' %}active{% endif %}" href="{% url 'assemblies' %}"><svg class="icon"><use href="#i-layers"/></svg>Assemblies</a>
-    <a class="nav {% if request.resolver_match.url_name == 'components' or request.resolver_match.url_name == 'component_detail' %}active{% endif %}" href="{% url 'components' %}"><svg class="icon"><use href="#i-parts"/></svg>Components</a>
+    <div class="nav-label">物料目录</div>
+    <a class="nav {% if request.resolver_match.url_name == 'products' or request.resolver_match.url_name == 'product_detail' or request.resolver_match.url_name == 'bom' %}active{% endif %}" href="{% url 'products' %}"><svg class="icon"><use href="#i-box"/></svg>产品</a>
+    <a class="nav {% if request.resolver_match.url_name == 'assemblies' %}active{% endif %}" href="{% url 'assemblies' %}"><svg class="icon"><use href="#i-layers"/></svg>装配件</a>
+    <a class="nav {% if request.resolver_match.url_name == 'components' or request.resolver_match.url_name == 'component_detail' %}active{% endif %}" href="{% url 'components' %}"><svg class="icon"><use href="#i-parts"/></svg>零部件</a>
 
-    <div class="nav-label">Production</div>
-    <a class="nav {% if request.resolver_match.url_name == 'board' or request.resolver_match.url_name == 'operator' %}active{% endif %}" href="{% url 'board' %}"><svg class="icon"><use href="#i-board"/></svg>Work orders</a>
-    <a class="nav {% if request.resolver_match.url_name == 'my_jobs' %}active{% endif %}" href="{% url 'my_jobs' %}"><svg class="icon"><use href="#i-jobs"/></svg>My jobs</a>
-    <a class="nav {% if request.resolver_match.url_name == 'timeline' %}active{% endif %}" href="{% url 'timeline' %}"><svg class="icon"><use href="#i-calendar"/></svg>Planning timeline</a>
-    <a class="nav {% if request.resolver_match.url_name == 'machines' or request.resolver_match.url_name == 'machine_detail' %}active{% endif %}" href="{% url 'machines' %}"><svg class="icon"><use href="#i-machine"/></svg>Machines</a>
+    <div class="nav-label">生产</div>
+    <a class="nav {% if request.resolver_match.url_name == 'board' or request.resolver_match.url_name == 'operator' %}active{% endif %}" href="{% url 'board' %}"><svg class="icon"><use href="#i-board"/></svg>生产工单</a>
+    <a class="nav {% if request.resolver_match.url_name == 'my_jobs' %}active{% endif %}" href="{% url 'my_jobs' %}"><svg class="icon"><use href="#i-jobs"/></svg>我的任务</a>
+    <a class="nav {% if request.resolver_match.url_name == 'timeline' %}active{% endif %}" href="{% url 'timeline' %}"><svg class="icon"><use href="#i-calendar"/></svg>排产时间线</a>
+    <a class="nav {% if request.resolver_match.url_name == 'machines' or request.resolver_match.url_name == 'machine_detail' %}active{% endif %}" href="{% url 'machines' %}"><svg class="icon"><use href="#i-machine"/></svg>设备</a>
 
-    <div class="nav-label">Sales</div>
-    <a class="nav {% if request.resolver_match.url_name == 'customer_orders' or request.resolver_match.url_name == 'customer_order' %}active{% endif %}" href="{% url 'customer_orders' %}"><svg class="icon"><use href="#i-orders"/></svg>Customer orders</a>
+    <div class="nav-label">泡棉加工</div>
+    <a class="nav {% if stage == 'nesting' %}active{% endif %}" href="{% url 'nest_work' 'nesting' %}">3D 排料</a>
+    <a class="nav {% if stage == 'routing' %}active{% endif %}" href="{% url 'nest_work' 'routing' %}">工序</a>
+    <a class="nav {% if stage == 'production' %}active{% endif %}" href="{% url 'nest_work' 'production' %}">生产加工</a>
 
-    <div class="nav-label">Quality</div>
-    <a class="nav {% if request.resolver_match.url_name == 'test_reports' or request.resolver_match.url_name == 'test_report' %}active{% endif %}" href="{% url 'test_reports' %}"><svg class="icon"><use href="#i-shield"/></svg>Test reports</a>
-    <a class="nav {% if request.resolver_match.url_name == 'defects' %}active{% endif %}" href="{% url 'defects' %}"><svg class="icon"><use href="#i-alert"/></svg>Defects</a>
-    <a class="nav {% if request.resolver_match.url_name == 'traceability' %}active{% endif %}" href="{% url 'traceability' %}"><svg class="icon"><use href="#i-trace"/></svg>Traceability</a>
+    <div class="nav-label">销售</div>
+    <a class="nav {% if request.resolver_match.url_name == 'customer_orders' or request.resolver_match.url_name == 'customer_order' %}active{% endif %}" href="{% url 'customer_orders' %}"><svg class="icon"><use href="#i-orders"/></svg>客户订单</a>
 
-    <div class="nav-label">System</div>
-    <a class="nav {% if request.resolver_match.url_name == 'data_browser' %}active{% endif %}" href="{% url 'data_browser' %}"><svg class="icon"><use href="#i-database"/></svg>Data browser</a>
-    <a class="nav" href="/admin/"><svg class="icon"><use href="#i-admin"/></svg>Admin</a>
+    <div class="nav-label">质量</div>
+    <a class="nav {% if request.resolver_match.url_name == 'test_reports' or request.resolver_match.url_name == 'test_report' %}active{% endif %}" href="{% url 'test_reports' %}"><svg class="icon"><use href="#i-shield"/></svg>检验报告</a>
+    <a class="nav {% if request.resolver_match.url_name == 'defects' %}active{% endif %}" href="{% url 'defects' %}"><svg class="icon"><use href="#i-alert"/></svg>不良品</a>
+    <a class="nav {% if request.resolver_match.url_name == 'traceability' %}active{% endif %}" href="{% url 'traceability' %}"><svg class="icon"><use href="#i-trace"/></svg>追溯</a>
 
-    <div class="side-card"><strong>Demo build</strong>Synthetic data. Run <span style="font-family:ui-monospace,Consolas,monospace">manage.py seed</span> to reset.</div>
+    <div class="nav-label">系统</div>
+    <a class="nav {% if request.resolver_match.url_name == 'data_browser' %}active{% endif %}" href="{% url 'data_browser' %}"><svg class="icon"><use href="#i-database"/></svg>数据浏览</a>
+    <a class="nav" href="/admin/"><svg class="icon"><use href="#i-admin"/></svg>管理后台</a>
+
   </aside>
 
   <div class="content">
     <header class="topbar">
-      <button class="menu-btn" onclick="document.body.classList.toggle('nav-open')" aria-label="Menu"><svg class="icon"><use href="#i-menu"/></svg></button>
+      <button class="menu-btn" onclick="document.body.classList.toggle('nav-open')" aria-label="打开菜单"><svg class="icon"><use href="#i-menu"/></svg></button>
       <form class="search" method="get" action="{% url 'traceability' %}">
         <svg class="icon"><use href="#i-trace"/></svg>
-        <input name="serial" placeholder="Look up a serial number&hellip;" aria-label="Serial lookup">
+        <input name="serial" placeholder="搜索序列号" aria-label="搜索序列号">
       </form>
       <div class="top-right">
-        <a class="icon-btn" href="{% url 'dashboard' %}#alerts" aria-label="Alerts"><svg class="icon"><use href="#i-bell"/></svg>{% if alert_count %}<span class="dot">{{ alert_count }}</span>{% endif %}</a>
+        <a class="icon-btn" href="{% url 'dashboard' %}#alerts" aria-label="提醒"><svg class="icon"><use href="#i-bell"/></svg>{% if alert_count %}<span class="dot">{{ alert_count }}</span>{% endif %}</a>
         {% if user.is_authenticated %}
         <div class="user"><div class="avatar">{{ user.get_username|slice:":2"|upper }}</div><div><b>{{ user.get_full_name|default:user.get_username }}</b><span>{{ role_label }}</span></div></div>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="small" style="background:var(--bg);color:var(--ink);border:1px solid var(--line)">Sign out</button></form>
-        {% else %}
-        <div class="user"><div class="avatar">DU</div><div><b>Demo user</b><span>Production planner</span></div></div>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="small" style="background:var(--bg);color:var(--ink);border:1px solid var(--line)">退出登录</button></form>
         {% endif %}
       </div>
     </header>
 
     <main>
       {% if breadcrumbs %}
-      <nav class="crumbs" aria-label="Breadcrumb">
+      <nav class="crumbs" aria-label="当前位置">
         {% for label, url in breadcrumbs %}{% if not forloop.first %}<span class="sep">&rsaquo;</span>{% endif %}{% if url %}<a href="{{ url }}">{{ label }}</a>{% else %}<span {% if forloop.last %}class="here"{% endif %}>{{ label }}</span>{% endif %}{% endfor %}
       </nav>
       {% endif %}
       {% block content %}{% endblock %}
     </main>
 
-    <footer>
-      <span class="live">Open-MES demo</span>
-      <span>Synthetic data for demonstration only</span>
-      <span class="sp"><a href="{{ project_url }}">GitHub</a><a href="/admin/">Admin</a><span>v0.1 demo</span></span>
-    </footer>
   </div>
 </div>
 </body>

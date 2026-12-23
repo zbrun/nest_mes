@@ -3,35 +3,34 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>{{ machine.name }} <span class="pill {{ pill }}" style="vertical-align:middle">{{ machine.get_status_display }}</span></h1>
-    <p class="sub">{% if machine.is_available %}Available for scheduling.{% elif machine.status == "down" %}Out of service until repaired.{% else %}Offline for maintenance.{% endif %}
-      <a href="{% url 'machines' %}">All machines</a></p>
+    <h1>{{ machine.name }} <span class="pill {{ pill }}" style="vertical-align:middle">{{ status_label }}</span></h1>
+    <p class="sub">
+      <a href="{% url 'machines' %}">返回设备列表</a></p>
   </div>
 </div>
 
 {% if blocked %}
 <div class="alert" style="border:1px solid var(--bad);background:var(--bad-soft);margin-bottom:16px">
   <div class="kpi-icon tone-red"><svg class="icon"><use href="#i-alert"/></svg></div>
-  <div><b>{{ machine.get_status_display }}: {{ impact_products }} finished product{{ impact_products|pluralize }} and {{ impact_orders }} open work order{{ impact_orders|pluralize }} impacted</b>
-    <span>Products whose routing, or a sub-assembly routing, uses this machine cannot be built normally.</span></div>
+  <div><b>{{ status_label }} · 影响 {{ impact_products }} 种成品、{{ impact_orders }} 张未完工单</b>
+</div>
 </div>
 {% endif %}
 
 <div class="grid">
   <div class="card span-6">
-    <h2 style="margin-top:0">Information</h2>
+    <h2 style="margin-top:0">设备信息</h2>
     <table>
-      <tr><th style="width:140px">Kind</th><td>{{ machine.kind|default:"-" }}</td></tr>
-      <tr><th>Location</th><td>{{ machine.location|default:"-" }}</td></tr>
-      <tr><th>Notes</th><td>{{ machine.notes|default:"-" }}</td></tr>
-      <tr><th>Product codes</th><td>{{ table.total }}</td></tr>
-      <tr><th>Created</th><td>{{ machine.created_at|date:"d M Y H:i" }}</td></tr>
-      <tr><th>Updated</th><td>{{ machine.updated_at|date:"d M Y H:i" }}</td></tr>
+      <tr><th style="width:140px">类型</th><td>{{ machine.kind|default:"-" }}</td></tr>
+      <tr><th>位置</th><td>{{ machine.location|default:"-" }}</td></tr>
+      <tr><th>备注</th><td>{{ machine.notes|default:"-" }}</td></tr>
+      <tr><th>关联产品</th><td>{{ table.total }}</td></tr>
+      <tr><th>创建时间</th><td>{{ machine.created_at|date:"d M Y H:i" }}</td></tr>
+      <tr><th>更新时间</th><td>{{ machine.updated_at|date:"d M Y H:i" }}</td></tr>
     </table>
   </div>
   <div class="card span-6">
-    <h2 style="margin-top:0">Status</h2>
-    <p class="muted" style="margin-top:0">Change the machine status. The impact on products and work orders updates immediately.</p>
+    <h2 style="margin-top:0">状态</h2>
     {% if can.machine %}
     <form method="post" action="{% url 'machine_status' machine.pk %}" class="row" style="align-items:flex-end">
       {% csrf_token %}
@@ -40,48 +39,46 @@
           {% for value, label in statuses %}<option value="{{ value }}" {% if value == machine.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
       </label>
-      <button>Save</button>
+      <button>保存</button>
     </form>
-    {% else %}<p class="muted" style="margin:0">Only a planner or team leader can change machine status.</p>{% endif %}
+    {% else %}<p class="muted" style="margin:0">仅生产计划员或班组长可修改设备状态。</p>{% endif %}
   </div>
 </div>
 
-<h2>Product codes that rely on this machine</h2>
+<h2>关联产品</h2>
 {% include "mes/_table.html" %}
 
 <div class="grid" style="margin-top:16px">
   <div class="card span-5">
-    <h2 style="margin-top:0">Finished products affected</h2>
-    <p class="muted" style="margin-top:0">Built with this machine directly or through a sub-assembly.</p>
+    <h2 style="margin-top:0">受影响的成品</h2>
     <div style="overflow-x:auto">
       <table>
-        <tr><th>Code</th><th>Name</th><th>Dependency</th><th style="text-align:right">Open orders</th></tr>
+        <tr><th>编号</th><th>名称</th><th>依赖关系</th><th style="text-align:right">未完工单</th></tr>
         {% for r in finished_rows %}
         <tr>
           <td><a href="{{ r.product.get_absolute_url }}" style="font-weight:600;text-decoration:none"><span class="code">{{ r.product.code }}</span></a></td>
           <td>{{ r.product.name }}</td>
-          <td><span class="pill {% if r.direct %}info{% else %}ok{% endif %}">{% if r.direct %}Direct{% else %}Via assembly{% endif %}</span></td>
+          <td><span class="pill {% if r.direct %}info{% else %}ok{% endif %}">{% if r.direct %}直接使用{% else %}经由装配件{% endif %}</span></td>
           <td style="text-align:right">{{ r.open }}</td>
         </tr>
-        {% empty %}<tr><td colspan="4" class="empty">No finished products depend on this machine.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="4" class="empty">暂无关联成品。</td></tr>{% endfor %}
       </table>
     </div>
   </div>
   <div class="card span-7">
-    <h2 style="margin-top:0">Open work orders for affected products</h2>
-    <p class="muted" style="margin-top:0">{% if blocked %}Flagged orders cannot be completed while the machine is {{ machine.get_status_display|lower }}.{% else %}Orders that will need this machine.{% endif %}</p>
+    <h2 style="margin-top:0">受影响的未完工单</h2>
     <div style="overflow-x:auto">
       <table>
-        <tr><th>Work order</th><th>Product</th><th>Due</th><th>Status</th><th>Flag</th></tr>
+        <tr><th>生产工单</th><th>产品</th><th>交期</th><th>状态</th><th>风险</th></tr>
         {% for o in orders %}
         <tr>
           <td><a href="{% url 'operator' o.pk %}" style="font-weight:700;text-decoration:none">{{ o.number }}</a></td>
           <td><a href="{{ o.product.get_absolute_url }}" style="text-decoration:none"><span class="code">{{ o.product.code }}</span></a> <span class="muted">{{ o.product.name }}</span></td>
           <td>{{ o.due_date|date:"d M Y"|default:"-" }}</td>
           <td><span class="badge st-{{ o.status }}">{{ o.get_status_display }}</span></td>
-          <td>{% if blocked %}<span class="pill bad">At risk</span>{% endif %}</td>
+          <td>{% if blocked %}<span class="pill bad">有风险</span>{% endif %}</td>
         </tr>
-        {% empty %}<tr><td colspan="5" class="empty">No open work orders depend on this machine.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="5" class="empty">暂无关联的未完工单。</td></tr>{% endfor %}
       </table>
     </div>
   </div>

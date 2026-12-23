@@ -1,0 +1,150 @@
+{% extends "mes/base.html" %}
+{% load static %}
+{% block title %}{{ title }} · Open-MES{% endblock %}
+{% block content %}
+<header class="page-head"><h1>{{ title }}</h1></header>
+{% for notice in messages %}<p class="err" role="alert">{{ notice }}</p>{% endfor %}
+{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+<form class="row card" method="get" action="{% url 'nest_work' stage %}">
+  <label>订单编号<select name="batch" required>
+    <option value="">请选择订单</option>
+    {% for item in orders %}<option value="{{ item.batch_id }}" {% if item.batch_id == order.batch_id %}selected{% endif %}>{{ item.order_code }} · {{ item.stage }}</option>{% endfor %}
+  </select></label>
+  <button class="small">查看订单</button>
+</form>
+{% if stage == "nesting" %}
+<details class="card">
+  <summary>导入泡棉订单</summary>
+  <p class="muted">CSV 表头为 order_no,material,length_mm,width_mm,height_mm,quantity</p>
+  <form class="row" method="post" enctype="multipart/form-data">{% csrf_token %}
+    <label>订单 CSV<input type="file" name="order_csv" accept=".csv" required></label>
+    <button class="small" name="action" value="import">导入订单</button>
+  </form>
+</details>
+{% endif %}
+{% if order %}
+<nav class="row card" aria-label="加工流程">
+  {% for key, label in stages %}<a class="pill {% if key == stage %}info{% endif %}" href="{% url 'nest_work' key %}?batch={{ order.batch_id }}">{{ label }}</a>{% endfor %}
+  <strong>{{ order.order_code }}</strong>
+  <span>合格 {{ order.completed_quantity }} / {{ order.quantity }} 件</span>
+  <span>{{ order.stage }}</span>
+</nav>
+{% if stage == "nesting" %}
+  {% if not order.schedule %}
+  <form class="card row" method="post">{% csrf_token %}
+    <label>产线<select name="line" required>{% for line in lines %}<option value="{{ line.id }}">{{ line.code }} · {{ line.name }}</option>{% endfor %}</select></label>
+    <label>开始日期<input name="start_date" type="date" required></label>
+    <label>计划天数<input name="days" type="number" min="1" max="90" value="1" required></label>
+    <button class="small" name="action" value="schedule">排产并锁定产线</button>
+  </form>
+  {% else %}
+  <form class="card row" method="post">{% csrf_token %}
+    <label>排料模式<select name="mode"><option value="B.1">长泡</option><option value="B.2">标准短泡</option></select></label>
+    <label>计算上限（秒）<input name="time_limit" type="number" min="1" max="43200" value="30" required></label>
+    <button class="small" name="action" value="nest">计算剩余需求</button>
+    <span>排产产线 {{ order.schedule.lineName }}</span>
+  </form>
+  {% endif %}
+{% endif %}
+{% if stage != "production" %}
+  {% if jobs %}
+  <form method="get" class="row card">
+    <input type="hidden" name="batch" value="{{ order.batch_id }}">
+    <label>排料结果<select name="job">
+      {% for item in jobs %}<option value="{{ item.id }}" {% if item.id == job.id %}selected{% endif %}>#{{ item.id }} · {{ item.status_label }}{% if item.checked_at %} · 已核对{% endif %}</option>{% endfor %}
+    </select></label>
+    <button class="small">查看结果</button>
+  </form>
+  {% else %}<p class="muted">{% if stage == "routing" %}等待排料核对{% else %}暂无排料结果{% endif %}</p>{% endif %}
+  {% if job.error %}<p class="err">{{ job.error }}</p>{% endif %}
+{% endif %}
+{% if stage == "nesting" and job.status == "done" %}
+  {% if shapes %}
+  <section class="card">
+    <div class="row">
+      <label>泡体<select id="nest-foam-choice">
+        {% for foam in shapes %}<option value="{{ forloop.counter0 }}">{{ forloop.counter }} · {{ foam.code }} · {{ foam.material }}</option>{% endfor %}
+      </select></label>
+      <span class="muted">拖动旋转 · 滚轮缩放</span>
+    </div>
+    <canvas id="nest-foam-plot" width="1100" height="500" style="width:100%;height:auto;touch-action:none" aria-label="泡体三维排料图"></canvas>
+    {{ shapes|json_script:"nest-foams" }}
+    <script type="module" src="{% static 'mes/nest/foam-preview.js' %}"></script>
+    {% if job.checked_at %}
+    <a class="pill info" href="{% url 'nest_work' 'routing' %}?batch={{ order.batch_id }}&amp;job={{ job.id }}">查看工序</a>
+    {% else %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="job" value="{{ job.id }}">
+      <button class="small" name="action" value="check">核对排料并进入工序</button>
+    </form>
+    {% endif %}
+  </section>
+  {% else %}<p class="muted">本次没有排入零件。</p>{% endif %}
+{% endif %}
+{% if stage == "routing" and routes %}
+  <section class="card"><table>
+    <thead><tr><th>泡体</th><th>材质</th><th>工序版本</th><th>下一步</th></tr></thead>
+    <tbody>{% for idx, foam, revision, run in routes %}
+    <tr><td>{{ idx|add:1 }} · {{ foam.code }}</td><td>{{ foam.material }}</td>
+      <td>{% if revision %}<a href="?batch={{ order.batch_id }}&amp;job={{ job.id }}&amp;plan={{ revision.id }}">#{{ revision.id }} 查看工序</a>{% else %}待生成{% endif %}</td>
+      <td>{% if run %}<a href="{% url 'nest_work' 'production' %}?batch={{ order.batch_id }}">查看生产任务</a>
+      {% else %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="job" value="{{ job.id }}">
+        <input type="hidden" name="foam" value="{{ idx }}">
+        {% if revision %}<input type="hidden" name="plan" value="{{ revision.id }}">
+        <button class="small" name="action" value="dispatch">按排产下发</button>
+        {% else %}<button class="small" name="action" value="generate">生成工序</button>{% endif %}
+      </form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></section>
+  {% if plan %}<section class="card"><h2>工序 #{{ plan.id }}</h2><ol>
+    {% for step in plan.steps %}<li><strong>{{ step.operation }} · {{ step.target }}</strong><br>{{ step.instructions }}</li>{% endfor %}
+  </ol></section>{% endif %}
+{% endif %}
+{% if stage == "production" %}
+  {% if simulation %}
+  <form class="row card" method="post">{% csrf_token %}
+    <strong>模拟产线</strong><span>{% if simulation.enabled %}自动执行中{% else %}已暂停{% endif %}</span>
+    <button class="small" name="action" value="simulation">{% if simulation.enabled %}暂停自动执行{% else %}开启自动执行{% endif %}</button>
+    {% if simulation.error %}<span role="alert">{{ simulation.error }}</span>{% endif %}
+  </form>
+  {% endif %}
+  <section class="card">
+    <table><thead><tr><th>任务</th><th>产线 / 工位</th><th>工序</th><th>状态</th><th>报工</th></tr></thead>
+    <tbody>
+      {% for item in tasks %}<tr>
+        <td><a href="?batch={{ order.batch_id }}&amp;task={{ item.id }}">#{{ item.id }} · {{ item.workpiece }}</a></td>
+        <td>{{ item.line_code }} / {{ item.station.name }}</td><td>{{ item.action }} · {{ item.target }}</td>
+        <td>{{ item.status_label }}</td><td>{{ item.receipt_quantity|default_if_none:"—" }}</td>
+      </tr>{% empty %}<tr><td colspan="5">暂无生产任务，请先下发工序。</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% if task %}
+  <section class="card">
+    <h2>任务 #{{ task.id }} · {{ task.action }}</h2>
+    <p>{{ task.instructions }}</p>
+    {% if task.mypx_name %}<p><a href="{% url 'nest_machine_file' task.id %}">下载 {{ task.mypx_name }}</a></p>{% endif %}
+    {% if task.ready and not task.auto_managed and task.status != "completed" %}
+    <form method="post" class="row">{% csrf_token %}
+      <input type="hidden" name="task" value="{{ task.id }}">
+      <input type="hidden" name="version" value="{{ task.version }}">
+      {% if not user.is_authenticated %}<label>操作人<input name="operator" required maxlength="100"></label>{% endif %}
+      {% if task.status == "running" %}
+        <input type="hidden" name="status" value="completed">
+        {% for part in task.receipt_parts %}
+        <label>{{ part.key.1|default:part.key.0 }} 合格件数（计划 {{ part.planned }}）
+          <input name="part_quantity" type="number" min="0" max="{{ part.planned }}" required></label>
+        {% endfor %}
+        <button class="small" name="action" value="report">提交报工</button>
+      {% else %}
+        <input type="hidden" name="status" value="running">
+        <button class="small" name="action" value="report">登记开工</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

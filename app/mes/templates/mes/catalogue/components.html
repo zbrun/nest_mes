@@ -1,14 +1,14 @@
 {% extends "mes/base.html" %}
-{% block title %}Components · Open-MES{% endblock %}
+{% block title %}零部件 · Open-MES{% endblock %}
 {% block content %}
 <div class="page-head"><div>
-  <h1>Components</h1>
+  <h1>零部件</h1>
   <p class="sub">Purchased parts used across bills of materials.</p>
 </div></div>
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-parts"/></svg></div>
-    <div><div class="label">Components</div><div class="num">{{ stats.count }}</div><div class="note">{% if selected %}in category {{ selected }}{% else %}all categories{% endif %}</div></div>
+    <div><div class="label">零部件</div><div class="num">{{ stats.count }}</div><div class="note">{% if selected %}in category {{ selected }}{% else %}all categories{% endif %}</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-violet"><svg class="icon"><use href="#i-layers"/></svg></div>

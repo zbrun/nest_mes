@@ -13,3 +13,5 @@ Docs/Examples/
 # Collected static files are built by the Dockerfile; keep only the folder itself
 app/staticfiles/*
 !app/staticfiles/.gitkeep
+*.stdout.log
+*.stderr.log

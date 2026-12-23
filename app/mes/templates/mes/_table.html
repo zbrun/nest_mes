@@ -3,13 +3,13 @@
   <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
     <form method="get" class="row" style="align-items:center">
       {% for k, v in request.GET.items %}{% if k != "q" and k != "page" and k != "format" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-      <input name="q" value="{{ table.q }}" placeholder="Search this table&hellip;" style="min-width:240px" aria-label="Search">
-      <button class="small">Search</button>
-      {% if table.q %}<a href="?" style="font-weight:600;font-size:14px">Clear</a>{% endif %}
+      <input name="q" value="{{ table.q }}" placeholder="搜索表格" style="min-width:240px" aria-label="搜索">
+      <button class="small">搜索</button>
+      {% if table.q %}<a href="?" style="font-weight:600;font-size:14px">清除</a>{% endif %}
     </form>
     <div class="row" style="align-items:center">
-      <span class="muted">{{ table.total }} row{{ table.total|pluralize }}</span>
-      <a href="{{ table.csv_url }}"><button class="small" type="button">Export CSV</button></a>
+      <span class="muted">共 {{ table.total }} 条</span>
+      <a href="{{ table.csv_url }}"><button class="small" type="button">导出 CSV</button></a>
     </div>
   </div>
   <div style="overflow-x:auto">
@@ -33,16 +33,16 @@
         {% endfor %}
       </tr>
       {% empty %}
-      <tr><td colspan="{{ table.columns|length }}" class="empty">No rows match.</td></tr>
+      <tr><td colspan="{{ table.columns|length }}" class="empty">暂无匹配记录。</td></tr>
       {% endfor %}
     </table>
   </div>
   {% if table.page.paginator.num_pages > 1 %}
   <div class="row" style="justify-content:space-between;align-items:center;margin-top:12px">
-    <span class="muted">Page {{ table.page.number }} of {{ table.page.paginator.num_pages }}</span>
+    <span class="muted">第 {{ table.page.number }} 页，共 {{ table.page.paginator.num_pages }} 页</span>
     <span class="row">
-      {% if table.prev_url %}<a href="{{ table.prev_url }}"><button class="small" type="button">&larr; Previous</button></a>{% endif %}
-      {% if table.next_url %}<a href="{{ table.next_url }}"><button class="small" type="button">Next &rarr;</button></a>{% endif %}
+      {% if table.prev_url %}<a href="{{ table.prev_url }}"><button class="small" type="button">上一页</button></a>{% endif %}
+      {% if table.next_url %}<a href="{{ table.next_url }}"><button class="small" type="button">下一页</button></a>{% endif %}
     </span>
   </div>
   {% endif %}

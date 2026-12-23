@@ -1,72 +1,71 @@
 {% extends "mes/base.html" %}
-{% block title %}Dashboard · Open-MES{% endblock %}
+{% block title %}生产看板 · Open-MES{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Dashboard</h1>
-    <p class="sub">Production, quality and workload at a glance.</p>
+    <h1>生产看板</h1>
   </div>
-  <a href="{% url 'board' %}"><button class="small">Open work order board</button></a>
+  <a href="{% url 'board' %}"><button class="small">查看生产工单</button></a>
 </div>
 
 <div class="grid">
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-blue"><svg class="icon"><use href="#i-layers"/></svg></div>
-    <div><div class="label">Open orders</div><div class="num">{{ kpis.open }}</div><div class="note">{{ kpis.in_qa }} awaiting QA</div></div>
+    <div><div class="label">未完工单</div><div class="num">{{ kpis.open }}</div><div class="note">{{ kpis.in_qa }} 张待检验</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-green"><svg class="icon"><use href="#i-check"/></svg></div>
-    <div><div class="label">First-pass yield</div><div class="num">{% if kpis.fpy is None %}&ndash;{% else %}{{ kpis.fpy }}%{% endif %}</div><div class="note">{{ kpis.tested }} units tested</div></div>
+    <div><div class="label">一次合格率</div><div class="num">{% if kpis.fpy is None %}&ndash;{% else %}{{ kpis.fpy }}%{% endif %}</div><div class="note">{{ kpis.tested }} 件已检验</div></div>
   </div></div>
   <div class="card span-3"><div class="kpi">
     <div class="kpi-icon tone-red"><svg class="icon"><use href="#i-clock"/></svg></div>
-    <div><div class="label">Overdue</div><div class="num">{{ kpis.overdue }}</div><div class="note">orders past due date</div></div>
+    <div><div class="label">逾期工单</div><div class="num">{{ kpis.overdue }}</div></div>
   </div></div>
   <a class="card span-3" href="{% url 'defects' %}" style="display:block;text-decoration:none;color:inherit"><div class="kpi">
     <div class="kpi-icon tone-amber"><svg class="icon"><use href="#i-alert"/></svg></div>
-    <div><div class="label">Defects this month</div><div class="num">{{ kpis.defects.count }}</div><div class="note">&pound;{{ kpis.defects.cost|floatformat:2 }} waste cost</div></div>
+    <div><div class="label">本月不良品</div><div class="num">{{ kpis.defects.count }}</div><div class="note">&pound;{{ kpis.defects.cost|floatformat:2 }} 损耗成本</div></div>
   </div></a>
 </div>
 
 <div class="grid">
   <div class="card span-8">
-    <div class="card-head"><h2>Units produced per day</h2><span class="hint">Last 14 days</span></div>
+    <div class="card-head"><h2>每日产量</h2><span class="hint">最近 14 天</span></div>
     <div class="chart" id="chart-units"></div>
   </div>
   <div class="card span-4">
-    <div class="card-head"><h2>Orders by status</h2></div>
+    <div class="card-head"><h2>工单状态</h2></div>
     <div class="donut-wrap"><div class="chart" id="chart-status"></div><div class="legend" id="legend-status"></div></div>
   </div>
 </div>
 
 <div class="grid">
   <div class="card span-8">
-    <div class="card-head"><h2>First-pass yield trend</h2><span class="hint">% of units passing first time</span></div>
+    <div class="card-head"><h2>一次合格率趋势</h2><span class="hint"></span></div>
     <div class="chart" id="chart-fpy"></div>
   </div>
   <div class="card span-4" id="alerts">
-    <div class="card-head"><h2>Alerts</h2><span class="hint">{{ alerts|length }} active</span></div>
+    <div class="card-head"><h2>提醒</h2><span class="hint">{{ alerts|length }} 条</span></div>
     {% for level, title, text, o in alerts %}
       <a class="alert" href="{% url 'operator' o.pk %}">
         <div class="kpi-icon {% if level == 'bad' %}tone-red{% elif level == 'warn' %}tone-amber{% else %}tone-violet{% endif %}">
           <svg class="icon"><use href="{% if level == 'info' %}#i-check{% else %}#i-alert{% endif %}"/></svg></div>
         <div><b>{{ title }}</b><span>{{ text }}</span></div>
       </a>
-    {% empty %}<div class="empty">No alerts. Everything is on track.</div>{% endfor %}
+    {% empty %}<div class="empty">暂无提醒。</div>{% endfor %}
   </div>
 </div>
 
 <div class="grid">
   <div class="card span-4">
-    <div class="card-head"><h2>Top rework &amp; scrap causes</h2></div>
+    <div class="card-head"><h2>主要返工与报废原因</h2></div>
     <div id="chart-causes"></div>
   </div>
   <div class="card span-4">
-    <div class="card-head"><h2>Technician workload</h2><span class="hint">Estimated minutes, live orders</span></div>
+    <div class="card-head"><h2>操作员负荷</h2><span class="hint">预计工时（分钟）</span></div>
     <div id="chart-workload"></div>
   </div>
   <div class="card span-4">
-    <div class="card-head"><h2>Recent activity</h2></div>
+    <div class="card-head"><h2>最近记录</h2></div>
     <ul class="feed">
       {% for e in recent %}
       <li>
@@ -74,18 +73,18 @@
         <div><a href="{% url 'operator' e.work_order.pk %}" style="font-weight:600;text-decoration:none">{{ e.work_order.number }}</a> {{ e.action }}{% if e.detail %} <span class="muted">· {{ e.detail }}</span>{% endif %}</div>
         <span class="when">{{ e.timestamp|date:"d M H:i" }}</span>
       </li>
-      {% empty %}<li class="empty">No activity yet.</li>{% endfor %}
+      {% empty %}<li class="empty">暂无记录。</li>{% endfor %}
     </ul>
   </div>
 </div>
 
 <div class="grid">
   <div class="card span-8">
-    <div class="card-head"><h2>Cost of defects by week</h2><span class="hint">Last 8 weeks, &pound; wasted</span></div>
+    <div class="card-head"><h2>每周不良成本</h2><span class="hint">最近 8 周（英镑）</span></div>
     <div class="chart" id="chart-defects"></div>
   </div>
   <div class="card span-4">
-    <div class="card-head"><h2>Latest defects</h2><a href="{% url 'defects' %}" class="hint">View all</a></div>
+    <div class="card-head"><h2>最近不良</h2><a href="{% url 'defects' %}" class="hint">查看全部</a></div>
     <ul class="feed">
       {% for d in latest_defects %}
       <li>
@@ -93,7 +92,7 @@
         <div><b style="font-weight:600">{{ d.component.code|default:"Whole unit" }}</b> <span class="muted">on {{ d.product.code }} &middot; {{ d.description|truncatechars:30 }}</span></div>
         <span class="when">&pound;{{ d.cost|floatformat:2 }}</span>
       </li>
-      {% empty %}<li class="empty">No defects recorded.</li>{% endfor %}
+      {% empty %}<li class="empty">暂无不良记录。</li>{% endfor %}
     </ul>
   </div>
 </div>

@@ -1,7 +1,7 @@
 {% load defect_tags %}{% defect_summary product as ds %}{% if ds.count %}
 <div class="card">
   <div class="card-head">
-    <h2>Defects</h2>
+    <h2>不良品</h2>
     <a href="{% url 'defects' %}?q={{ product.code|urlencode }}" style="font-weight:600;font-size:13px">View all defects &rarr;</a>
   </div>
   <p class="sub" style="margin:0 0 12px">

@@ -57,3 +57,13 @@ app/
     demo/            shared demo-data generators used by the seed command
 Docs/                plans and the data-pack guide
 ```
+
+## 泡棉加工（open 分支）
+
+Open-MES 的「3D 排料」「工序」「生产加工」使用 NEST MES 的订单、产线、排料和报工数据。
+先启动 NEST MES 后端，再启动 Open-MES。可用环境变量 NEST_ENGINE_URL 指定后端，
+默认 http://127.0.0.1:18000。生成工序需在本机安装 Node.js 并将 node 加入 PATH。
+
+从「3D 排料」导入泡棉订单 CSV，选择产线和日期后排产，再计算、核对排料。
+到「工序」为每块泡体生成并下发工序，到「生产加工」执行和报工。
+需要补排时，回到同一张订单计算剩余需求。Open-MES 原有客户订单与泡棉订单使用各自的数据源。

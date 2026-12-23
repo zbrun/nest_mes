@@ -1,5 +1,5 @@
 {% extends "mes/base.html" %}
-{% block title %}Planning timeline · Open-MES{% endblock %}
+{% block title %}排产时间线 · Open-MES{% endblock %}
 {% block content %}
 <style>
   .tl-scroll { overflow:auto; max-height:80vh; border:1px solid var(--line); border-radius:12px; background:var(--card); }
@@ -70,7 +70,7 @@
 
 <div class="page-head">
   <div>
-    <h1>Planning timeline</h1>
+    <h1>排产时间线</h1>
     <p class="sub">What needs to be built when, and shipped when &middot; {{ win_start|date:"j M Y" }} to {{ win_end|date:"j M Y" }}.</p>
   </div>
   <div class="tl-nav">

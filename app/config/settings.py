@@ -115,7 +115,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # --- internationalisation -------------------------------------------------------------------------------
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'zh-hans'
 TIME_ZONE = os.environ.get("TIME_ZONE", "UTC")
 USE_I18N = True
 USE_TZ = True

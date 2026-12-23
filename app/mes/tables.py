@@ -65,27 +65,38 @@ def _get(row, accessor):
     return obj
 
 
+COLUMN_LABELS_ZH = {
+    "Code": "编号", "Name": "名称", "Description": "描述", "Kind": "类型",
+    "Status": "状态", "Product": "产品", "Product code": "产品编号",
+    "Category": "类别", "Range": "系列", "Quantity": "数量", "Qty": "数量",
+    "Created": "创建时间", "Updated": "更新时间", "Date": "日期", "Due": "交期",
+    "Owner": "负责人", "Customer": "客户", "Supplier": "供应商", "Stock": "库存",
+    "Work order": "生产工单", "Location": "位置", "Notes": "备注", "Cost": "成本",
+    "RRP": "建议零售价", "Margin": "毛利", "Unit cost": "单位成本", "Units sold": "销量",
+}
+
+
 def _text(value, fmt):
     if value is None or value == "":
         return ""
     if isinstance(value, datetime):
         value = timezone.localtime(value) if timezone.is_aware(value) else value
-        return value.strftime("%d %b %Y %H:%M")
+        return value.strftime("%Y-%m-%d %H:%M")
     if isinstance(value, date):
-        return value.strftime("%d %b %Y")
+        return value.strftime("%Y-%m-%d")
     if fmt == "money" and isinstance(value, (int, float, Decimal)):
         amount = Decimal(str(value))
         if amount and abs(amount) < Decimal("0.1"):  # tiny parts (resistors, screws) need the extra digits
             return f"£{amount:.4f}"
         return f"£{amount:,.2f}"
     if fmt == "minutes" and isinstance(value, (int, float, Decimal)):
-        return f"{Decimal(value):,.0f} min"
+        return f"{Decimal(value):,.0f} 分钟"
     if fmt == "percent" and isinstance(value, (int, float, Decimal)):
         return f"{Decimal(str(value)):.1f}%"
     if isinstance(value, Decimal):
         return f"{value.normalize():f}" if value == value.to_integral() else f"{value:.2f}"
     if isinstance(value, bool):
-        return "Yes" if value else "No"
+        return "是" if value else "否"
     return str(value)
 
 
@@ -140,7 +151,7 @@ class Table:
         for col in self.columns:
             active = self.sort == col.key
             out.append({
-                "label": col.label, "numeric": col.numeric, "sortable": col.sortable, "active": active,
+                "label": COLUMN_LABELS_ZH.get(col.label, col.label), "numeric": col.numeric, "sortable": col.sortable, "active": active,
                 "desc": active and self.desc,
                 "url": self._url(sort=col.key, dir="asc" if (active and self.desc) or not active else "desc",
                                  page=None),
