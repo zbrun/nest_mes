@@ -6,6 +6,9 @@ from time import monotonic
 import packingsolver.rectangleguillotine as packing
 from ortools.sat.python import cp_model
 
+PLANNING_SHARE = 0.45  # 造候选图案占总限时的比例
+LOOSE_SHARE = 0.3      # 规划预算里预留给“散件候选”的比例
+
 
 @dataclass
 class Pattern:
@@ -79,6 +82,51 @@ def layer_pattern(lines, indices, length, width, seconds, variant=0, limit=500):
         return Pattern(lines[indices[0]]["height_mm"], parts, Counter(part["line"] for part in parts))
 
 
+def loose_pattern(lines, indices, length, width, seconds, boost=None):
+    """散件候选：不预先成块，把单个零件直接交给 packingsolver 排一层。
+    boost 指定某个物品序号时提高其 profit，强制这一层至少带上它（配小件混排）。"""
+    items = []
+    area = length * width
+    for index in indices:
+        a, b = lines[index]["length_mm"], lines[index]["width_mm"]
+        if not ((a <= length and b <= width) or (b <= length and a <= width)):
+            continue
+        # 面积上界：混朝向可超过单一朝向网格
+        capacity = min(500, lines[index]["quantity"], area // (a * b))
+        if capacity:
+            items.append((index, a, b, capacity))
+    if not items:
+        return None
+    builder = packing.InstanceBuilder()
+    builder.set_objective(packing.Objective.Knapsack)
+    builder.add_bin_type(length, width, copies=1)
+    try:
+        for k, (_, a, b, copies) in enumerate(items):
+            if k == boost:
+                builder.add_item_type(a, b, copies=copies, profit=area * 10)
+            else:
+                builder.add_item_type(a, b, copies=copies)
+    except TypeError:
+        return None
+    parameters = packing.OptimizeParameters()
+    parameters.time_limit = seconds
+    parameters.verbosity_level = 0
+    solution = packing.optimize(builder.build(), parameters).solution
+    if not solution.number_of_different_bins() or not solution.feasible():
+        return None
+    parts = []
+    for node in solution.bin(0).nodes:
+        if node.f < 0 or node.item_type_id < 0:
+            continue
+        index, a, b, _ = items[node.item_type_id]
+        l, w = (a, b) if (node.r - node.l, node.t - node.b) == (a, b) else (b, a)
+        parts.append({"line": index, "x": node.l, "y": node.b, "l": l, "w": w})
+    if not parts:
+        return None
+    align_right(parts, length)
+    return Pattern(lines[indices[0]]["height_mm"], parts, Counter(part["line"] for part in parts))
+
+
 def align_right(parts, length):
     left = min(part["x"] for part in parts)
     right = max(part["x"] + part["l"] for part in parts)
@@ -122,9 +170,20 @@ def section_options(raw_length, lines, side, effort):
     return list(dict.fromkeys(options))
 
 
+def make_solver():
+    solver = cp_model.CpSolver()
+    # CP-SAT 9.15 reduced_costs worker ignores time limit on large models (or-tools#5787)
+    if hasattr(solver.parameters, "use_new_integer_conflict_resolution"):
+        solver.parameters.use_new_integer_conflict_resolution = True
+    return solver
+
+
 def solve_material(material, lines, stock, options, stop):
-    deadline = monotonic() + options["time_limit"]
-    planning_deadline = monotonic() + options["time_limit"] * 0.45
+    started = monotonic()
+    deadline = started + options["time_limit"]
+    planning_budget = options["time_limit"] * PLANNING_SHARE
+    planning_deadline = started + planning_budget
+    block_deadline = planning_deadline - planning_budget * LOOSE_SHARE
     effort = min(14, 2 + int(log2(options["time_limit"])))
     side = options["side_skin"]
     bottom = options["bottom_skin"]
@@ -161,7 +220,7 @@ def solve_material(material, lines, stock, options, stop):
                 alternatives.extend((fitting[: i] + fitting[i + 1:], 0, 500)
                                     for i in range(min(effort, len(fitting))))
             for selection, rank, limit in [(group, 0, 500) for group in selections] + alternatives:
-                remaining = planning_deadline - monotonic()
+                remaining = block_deadline - monotonic()
                 if stop.is_set() or remaining <= 0:
                     break
                 patt = layer_pattern(lines, selection, length, width,
@@ -171,16 +230,44 @@ def solve_material(material, lines, stock, options, stop):
                     if signature not in seen:
                         result.append(patt)
                         seen.add(signature)
-            # Small regular blocks fill remainders without splitting individual order lines.
+            # Small regular blocks fill remainders without splitting individual order lines;
+            # limits also cover the demand left after whole layers of known pattern counts.
             for index in fitting:
-                if stop.is_set() or monotonic() >= planning_deadline:
+                if stop.is_set() or monotonic() >= block_deadline:
                     break
-                for limit in range(1, min(2 * effort, lines[index]["quantity"]) + 1):
+                line = lines[index]
+                limits = set(range(1, min(2 * effort, line["quantity"]) + 1))
+                if line["quantity"] <= 500:
+                    limits.add(line["quantity"])
+                known = {sig[0][1] for sig in seen if len(sig) == 1 and sig[0][0] == index}
+                for count in known:
+                    for layers in range(1, height // thickness + 1):
+                        rest = line["quantity"] - layers * count
+                        if 0 < rest <= 500:
+                            limits.add(rest)
+                for limit in sorted(limits):
                     _, _, parts = next(rectangular_blocks(lines, [index], length, width, limit))
                     signature = ((index, len(parts)),)
                     if signature not in seen:
                         align_right(parts, length)
                         result.append(Pattern(thickness, parts, Counter({index: len(parts)})))
+                        seen.add(signature)
+            # 散件候选：直接排单个零件，补混朝向、混尺寸和余数层（只吃规划预算的最后一段）。
+            # 多行同组时对大件做一次强制入选变体，避免 Knapsack 全被小件面积占满。
+            boosts = [None]
+            if len(fitting) > 1:
+                boosts += [pos for pos, index in enumerate(fitting)
+                           if lines[index]["length_mm"] * lines[index]["width_mm"] * 4 >= length * width]
+            for boost in boosts:
+                remaining = planning_deadline - monotonic()
+                if stop.is_set() or remaining <= 0:
+                    break
+                patt = loose_pattern(lines, fitting, length, width,
+                                     min(0.025 * effort, remaining), boost)
+                if patt:
+                    signature = tuple(sorted(patt.counts.items()))
+                    if signature not in seen:
+                        result.append(patt)
                         seen.add(signature)
         cache[key] = result
         return result
@@ -192,6 +279,7 @@ def solve_material(material, lines, stock, options, stop):
 
     placements = []
     status = "无候选排样"
+    planning_done = solved_at = hint_at = refined_at = started
     if stock:
         model = cp_model.CpModel()
         counts = [[] for _ in lines]
@@ -252,9 +340,11 @@ def solve_material(material, lines, stock, options, stop):
         weights = [1] * len(lines) if options.get("priority") == "pieces" else volume_weights(part_volumes, demand)
         priority = sum(weight * placed for weight, placed in zip(weights, fulfilled))
         model.maximize(priority)
-        solver = cp_model.CpSolver()
+        planning_done = monotonic()
+        solver = make_solver()
         solver.parameters.max_time_in_seconds = max(0.01, (deadline - monotonic()) * 0.75)
         solution = solver.solve(model)
+        solved_at = monotonic()
         feasible = (cp_model.OPTIMAL, cp_model.FEASIBLE)
         status = "时限内未得到可行解"
         if solution in feasible:
@@ -266,9 +356,11 @@ def solve_material(material, lines, stock, options, stop):
                 for index in range(len(model.proto.variables)):
                     variable = model.get_int_var_from_proto_index(index)
                     model.add_hint(variable, solver.value(variable))
-                refined = cp_model.CpSolver()
+                hint_at = monotonic()
+                refined = make_solver()
                 refined.parameters.max_time_in_seconds = max(0.01, deadline - monotonic())
                 improved = refined.solve(model)
+                refined_at = monotonic()
                 if improved in feasible:
                     if solution == cp_model.OPTIMAL and improved == cp_model.OPTIMAL:
                         status = "候选范围内最优"
@@ -306,7 +398,15 @@ def solve_material(material, lines, stock, options, stop):
             drawings.append({"x": offset, "length": size, "layers": layer_groups})
         raw_volume = item["length_mm"] * item["width_mm"] * item["height_mm"]
         foams.append({**item, "copy": copy, "sections": drawings, "utilization": volume / raw_volume})
+    finished = monotonic()
     return {"material": material, "state": status, "foams": foams, "remaining": [
         {**line, "quantity": demand[index] - used_counts[index]}
         for index, line in enumerate(lines) if demand[index] > used_counts[index]
-    ]}
+    ], "timing": {
+        "planning": round(planning_done - started, 3),
+        "stage1": round(solved_at - planning_done, 3),
+        "hint": round(hint_at - solved_at, 3),
+        "solve2": round(refined_at - hint_at, 3),
+        "extract": round(finished - refined_at, 3),
+        "total": round(finished - started, 3),
+    }}
