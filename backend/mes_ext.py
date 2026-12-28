@@ -7,7 +7,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from equipment import MODELS, assignments, machine_record, settings
+from equipment import MODELS, assignments, ensure_machine_schema, machine_record, settings
 from workspace import database, foam_counts, save_order_batch
 
 router = APIRouter(prefix="/api/mes", tags=["mes"])
@@ -75,17 +75,6 @@ CREATE TABLE IF NOT EXISTS mes_quality_records (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS mes_machines (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    station_kind TEXT NOT NULL DEFAULT 'GHL',
-    line_code TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'idle' CHECK(status IN ('running', 'idle', 'maintenance', 'down')),
-    last_maintenance TEXT NOT NULL DEFAULT '',
-    note TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
 """
 
 STATUS_ORDER = ["entered", "allocated", "issued", "in_progress", "qa", "complete"]
@@ -113,8 +102,7 @@ def _next_number(db: sqlite3.Connection, table: str, prefix: str) -> str:
 
 def ensure_mes_schema(db: sqlite3.Connection) -> None:
     db.executescript(MES_SCHEMA)
-    if not any(row[1] == "settings" for row in db.execute("PRAGMA table_info(mes_machines)")):
-        db.execute("ALTER TABLE mes_machines ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'")
+    ensure_machine_schema(db)
     ensure_offcut_schema(db)
     count = db.execute("SELECT COUNT(*) FROM mes_products").fetchone()[0]
     if count == 0:

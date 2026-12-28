@@ -91,6 +91,63 @@ class EquipmentTest(unittest.TestCase):
             saved['stations'][0]['output_ports'] = invalid
             self.assertEqual(self.client.put(url, json=saved).status_code, 422)
 
+    def test_station_ledger_sync(self):
+        self.nodes[0].pop('machine_code')
+        self.nodes[1]['model'] = 'manual-sort'
+        self.nodes.append(dict(code='M3', kind='WCS', name='长泡库', model='WCS', outputs=['M2']))
+        result = self.client.post(self.lines, json=self.line)
+        self.assertEqual(result.status_code, 201, result.text)
+        saved = result.json()
+        url = self.lines + '/' + str(saved['id'])
+        self.assertEqual([s['machine_code'] for s in saved['stations']], ['A-M1', 'A-M2', 'A-M3'])
+        self.assertEqual(saved['stations'], self.client.get(self.lines).json()[0]['stations'])
+
+        def ledger():
+            return {r['code']: r for r in self.client.get(self.machines).json()}
+
+        initial = ledger()
+        for s in saved['stations']:
+            row = initial[s['machine_code']]
+            self.assertEqual((row['station_code'], row['line_code'], row['name'], row['station_kind'],
+                              row['model'], row['status']), (s['code'], 'A', s['name'], s['kind'], s['model'], 'idle'))
+        custom = dict(name='设备自定义名', status='maintenance', note='保养', last_maintenance='2026-12-20',
+                      options=self.m['options'], parameters=self.m['parameters'])
+        update = self.client.put(self.machines + '/A-M1', json={**initial['A-M1'], **custom})
+        self.assertEqual(update.status_code, 200, update.text)
+        saved['code'] = 'B'
+        saved['stations'][0]['name'] = '片切工位'
+        saved['stations'][1]['name'] = '拣选'
+        saved['stations'][1].pop('machine_code')
+        saved['stations'].pop()
+        result = self.client.put(url, json=saved)
+        self.assertEqual(result.status_code, 200, result.text)
+        after = ledger()
+        self.assertEqual(initial.keys(), after.keys())
+        self.assertEqual({k: after['A-M1'][k] for k in custom}, custom)
+        self.assertEqual(after['A-M1']['line_code'], 'B')
+        self.assertEqual(after['A-M2']['name'], '拣选')
+        self.assertEqual((after['A-M3']['station_code'], after['A-M3']['line_code']), ('', ''))
+        again = self.client.put(url, json=result.json())
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(after, ledger())
+
+    def test_station_auto_code_collision_and_rollback(self):
+        self.nodes[0].pop('machine_code')
+        self.assertEqual(self.client.post(self.machines, json={**self.m, 'code': 'A-M1'}).status_code, 201)
+        saved = self.client.post(self.lines, json=self.line).json()
+        self.assertEqual(saved['stations'][0]['machine_code'], 'A-M1-2')
+        before = self.client.get(self.machines).json()
+        self.assertFalse(next(m for m in before if m['code'] == 'A-M1')['line_code'])
+        url = self.lines + '/' + str(saved['id'])
+        saved['stations'].append(dict(code='M3', kind='WCS', name='成品库', model='WCS', outputs=['M1']))
+        saved['revision'] += 1
+        self.assertEqual(self.client.put(url, json=saved).status_code, 409)
+        self.assertEqual(before, self.client.get(self.machines).json())
+        saved['revision'] -= 1
+        result = self.client.put(url, json=saved)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()['stations'][-1]['machine_code'], 'A-M3')
+
     def test_binding_and_revision(self):
         self.assertEqual(self.client.post(self.machines, json=self.m).status_code, 201)
         response = self.client.post(self.lines, json=self.line)

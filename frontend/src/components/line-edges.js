@@ -6,9 +6,13 @@ export function canConnect(nodes, from, to) {
 
 // output_ports is parallel to outputs so station code changes do not break a link.
 function withOutputs(node, outputs) {
-  if (!node.output_ports) return { ...node, outputs };
-  const ports = outputs.map(to => node.output_ports[node.outputs.indexOf(to)] ?? null);
-  return { ...node, outputs, output_ports: ports.some(Boolean) ? ports : null };
+  const next = { ...node, outputs };
+  for (const field of ['output_ports', 'output_roles']) {
+    if (!node[field]) continue;
+    const values = outputs.map(to => node[field][node.outputs.indexOf(to)] ?? null);
+    next[field] = values.some(Boolean) ? values : null;
+  }
+  return next;
 }
 
 // Keep the order of sibling outputs: it is also the routing search order.

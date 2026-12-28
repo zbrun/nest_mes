@@ -10,16 +10,26 @@ import { EdgeMap, EdgeInspector, LinkPanel, StationEdges, StationPorts, WirePrev
 import { alignStation, draftHistory, removeStation } from './line-editor.js';
 import { useCanvasZoom } from './useCanvasZoom.js';
 import { AlignmentGuides, CanvasTools, ModelShelf, ZoomTools } from './LineTools.jsx';
-import { canBind, createStation, deviceFields, dropPoint, freePosition, modelFields, overlaps, place } from './line-stations.js';
+import { canBind, createStation, deviceFields, dropPoint, freePosition, modelFields, overlaps, place, topologyDraft } from './line-stations.js';
 import './line-topology.css';
 
-function init(line) {
-  const stations = line.stations.map((s, i) => ({
-    ...s, model: s.model || '', machine_code: s.machine_code || '',
-    ...(s.outputs == null && !s.x && !s.y ? place(i) : {}),
-    outputs: s.outputs?.map(code => line.stations.findIndex(n => n.code === code)) ?? null,
-  }));
-  return { ...line, stations };
+function PortRoles({ nodes, index, change, editable }) {
+  const node = nodes[index];
+  if (!node.outputs || ['manual', 'WCS'].includes(node.kind)) return null;
+  const oneIn = nodes.some((n, i) => n.outputs.includes(index) && !node.outputs.includes(i));
+  const oneOut = node.outputs.some(i => !nodes[i].outputs.includes(index));
+  const auto = oneIn === oneOut ? '待指定' : oneIn ? '出料端' : '进料端';
+  return node.outputs.map((dest, i) => nodes[dest].outputs.includes(index) &&
+    <label key={dest}>与 {nodes[dest].code} 双向连接
+      <select disabled={!editable} value={node.output_roles?.[i] || ''} onChange={event => {
+        const roles = node.outputs.map((_, j) => j === i ? event.target.value || null : node.output_roles?.[j] || null);
+        change(index, { output_roles: roles.some(Boolean) ? roles : null });
+      }}>
+        <option value="">自动 · {auto}</option>
+        <option value="in">进料端 · 送出需退料</option>
+        <option value="out">出料端 · 接收需反向上料</option>
+      </select>
+    </label>);
 }
 
 export function LineTopology({ lines, models, machines, refresh, edit }) {
@@ -43,12 +53,11 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
   const [width, setWidth] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const viewport = useRef(null);
   const drag = useRef(null);
   const line = lines.find(l => String(l.id) === id) || lines[0];
   const originalLine = draft?.id ? lines.find(l => l.id === draft.id) : null;
-  const current = draft || (line && init(line));
+  const current = draft || (line && topologyDraft(line));
   const stations = current?.stations || [];
   const nodes = moving ? stations.map((n, i) => i === moving.index ? { ...n, ...moving.point } : n) : stations;
   const selected = draft ? draftIndex : Math.max(0, nodes.findIndex(n => n.code === station));
@@ -90,7 +99,6 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
     setDraftIndex(previous.index);
     setDraftEdge(previous.edge);
     setError('');
-    setMessage('');
   }
 
   const panel = !!current;
@@ -127,7 +135,6 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
     setTarget('');
     zoomTo(0);
     setError('');
-    setMessage('');
     setDraftIndex(0);
     setStation('');
   }
@@ -323,12 +330,14 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
     setBusy(true);
     setError('');
     try {
-      const stations = nodes.map(n => ({ ...n, outputs: n.outputs?.map(i => nodes[i].code) ?? null }));
+      const stations = nodes.map((n, index) => ({
+        ...n, outputs: n.outputs?.map(i => nodes[i].code) ?? null,
+        output_roles: n.output_roles?.map((role, i) => nodes[n.outputs[i]].outputs.includes(index) ? role : null),
+      }));
       const saved = await api(draft.id ? '/production/lines/' + draft.id : '/production/lines',
         json(draft.id ? 'PUT' : 'POST', { ...draft, stations }));
       reset();
       setId(String(saved.id));
-      setMessage('产线已保存');
       refresh();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -352,12 +361,12 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
           {lines.map(l => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
         </select>
         <div className="actions">
-          <Button disabled={!line} onClick={() => { setDraftIndex(selected); setDraftEdge(activeEdge); dispatch({ type: 'open', draft: init(line) }); setMessage(''); }}>编辑拓扑</Button>
+          <Button disabled={!line} onClick={() => { setDraftIndex(selected); setDraftEdge(activeEdge); dispatch({ type: 'open', draft: topologyDraft(line) }); }}>编辑拓扑</Button>
           <Button type="primary" icon={<IconPlus />} onClick={() => reset({ name: '', code: '', stations: [] })}>新增产线</Button>
         </div>
       </>}
     </div>
-    <Messages error={error} message={message} />
+    <Messages error={error} />
     {draft && <ModelShelf models={models} onAdd={addModel} onDrag={dragModel} />}
     {current && <div className="line-layout">
       <div className="line-board">
@@ -446,7 +455,7 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
               <span>{m.code} · {m.name}</span>
               <Button size="mini" type="text" onClick={() => change(selected, deviceFields(m, node))}>绑定</Button>
             </div>)}
-            {!candidates.length && <span>暂无匹配的台账设备</span>}
+            {!candidates.length && <span>保存产线时自动创建设备</span>}
           </details>}
         </>}
         <div className="equipment-options">
@@ -454,6 +463,7 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
             { reverse_feed: '反向上料', return_material: '退料' }) }).map(([key, text]) =>
             <label key={key}><input type="checkbox" disabled={!draft} checked={node[key]} onChange={e => change(selected, { [key]: e.target.checked })} />{text}</label>)}
         </div>
+        <PortRoles nodes={nodes} index={selected} change={change} editable={!!draft} />
         {!spec && <p>{kinds[node.kind]}{node.kind !== 'manual' && ' · 型号待确认'}</p>}
         <MachineSpec spec={spec} values={equipment} />
         {equipment && <Button onClick={() => edit(equipment, draft ? m => change(selected, deviceFields(m, node)) : null)}>

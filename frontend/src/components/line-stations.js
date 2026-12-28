@@ -5,6 +5,15 @@ export const place = i => ({
   y: 26 + Math.floor(i / 3) * 192,
 });
 
+export function topologyDraft(line) {
+  const stations = line.stations.map((s, i) => ({
+    ...s, model: s.model || '', machine_code: s.machine_code || '',
+    ...(s.outputs == null && !s.x && !s.y ? place(i) : {}),
+    outputs: s.outputs?.map(code => line.stations.findIndex(n => n.code === code)) ?? null,
+  }));
+  return { ...line, stations };
+}
+
 export function canBind(machine, node, nodes, originalLine, lineCode) {
   if (machine.station_kind !== node.kind || (node.model && machine.model !== node.model)) return false;
   if (nodes.some(n => n.machine_code === machine.code)) return false;

@@ -27,6 +27,7 @@ class Station(BaseModel):
     y: int = Field(default=0, ge=0, le=12000)
     outputs: list[Name] | None = Field(default=None, max_length=29)
     output_ports: list[tuple[PortSide, PortSide] | None] | None = Field(default=None, max_length=29)
+    output_roles: list[Literal["in", "out"] | None] | None = Field(default=None, max_length=29)
     enabled: bool = True
     reverse_feed: bool = False
     return_material: bool = False
@@ -89,13 +90,15 @@ def save_line(line, line_id=None):
         raise HTTPException(422, "同一产线内的工位编号必须唯一")
     validate_graph(line.stations)
     for station in line.stations:
+        if station.output_roles is not None and len(station.output_roles) != len(station.outputs or []):
+            raise HTTPException(422, f"工位 {station.code} 的双向口设置与连线数量不一致")
         if station.output_ports is not None and len(station.output_ports) != len(station.outputs or []):
             raise HTTPException(422, f"工位 {station.code} 的连接点与连线数量不一致")
-    stations = json.dumps([station.model_dump() for station in line.stations], ensure_ascii=False)
     try:
         with database() as db:
             db.execute("BEGIN IMMEDIATE")
             bind_equipment(db, line, line_id)
+            stations = json.dumps([station.model_dump() for station in line.stations], ensure_ascii=False)
             if line_id is None:
                 line_id = db.execute(
                     "INSERT INTO production_lines(code, name, stations) VALUES (?, ?, ?)",
@@ -116,13 +119,19 @@ def save_line(line, line_id=None):
 
 
 def plan_task_specs(snapshot, line):
+    if snapshot.get("static_plan"):
+        from static_routing import static_specs
+        yield from static_specs(snapshot, line)
+        return
+    if not line.get("simulation"):
+        raise HTTPException(409, "历史工序未经过产线自检，请选择拓扑产线并重新生成工序")
     steps = [RoutingStep.model_validate(item) for item in snapshot["steps"]]
     kinds = ["GHH" if s.operation == "片切" else "GHL" if s.operation.startswith("立切") else "manual"
              for s in steps]
     path = station_path(line["stations"], kinds)
     for index, (step, station, kind) in enumerate(zip(steps, path, kinds)):
         if kind == "manual":
-            yield station, step, step.target, None
+            yield station, step.operation, step.target, step.instructions, None
             continue
         previews = step.previews or []
         if not previews or any(not preview.cuts for preview in previews):
@@ -140,7 +149,7 @@ def plan_task_specs(snapshot, line):
                     step=step, device=RoutingDevice.model_validate(station),
                     preview_index=preview_index, group_index=group_index,
                 )
-                yield station, step, location, export
+                yield station, step.operation, location, step.instructions, export
 
 
 def check_workpiece(db, workpiece):
@@ -188,14 +197,14 @@ def create_run(request: ProductionRun):
     workpiece = f"N-{snapshot['job_id']}-{snapshot['foam_index'] + 1}"
     specifications = list(plan_task_specs(snapshot, line))
     tasks = []
-    for station, step, target, export in specifications:
+    for station, action, target, instructions, export in specifications:
         filename, data = None, None
         if export and not line.get("simulation"):
             try:
                 filename, data = build_routing_mypx(snapshot["foam"], export)
             except HTTPException as issue:
-                raise HTTPException(issue.status_code, f"「{step.operation} · {target}」{issue.detail}") from issue
-        tasks.append((json.dumps(station, ensure_ascii=False), step.operation, target, step.instructions, filename, data))
+                raise HTTPException(issue.status_code, f"「{action} · {target}」{issue.detail}") from issue
+        tasks.append((json.dumps(station, ensure_ascii=False), action, target, instructions, filename, data))
 
     with database() as db:
         db.execute("BEGIN IMMEDIATE")

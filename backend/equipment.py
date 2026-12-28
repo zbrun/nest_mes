@@ -109,6 +109,25 @@ def settings(payload):
                       ensure_ascii=False)
 
 
+def ensure_machine_schema(db):
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS mes_machines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            station_kind TEXT NOT NULL DEFAULT 'GHL',
+            line_code TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'idle' CHECK(status IN ('running', 'idle', 'maintenance', 'down')),
+            last_maintenance TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            settings TEXT NOT NULL DEFAULT '{}',
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    if not any(row[1] == "settings" for row in db.execute("PRAGMA table_info(mes_machines)")):
+        db.execute("ALTER TABLE mes_machines ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'")
+
+
 def machine_record(row):
     data = dict(row)
     data.update(json.loads(data.pop("settings", None) or '{}'))
@@ -121,11 +140,39 @@ def assignments(db):
             for s in json.loads(row["stations"]) if s.get("machine_code")}
 
 
+def register_station(db, line_code, station):
+    # 设备编码最多 60 字符。保留工位编号，重名时不占用已有设备。
+    base = f"{line_code[:max(1, 59 - len(station.code))]}-{station.code}"[:60]
+    code = base
+    number = 1
+    while db.execute("SELECT 1 FROM mes_machines WHERE code=?", (code,)).fetchone():
+        number += 1
+        suffix = f"-{number}"
+        code = base[:60 - len(suffix)] + suffix
+    db.execute("""
+        INSERT INTO mes_machines(code, name, station_kind, line_code, settings)
+        VALUES (?, ?, ?, ?, ?)
+    """, (code, station.name, station.kind, line_code,
+          json.dumps(dict(model=station.model, options=[], parameters={}), ensure_ascii=False)))
+    return code
+
+
 def bind_equipment(db, line, line_id):
+    ensure_machine_schema(db)
     current = assignments(db)
+    previous = {s["code"]: s for i, _, s in current.values() if i == line_id}
+    simulation = db.execute("SELECT 1 FROM simulation_line WHERE line_id=?", (line_id,)).fetchone()
     used = set()
     for s in line.stations:
         validate_model(s.kind, s.model)
+        if not s.machine_code and not simulation:
+            old = previous.get(s.code)
+            # 旧客户端省略绑定时沿用设备。显式清空表示已解除原绑定。
+            if ("machine_code" not in s.model_fields_set and old and old["kind"] == s.kind
+                    and old.get("model", "") == s.model):
+                s.machine_code = old["machine_code"]
+            else:
+                s.machine_code = register_station(db, line.code, s)
         if not s.machine_code:
             continue
         code = s.machine_code
@@ -138,9 +185,15 @@ def bind_equipment(db, line, line_id):
         if info["station_kind"] != s.kind or info.get("model", "") != s.model:
             raise HTTPException(422, f"工位 {s.code} 与设备 {code} 的机型不一致")
         used.add(code)
-    for code in used | {c for c, (i, _, _) in current.items() if i == line_id}:
-        db.execute("UPDATE mes_machines SET line_code=?, updated_at=CURRENT_TIMESTAMP WHERE code=?",
-                   (line.code if code in used else "", code))
+        old = current.get(code)
+        name = s.name if old and info["name"] == old[2]["name"] else info["name"]
+        if info["line_code"] != line.code or name != info["name"]:
+            db.execute("UPDATE mes_machines SET line_code=?, name=?, updated_at=CURRENT_TIMESTAMP WHERE code=?",
+                       (line.code, name, code))
+    for old in previous.values():
+        if old["machine_code"] not in used:
+            db.execute("UPDATE mes_machines SET line_code='', updated_at=CURRENT_TIMESTAMP WHERE code=?",
+                       (old["machine_code"],))
 
 
 def dispatch_stations(db, line):

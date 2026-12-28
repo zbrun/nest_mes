@@ -1,12 +1,14 @@
-import { Tag } from '@arco-design/web-react';
+import { Tabs, Tag } from '@arco-design/web-react';
+import { useViewState } from '../view-state.js';
 import './shop-floor.css';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RoutingDemo } from '../routing-demo.jsx';
-import { defaultRoutingDevices, RoutingTask } from '../routing-task.jsx';
+import { RoutingTask } from '../routing-task.jsx';
+import { StaticTasks, useLineCheck } from '../components/StaticTasks.jsx';
 import { buildRoutingPlan, withSeparationSteps } from '../routing-plan.js';
 import { buildRoutingFlow, layoutRoutingFlow, separationOutputs } from '../routing-flow.js';
 import { RoutingCanvas } from '../routing-canvas.jsx';
-import { api, json, useRecords } from '../api.js';
+import { api, json, useProductionLines, useRecords } from '../api.js';
 import { stockSize } from '../dimensions.js';
 import { ActionButton, DataTable, Messages, SectionHeader } from '../ui.jsx';
 import { BatchMesBanner } from '../components/BatchMesBanner.jsx';
@@ -54,6 +56,8 @@ function RoutingFlow({ nodes, onOpen, onToggleFullscreen, expanded }) {
 }
 
 export function Routing({ active, go, handoff }) {
+  const [tab, setTab] = useViewState('routingTab', 'logic', ['logic', 'line']);
+  const lineView = tab === 'line';
   const taskDialog = useRef(null);
   const visuals = useRef(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -63,6 +67,8 @@ export function Routing({ active, go, handoff }) {
   const [jobs, jobsError, refreshJobs, jobsLoaded] = useRecords('/nesting/jobs', active);
   const [orders, orderError, refreshOrders] = useRecords('/orders', active);
   const [saved, savedError, refreshSaved] = useRecords('/routing/plans', active);
+  const [lines, lineError, refreshLines] = useProductionLines(active && lineView);
+  const [lineId, setLineId] = useState('');
   const [jobId, setJobId] = useState('');
   const [foamIndex, setFoamIndex] = useState('');
   const [plan, setPlan] = useState(null);
@@ -113,12 +119,18 @@ export function Routing({ active, go, handoff }) {
     ? saved.filter((item) => item.job_id === job.id)
     : [];
   const historical = Boolean(savedId && job.id === Number(jobId) && !job.checked_at);
+  const selectedLine = lineId || String(order?.schedule?.lineId ?? lines[0]?.id ?? '');
+  const line = lines.find(item => String(item.id) === selectedLine);
+  const { payload, result: checkedPlan, passed } = useLineCheck(plan, line, active && lineView && !!job.checked_at && !historical);
+  const report = historical ? plan?.static_plan : checkedPlan;
+  const changed = !!(passed && plan?.static_plan && plan.static_plan.signature !== checkedPlan.signature);
+  const wrongSchedule = lineView && order?.schedule && line && order.schedule.lineId !== line.id;
   const nextFoam = progress.find((item) => !item.planId && item.foamIndex !== Number(foamIndex));
   // 切换泡体仅在本地生成预览，点击保存后才能下发。
   useEffect(() => {
     if (!active || !foam || plan || !job.checked_at) return;
     setPlan({ job_id: job.id, foam_index: Number(foamIndex), foam,
-      steps: buildRoutingPlan(foam, false), devices: defaultRoutingDevices });
+      steps: buildRoutingPlan(foam, false) });
   }, [active, foam, plan, job, foamIndex]);
 
   useEffect(() => {
@@ -161,11 +173,12 @@ export function Routing({ active, go, handoff }) {
 
   function taskButton(index, operation) {
     return <button type="button" className="routing-step" aria-haspopup="dialog"
-      aria-label={`查看${operation}的设备任务`} onClick={() => showTask(index)}>查看任务</button>;
+      aria-label={`查看${operation}的工序详情`} onClick={() => showTask(index)}>查看详情</button>;
   }
 
   function resetPlan() {
     setPlan(null);
+    setLineId('');
     setSavedId('');
     setStepIndex(null);
     setOverlay(false);
@@ -173,13 +186,13 @@ export function Routing({ active, go, handoff }) {
     setActionError('');
   }
 
-  // 产线和工位由后端根据生效排产及设备类型确定。
+  // 只下发当前打开且已通过自检的工序版本。
   async function dispatchPlan() {
     setBusy(true);
     setActionError('');
     setMessage('');
     try {
-      const run = await api('/production/runs', json('POST', { plan_id: Number(savedId || current.planId) }));
+      const run = await api('/production/runs', json('POST', { plan_id: Number(savedId) }));
       refreshOrders();
       go('production', { batchId: job.batch_id, runId: run.id });
     } catch (issue) {
@@ -190,13 +203,14 @@ export function Routing({ active, go, handoff }) {
   }
 
   async function generatePlan() {
-    if (!plan) return;
+    if (!passed || !payload) return;
     setBusy(true);
     setActionError('');
     setMessage('');
     try {
-      const { job_id, foam_index, steps, devices } = plan;
-      const revision = await api('/routing/plans', json('POST', { job_id, foam_index, steps, devices }));
+      const revision = await api('/routing/plans', json('POST', { ...payload, check_signature: checkedPlan.signature }));
+      setPlan(revision);
+      setLineId(String(revision.line_id));
       setSavedId(String(revision.id));
       setMessage(`工序 #${revision.id} 已生成`);
       refreshSaved();
@@ -218,9 +232,8 @@ export function Routing({ active, go, handoff }) {
       setJobId(String(revision.job_id));
       setFoamIndex(String(revision.foam_index));
       const steps = withSeparationSteps(revision.steps);
-      setPlan({
-        job_id: revision.job_id, foam_index: revision.foam_index, foam: revision.foam, steps, devices: revision.devices,
-      });
+      setPlan({ ...revision, steps });
+      setLineId(revision.line_id ? String(revision.line_id) : '');
       setSavedId(id);
       setStepIndex(null);
     } catch (issue) {
@@ -230,10 +243,7 @@ export function Routing({ active, go, handoff }) {
     }
   }
 
-  return <section className="report-section shop-page">
-    <SectionHeader title="加工工序">
-      <ActionButton type="button" className="secondary" onClick={() => go('nesting')}>返回排料</ActionButton>
-    </SectionHeader>
+  const filters = <>
     <BatchMesBanner batchId={job?.batch_id} go={go} />
     <div className="shop-panel">
       <div className="shop-toolbar">
@@ -248,13 +258,24 @@ export function Routing({ active, go, handoff }) {
             {orders.find((row) => row.batch_id === item.batch_id)?.order_code} · 排料 #{item.id}
           </option>)}
         </select></label>
+        {lineView && <label>拓扑产线<select value={selectedLine} disabled={busy || historical || !lines.length}
+          onChange={event => {
+            setLineId(event.target.value);
+            setSavedId('');
+            setPlan(old => old && { ...old, static_plan: null });
+            setActionError('');
+            setMessage('');
+          }}>
+          {!line && <option value={selectedLine}>{lines.length ? '请选择产线' : '暂无拓扑产线'}</option>}
+          {lines.map(l => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
+        </select></label>}
         <label>工序版本<select value={savedId} disabled={busy || (!routes.length && !savedId)} onChange={(event) => {
           if (event.target.value) loadPlan(event.target.value);
           else resetPlan();
         }}>
           <option value="" disabled={historical}>当前预览</option>
           {routes.map((item) => <option key={item.id} value={item.id}>
-            工序 #{item.id} · 第 {item.foam_index + 1} 块 · {item.stock_code}
+            工序 #{item.id} · 第 {item.foam_index + 1} 块 · {item.line_code || item.stock_code}
           </option>)}
           {job.checked_at && savedId && !routes.some((item) => String(item.id) === savedId) &&
             <option value={savedId}>工序 #{savedId}</option>}
@@ -263,14 +284,14 @@ export function Routing({ active, go, handoff }) {
           {nextFoam && !historical && <ActionButton type="button" className="secondary" disabled={busy} onClick={() => {
             setFoamIndex(String(nextFoam.foamIndex)); resetPlan();
           }}>下一块待编排</ActionButton>}
-          {!historical && (order?.excess_quantity > 0
+          {lineView && !historical && (order?.excess_quantity > 0
             ? <ActionButton type="button" onClick={() => go('orders')}>处理超排 · {order.excess_quantity} 件</ActionButton>
             : <>
-              {!current?.runId && !savedId && <ActionButton type="button" disabled={busy || !plan || !current}
+              {!current?.runId && (!savedId || !plan?.static_plan || changed) && <ActionButton type="button" disabled={busy || !passed || !current}
                 onClick={generatePlan}>生成工序</ActionButton>}
               {current?.runId
                 ? <ActionButton type="button" onClick={() => go('production', { ...current, batchId: job.batch_id })}>查看任务</ActionButton>
-                : current && (savedId || current.planId) && <ActionButton type="button" disabled={busy || historical}
+                : current && savedId && plan?.static_plan && !changed && <ActionButton type="button" disabled={busy || !passed || !!wrongSchedule || !order?.schedule}
                     onClick={dispatchPlan}>按排产下发</ActionButton>}
             </>)}
         </div>
@@ -289,7 +310,8 @@ export function Routing({ active, go, handoff }) {
         })}
       </div>}
     </div>
-    <Messages error={orderError} />
+    <Messages error={orderError || (lineView && lineError)} />
+    {wrongSchedule && <Messages error={'当前排产已指定 ' + order.schedule.lineName + '，下发前需选择一致的产线。'} />}
     {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
     {jobsError && <ActionButton type="button" className="button secondary" onClick={refreshJobs}>重试</ActionButton>}
     {!jobsError && !jobsLoaded && <p className="production-empty" role="status">正在读取排料任务…</p>}
@@ -299,38 +321,66 @@ export function Routing({ active, go, handoff }) {
     </>}
     {jobId && !jobError && !result && <p className="production-empty" role="status">正在读取排料结果…</p>}
     {result && !foams.length && <p className="production-empty">没有可加工的泡体</p>}
-    <Messages error={actionError || savedError} message={message} />
-    {plan && <>
-      <div ref={visuals} className="routing-visuals-shell" data-expanded={expanded} data-overlay={overlay}>
-        <div className="routing-visuals">
-          <RoutingFlow nodes={flowNodes} onOpen={showTask} onToggleFullscreen={toggleVisuals} expanded={expanded} />
-          <RoutingDemo key={`${plan.job_id}:${plan.foam_index}:${savedId}:${plan.steps.length}`} active={active} foam={plan.foam} plan={plan.steps}
-            selectedStep={stepIndex} />
-        </div>
-        <dialog ref={taskDialog} className="foam-dialog routing-task-dialog" aria-labelledby={taskDialogTitle}
-          onClose={() => setStepIndex(null)}>
-          <div className="foam-toolbar">
-            <h3 id={taskDialogTitle}>设备任务</h3>
-            <button type="button" onClick={() => taskDialog.current.close()}>关闭</button>
-          </div>
-          {stepIndex !== null && <RoutingTask key={`${stepIndex}:${taskPreview}:${taskGroup}`} route={plan} stepIndex={stepIndex}
-            devices={plan.devices} initialPreview={taskPreview} initialGroup={taskGroup} />}
-        </dialog>
+    <Messages error={actionError || savedError} message={lineView && message} />
+  </>;
+
+  const dialog = plan && <dialog ref={taskDialog} className="foam-dialog routing-task-dialog" aria-labelledby={taskDialogTitle}
+      onClose={() => setStepIndex(null)}>
+      <div className="foam-toolbar">
+        <h3 id={taskDialogTitle}>{lineView ? '设备任务' : '工序详情'}</h3>
+        <button type="button" onClick={() => taskDialog.current.close()}>关闭</button>
       </div>
-      <details className="shop-panel shop-steps">
-      <summary>工序明细 · {plan.steps.length + 1} 步</summary>
-      <DataTable headers={['工序', '对象', '加工方式', '交接输出', '设备任务']} rows={[
-        ['选料', '原泡', '—', <>{plan.foam.code} · {plan.foam.material}<br />{stockSize(plan.foam)} mm</>, taskButton(-1, '选料')],
-        ...plan.steps.map(({ operation, target, instructions, lines, output }, index) => [
-          operation, target, <>
-            {instructions}
-            {lines && <details className="routing-cut-lines"><summary>{lines.length} 刀 · 查看刀位</summary>
-              <ol>{lines.map((line, index) => <li key={index}>{line}</li>)}</ol>
-            </details>}
-          </>, outputs.get(index) ?? output, taskButton(index, operation),
-        ]),
-      ]} />
-      </details>
-    </>}
+      {stepIndex !== null && <RoutingTask key={`${stepIndex}:${taskPreview}:${taskGroup}`} route={plan} stepIndex={stepIndex}
+        report={lineView ? report : null} line={lineView ? line : null} historical={historical} initialPreview={taskPreview} initialGroup={taskGroup} />}
+    </dialog>;
+
+  return <section className="report-section shop-page routing-page" data-line-view={lineView}>
+    <SectionHeader title="加工工序">
+      <ActionButton type="button" className="secondary" onClick={() => go('nesting')}>返回排料</ActionButton>
+    </SectionHeader>
+    <Tabs justify activeTab={tab} onChange={next => {
+      setTab(next);
+      setStepIndex(null);
+      setActionError('');
+      setMessage('');
+    }}>
+      <Tabs.TabPane key="logic" title="逻辑流程">
+        {!lineView && <>
+          {filters}
+          {plan && <>
+            <div ref={visuals} className="routing-visuals-shell" data-expanded={expanded} data-overlay={overlay}>
+              <div className="routing-visuals">
+                <RoutingFlow nodes={flowNodes} onOpen={showTask} onToggleFullscreen={toggleVisuals} expanded={expanded} />
+                <RoutingDemo key={`${plan.job_id}:${plan.foam_index}:${savedId}:${plan.steps.length}`} active={active && !lineView} foam={plan.foam} plan={plan.steps}
+                  selectedStep={stepIndex} />
+              </div>
+              {dialog}
+            </div>
+            <details className="shop-panel shop-steps" open>
+              <summary>工序明细 · {plan.steps.length + 1} 步</summary>
+              <DataTable headers={['工序', '对象', '加工方式', '交接输出', '详情']} rows={[
+                ['选料', '原泡', '—', <>{plan.foam.code} · {plan.foam.material}<br />{stockSize(plan.foam)} mm</>, taskButton(-1, '选料')],
+                ...plan.steps.map(({ operation, target, instructions, lines, output }, index) => [
+                  operation, target, <>
+                    {instructions}
+                    {lines && <details className="routing-cut-lines"><summary>{lines.length} 刀 · 查看刀位</summary>
+                      <ol>{lines.map((line, index) => <li key={index}>{line}</li>)}</ol>
+                    </details>}
+                  </>, outputs.get(index) ?? output, taskButton(index, operation),
+                ]),
+              ]} />
+            </details>
+          </>}
+        </>}
+      </Tabs.TabPane>
+      <Tabs.TabPane key="line" title="产线流程">
+        {lineView && <>
+          {filters}
+          <StaticTasks key={line?.id} active={active} report={report} line={line} plan={plan} historical={historical} busy={busy}
+            changed={changed} go={go} onOpen={showTask} recheck={() => { setActionError(''); refreshLines(); refreshOrders(); }} />
+          {dialog}
+        </>}
+      </Tabs.TabPane>
+    </Tabs>
   </section>;
 }

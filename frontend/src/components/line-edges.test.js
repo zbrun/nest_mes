@@ -171,3 +171,13 @@ test('chosen sides survive reverse, two-way conversion, reload and station delet
   assert.equal(cleared[0].output_ports, null);
   assert.equal(cleared[1].output_ports, null);
 });
+
+test('双向口用途跟随目标工位，删除或改接不改变其他边', () => {
+  const nodes = diamond();
+  nodes[0].output_roles = ['in', 'out'];
+  const changed = editEdge(nodes, edge(0, 1), edge(0, 3));
+  assert.deepEqual(changed[0].output_roles, [null, 'out']);
+  const remaining = removeStation(nodes, 1);
+  assert.deepEqual(remaining[0].outputs, [1]);
+  assert.deepEqual(remaining[0].output_roles, ['out']);
+});

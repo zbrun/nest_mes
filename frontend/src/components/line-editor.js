@@ -20,6 +20,7 @@ export function draftHistory(state, action) {
 export function removeStation(nodes, index) {
   return nodes.filter((_, i) => i !== index).map(n => ({
     ...n,
+    ...(n.output_roles && { output_roles: n.output_roles.filter((_, i) => n.outputs[i] !== index) }),
     ...(n.output_ports && { output_ports: n.output_ports.filter((_, i) => n.outputs[i] !== index) }),
     outputs: n.outputs?.filter(t => t !== index).map(t => t > index ? t - 1 : t) ?? null,
   }));

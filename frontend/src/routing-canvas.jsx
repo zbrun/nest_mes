@@ -5,7 +5,7 @@ const padding = 36;
 const maxScale = 3;
 const initialView = { x: padding, y: padding, scale: 1 };
 
-export function RoutingCanvas({ graph, expanded, children }) {
+export function RoutingCanvas({ graph, expanded, children, label = "流程图画布", fitOnResize = false }) {
   const viewport = useRef(null);
   const content = useRef(null);
   const gesture = useRef(null);
@@ -26,13 +26,13 @@ export function RoutingCanvas({ graph, expanded, children }) {
   }, []);
 
   useLayoutEffect(() => {
-    if (fit()) return;
+    if (fit() && !fitOnResize) return;
     const observer = new ResizeObserver(() => {
-      if (fit()) observer.disconnect();
+      if (fit() && !fitOnResize) observer.disconnect();
     });
     observer.observe(viewport.current);
     return () => observer.disconnect();
-  }, [graph, expanded, fit]);
+  }, [graph, expanded, fit, fitOnResize]);
 
   const zoom = useCallback((factor, point) => {
     setView((current) => {
@@ -111,7 +111,7 @@ export function RoutingCanvas({ graph, expanded, children }) {
       <ActionButton className="button secondary" type="button" aria-label="放大" onClick={() => centerZoom(1.25)}>+</ActionButton>
       <ActionButton className="button secondary" type="button" onClick={fit}>适应窗口</ActionButton>
     </div>
-    <div className="routing-flow-track" ref={viewport} tabIndex={0} role="region" aria-label="流程图画布"
+    <div className="routing-flow-track" ref={viewport} tabIndex={0} role="region" aria-label={label}
       data-dragging={dragging}
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return;

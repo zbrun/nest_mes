@@ -511,7 +511,9 @@ class RoutingPlanCreate(BaseModel):
     job_id: int
     foam_index: int = Field(ge=0)
     steps: list[RoutingStep] = Field(min_length=1)
-    devices: list[RoutingDevice] = Field(max_length=2)
+    line_id: int = Field(gt=0)
+    line_revision: int = Field(gt=0)
+    check_signature: str | None = None
 
 
 class RoutingMypxRequest(BaseModel):
@@ -553,6 +555,7 @@ def list_routing_plans():
         return [dict(row) for row in db.execute(
             """SELECT p.id, p.job_id, p.created, p.material, p.stock_code, j.batch_id,
                       c.checked_at, json_extract(p.data,'$.foam_index') AS foam_index,
+                      json_extract(p.data,'$.static_plan.line_code') AS line_code,
                       json_extract(j.input,'$.settings.schedule_id') AS schedule_id
                FROM routing_plans p JOIN jobs j ON j.id=p.job_id
                LEFT JOIN nesting_checks c ON c.job_id=j.id ORDER BY p.id DESC"""
@@ -570,15 +573,38 @@ def read_routing_plan(plan_id: int):
         return routing_revision(row)
 
 
+def prepare_plan(db, request):
+    from production import find_line
+    from equipment import dispatch_stations
+    from static_routing import static_plan
+
+    foam = routing_foam(db, request.job_id, request.foam_index)
+    line = find_line(db, request.line_id)
+    if line["revision"] != request.line_revision:
+        raise HTTPException(409, "产线版本已更新，请刷新产线后重新自检")
+    snapshot = {**request.model_dump(mode="json", exclude_none=True, exclude={"check_signature"}), "foam": foam}
+    snapshot["static_plan"] = static_plan(snapshot, dispatch_stations(db, line))
+    return snapshot
+
+
+@router.post("/routing/check")
+def check_routing_plan(request: RoutingPlanCreate):
+    with database() as db:
+        db.execute("BEGIN")
+        return prepare_plan(db, request)["static_plan"]
+
+
 @router.post("/routing/plans")
 def save_routing_plan(request: RoutingPlanCreate):
-    if sorted(device.kind for device in request.devices) != ["GHH", "GHL"]:
-        raise HTTPException(422, "请分别配置 GHH 和 GHL")
-    if len({device.code for device in request.devices}) != len(request.devices):
-        raise HTTPException(422, "设备编号必须唯一")
     with database() as db:
-        foam = routing_foam(db, request.job_id, request.foam_index)
-        snapshot = {**request.model_dump(mode="json", exclude_none=True), "foam": foam}
+        db.execute("BEGIN IMMEDIATE")
+        snapshot = prepare_plan(db, request)
+        issues = snapshot["static_plan"]["issues"]
+        if issues:
+            raise HTTPException(422, "；".join(issues))
+        if request.check_signature and request.check_signature != snapshot["static_plan"]["signature"]:
+            raise HTTPException(409, "设备配置或任务已变化，请重新自检")
+        foam = snapshot["foam"]
         data = json.dumps(snapshot, ensure_ascii=False, sort_keys=True)
         digest = hashlib.sha256(data.encode()).hexdigest()
         db.execute(
