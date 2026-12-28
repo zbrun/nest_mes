@@ -9,6 +9,7 @@ import { RoutingCanvas } from '../routing-canvas.jsx';
 import { api, json, useRecords } from '../api.js';
 import { stockSize } from '../dimensions.js';
 import { ActionButton, DataTable, Messages, SectionHeader } from '../ui.jsx';
+import { BatchMesBanner } from '../components/BatchMesBanner.jsx';
 
 function FlowNode({ node, width, height, onOpen }) {
   const { operation, target, stepIndex, previewIndex, groupIndex, cutCount, x, y } = node;
@@ -79,10 +80,19 @@ export function Routing({ active, go, handoff }) {
   const completed = jobs.filter((item) => item.status === 'done' && item.checked_at);
   useEffect(() => {
     if (handoff?.page !== 'routing') return;
-    setJobId(String(handoff.jobId));
-    setFoamIndex(String(handoff.foamIndex));
-    resetPlan();
-  }, [handoff]);
+    if (handoff.jobId) {
+      setJobId(String(handoff.jobId));
+      setFoamIndex(String(handoff.foamIndex ?? 0));
+      resetPlan();
+    } else if (handoff.batchId) {
+      const match = completed.find((item) => item.batch_id === Number(handoff.batchId));
+      if (match) {
+        setJobId(String(match.id));
+        setFoamIndex('0');
+        resetPlan();
+      }
+    }
+  }, [handoff, jobs.length]);
   useEffect(() => {
     if (active && !jobId && completed.length) {
       setJobId(String(completed[0].id));
@@ -213,7 +223,6 @@ export function Routing({ active, go, handoff }) {
       });
       setSavedId(id);
       setStepIndex(null);
-      if (steps.length === revision.steps.length) setMessage(`已打开工序 #${id}`);
     } catch (issue) {
       setActionError(issue.message);
     } finally {
@@ -225,6 +234,7 @@ export function Routing({ active, go, handoff }) {
     <SectionHeader title="加工工序">
       <ActionButton type="button" className="secondary" onClick={() => go('nesting')}>返回排料</ActionButton>
     </SectionHeader>
+    <BatchMesBanner batchId={job?.batch_id} go={go} />
     <div className="shop-panel">
       <div className="shop-toolbar">
         <label>已核对排料<select value={jobId} disabled={busy || !completed.length} onChange={(event) => {
@@ -281,15 +291,14 @@ export function Routing({ active, go, handoff }) {
     </div>
     <Messages error={orderError} />
     {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
-    {jobsError && <ActionButton type="button" className="button secondary" onClick={refreshJobs}>重新读取排料任务</ActionButton>}
-    {!jobsError && !jobsLoaded && <Messages message="正在读取排料任务…" />}
-    {jobsLoaded && !jobsError && !completed.length && <Messages message="暂无已核对的排料任务。" />}
+    {jobsError && <ActionButton type="button" className="button secondary" onClick={refreshJobs}>重试</ActionButton>}
+    {!jobsError && !jobsLoaded && <p className="production-empty" role="status">正在读取排料任务…</p>}
     {jobId && jobError && <>
       <Messages error={'读取排料结果失败：' + jobError} />
-      <ActionButton type="button" className="button secondary" onClick={retryJob}>重新读取排料结果</ActionButton>
+      <ActionButton type="button" className="button secondary" onClick={retryJob}>重试</ActionButton>
     </>}
-    {jobId && !jobError && !result && <Messages message="正在读取排料结果…" />}
-    {result && !foams.length && <Messages message="所选结果没有排入零件的泡体。" />}
+    {jobId && !jobError && !result && <p className="production-empty" role="status">正在读取排料结果…</p>}
+    {result && !foams.length && <p className="production-empty">没有可加工的泡体</p>}
     <Messages error={actionError || savedError} message={message} />
     {plan && <>
       <div ref={visuals} className="routing-visuals-shell" data-expanded={expanded} data-overlay={overlay}>
@@ -315,7 +324,7 @@ export function Routing({ active, go, handoff }) {
         ...plan.steps.map(({ operation, target, instructions, lines, output }, index) => [
           operation, target, <>
             {instructions}
-            {lines && <details className="routing-cut-lines"><summary>{lines.length} 刀 · 查看位置</summary>
+            {lines && <details className="routing-cut-lines"><summary>{lines.length} 刀 · 查看刀位</summary>
               <ol>{lines.map((line, index) => <li key={index}>{line}</li>)}</ol>
             </details>}
           </>, outputs.get(index) ?? output, taskButton(index, operation),

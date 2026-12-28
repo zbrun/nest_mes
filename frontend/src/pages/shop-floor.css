@@ -1,9 +1,9 @@
 .shop-panel {
   margin-bottom: 18px;
-  padding: 18px 20px;
+  padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 5px;
 }
 .shop-toolbar, .shop-actions, .shop-queue-heading {
   display: flex;
@@ -11,26 +11,26 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.shop-toolbar { align-items: flex-end; gap: 16px 22px; }
+.shop-toolbar { align-items: flex-end; gap: 12px 16px; }
 .shop-toolbar label {
   display: grid;
   gap: 7px;
   flex: 1 1 170px;
   min-width: 0;
   max-width: 340px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
 .shop-toolbar label:first-child { flex-basis: 260px; }
 .shop-toolbar input { padding: 0 10px; border: 1px solid var(--line); min-width: 0; }
 .shop-toolbar input, .shop-toolbar select {
-  height: 36px;
+  height: 34px;
   border-radius: 5px;
   background: var(--field-background);
   color: var(--color-text-1);
 }
 .shop-actions { margin-left: auto; }
-.shop-actions .arco-btn { height: 36px; }
+.shop-actions .arco-btn { height: 34px; }
 .shop-page .shop-actions .arco-btn:disabled { color: var(--color-text-3); background: var(--color-fill-3); }
 .foam-strip { display: flex; overflow-x: auto; gap: 12px; margin-top: 18px; padding-bottom: 4px; }
 .foam-strip button {
@@ -44,27 +44,25 @@
   background: var(--surface);
   color: var(--color-text-1);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 5px;
   cursor: pointer;
 }
 .foam-strip button:hover { border-color: var(--teal); }
 .foam-strip button[aria-pressed=true] {
   border-color: var(--teal);
   background: var(--mint);
-  box-shadow: inset 3px 0 var(--teal);
 }
 .foam-strip small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 .shop-steps summary { font-size: 15px; font-weight: 600; cursor: pointer; }
 .shop-steps[open] summary { margin-bottom: 14px; }
 .shop-queue-heading { justify-content: space-between; margin-bottom: 16px; }
 
-.current-tasks { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.current-tasks table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
-.current-tasks th, .current-tasks td { padding: 14px 16px; white-space: nowrap; text-align: left; }
-.current-tasks th { background: var(--table-heading); font-weight: 600; }
+.current-tasks { overflow-x: auto; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+.current-tasks table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; font-variant-numeric: tabular-nums; }
+.current-tasks th, .current-tasks td { padding: 10px 14px; white-space: nowrap; text-align: left; }
 .current-tasks td { border-top: 1px solid var(--line); }
 .current-tasks tbody tr:hover { background: var(--stripe); }
-.current-tasks small { display: block; margin-top: 5px; color: var(--muted); white-space: normal; max-width: 280px; }
+.current-tasks small { font-size: 13px; display: block; margin-top: 5px; color: var(--muted); white-space: normal; max-width: 280px; }
 .current-tasks .shop-actions { flex-wrap: nowrap; }
 .current-tasks .routing-step { background: transparent; border: none; padding: 0; font-weight: 600; }
 .production-lines, .order-queue {
@@ -74,21 +72,27 @@
   margin-bottom: 16px;
   padding-bottom: 2px;
 }
+.production-lines { gap: 0; border-bottom: 1px solid var(--line); padding: 0; }
 .production-lines button {
   display: grid;
-  gap: 6px;
-  min-width: 200px;
+  gap: 4px;
+  min-width: 150px;
   text-align: left;
-  padding: 12px 18px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 8px;
-  color: var(--color-text-1);
-  cursor: pointer;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
 }
+.production-lines button:hover { background: var(--stripe); }
 .production-lines button[aria-pressed=true] {
+  color: var(--teal);
+  background: var(--surface);
   border-color: var(--teal);
-  box-shadow: inset 0 -3px var(--teal);
 }
-.production-lines span, .order-queue div > span:last-child { font-size: 13px; color: var(--muted); }
+.shop-panel > p { margin-top: 12px; }
+.simulation-note { font-size: 14px; color: var(--muted); }
+.shop-queue-heading .layer-controls { margin: 0; }
+.production-line .mes-table { margin-bottom: 0; }
+.production-lines span, .order-queue div > span:last-child { font-size: 14px; color: var(--muted); }
 .order-queue > div { display: flex; align-items: center; gap: 10px; white-space: nowrap; padding-right: 18px; }

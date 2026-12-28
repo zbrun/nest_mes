@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Tag } from '@arco-design/web-react';
+import { Button, Tag } from '@arco-design/web-react';
 import { api, json, useRecords } from '../api.js';
 import { ActionButton, Messages, SectionHeader } from '../ui.jsx';
 import { ScheduleTimeline } from './ScheduleTimeline.jsx';
+import { OpenPlanningView } from './OpenPlanningView.jsx';
 import './planning.css';
 
 const day = 86400000;
@@ -13,6 +14,29 @@ const orderType = 'application/x-nest-order';
 
 export function Planning({ active, go, handoff }) {
   const [orders, orderError] = useRecords('/orders', active);
+  const [mesOrders, , refreshMesOrders] = useRecords('/mes/orders', active);
+  const [workOrders, , refreshWorkOrders] = useRecords('/mes/work-orders', active);
+  const [products] = useRecords('/mes/products', active);
+  const [viewMode, setViewMode] = useState('timeline');
+  const [pendingOpen, setPendingOpen] = useState(true);
+  const [raisingLineId, setRaisingLineId] = useState(null);
+  const pendingMesLines = mesOrders.flatMap((co) =>
+    (co.lines || []).filter((l) => !l.work_order_id).map((l) => ({ order: co, line: l }))
+  );
+  async function raiseWoFromPlanning(orderId, lineId) {
+    setRaisingLineId(lineId);
+    setError('');
+    try {
+      const wo = await api('/mes/orders/' + orderId + '/lines/' + lineId + '/raise-wo', { method: 'POST' });
+      refreshMesOrders();
+      refreshWorkOrders();
+      go('workorders', { workOrderId: wo.id });
+    } catch (issue) {
+      setError(issue.message);
+    } finally {
+      setRaisingLineId(null);
+    }
+  }
   const [lines, lineError] = useRecords('/production/lines', active);
   const [entries, setEntries] = useState([]);
   const [lineId, setLineId] = useState('');
@@ -21,6 +45,7 @@ export function Planning({ active, go, handoff }) {
   const handled = useRef(null);
   useEffect(() => {
     if (handoff?.page === 'schedule' && handoff.lineId) setLineId(String(handoff.lineId));
+    if (handoff?.page === 'schedule' && handoff.batchId) setViewMode('line');
   }, [handoff]);
   const [recentPlans, setRecentPlans] = useState([]);
   const [error, setError] = useState('');
@@ -113,7 +138,63 @@ export function Planning({ active, go, handoff }) {
   }
 
   return <section className="report-section">
-    <SectionHeader title="订单排产" />
+    <SectionHeader title="订单排产">
+      <div className="actions">
+        <Button size="small" type={viewMode === 'timeline' ? 'primary' : 'secondary'} onClick={() => setViewMode('timeline')}>
+          排产时间线
+        </Button>
+        <Button size="small" type={viewMode === 'line' ? 'primary' : 'secondary'} onClick={() => setViewMode('line')}>
+          产线排程
+        </Button>
+      </div>
+    </SectionHeader>
+    {viewMode === 'timeline' ? (
+      <OpenPlanningView
+        mesOrders={mesOrders}
+        workOrders={workOrders}
+        products={products}
+        onRaiseWo={raiseWoFromPlanning}
+        raisingLineId={raisingLineId}
+        go={go}
+      />
+    ) : <>
+    {pendingMesLines.length > 0 && (
+      <div className="mes-pending-bar">
+        <div className="mes-card-header" style={{ marginBottom: pendingOpen ? 10 : 0 }}>
+          <div className="mes-toolbar-group">
+            <strong>待建工单</strong>
+            <Tag color="orange">{pendingMesLines.length} 条明细</Tag>
+          </div>
+          <Button type="text" size="mini" onClick={() => setPendingOpen((v) => !v)}>
+            {pendingOpen ? '收起' : '展开'}
+          </Button>
+        </div>
+        {pendingOpen && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {pendingMesLines.map(({ order, line }) => (
+              <div key={line.id} className="mes-context-row" style={{ fontSize: 13 }}>
+                <div className="mes-toolbar-group">
+                  <strong>{order.number}</strong>
+                  <span>{order.customer}</span>
+                  <Tag size="small" color="teal">
+                    {line.product_code} {line.product?.name || ''} × {line.quantity}
+                  </Tag>
+                  {order.ship_date && <span style={{ color: 'var(--muted)', fontSize: 12 }}>发货期：{order.ship_date}</span>}
+                </div>
+                <Button
+                  type="primary"
+                  size="mini"
+                  loading={raisingLineId === line.id}
+                  onClick={() => raiseWoFromPlanning(order.id, line.id)}
+                >
+                  创建工单
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
     {!lines.length && !lineError && <ActionButton type="button" onClick={() => go('lines')}>配置产线</ActionButton>}
     <Messages error={error || orderError || lineError || queueError || planError}
       message={saved ? saved.length + ' 张订单已排产' : ''} />
@@ -121,7 +202,7 @@ export function Planning({ active, go, handoff }) {
       const work = plan.work_orders[0];
       return <ActionButton key={plan.id} type="button" onClick={() => go('nesting', {
         batchId: work.batch_id, workId: work.number, lineId: plan.line_id,
-      })}>{code(work.batch_id)} · 去排料</ActionButton>;
+      })}>{code(work.batch_id)} · 排料</ActionButton>;
     })}</div>}
     <form onSubmit={save}>
       <div className="planning-controls">
@@ -152,7 +233,7 @@ export function Planning({ active, go, handoff }) {
               <strong>{code(item.batch_id)}</strong>
               <span>{item.quantity} 件</span>
             </button>)}
-            {queueLoaded && !available.length && <p className="planning-empty">暂无可排订单。</p>}
+            {queueLoaded && !available.length && <p className="planning-empty">暂无待排订单</p>}
           </div>
         </aside>
         <div className="planning-section planning-drop-zone"
@@ -168,7 +249,7 @@ export function Planning({ active, go, handoff }) {
             if (item && cell) addOrder(item, cell.dataset.scheduleDate, Number(cell.closest('[data-draft-id]')?.dataset.draftId));
           }}>
           <div className="planning-stage-heading">
-            <h2>生产时间线</h2>
+            <h2>排产日程</h2>
             <span>{locked.length} 条已锁定 · {cannotFit
               ? <Tag color="orangered">产线日期重叠</Tag>
               : entries.length + ' 张待保存'}</span>
@@ -181,9 +262,10 @@ export function Planning({ active, go, handoff }) {
               }} onRemove={(id) => {
                 setSaved(null); setEntries((rows) => rows.filter((row) => row.batch_id !== id));
               }} />}
-          {!entries.length && <p className="planning-drop-empty">把上方订单拖到这里，或直接点击订单</p>}
+          {available.length > 0 && !entries.length && <p className="planning-drop-empty">点击待排订单，或拖至排产日期</p>}
         </div>
       </div>
     </form>
+  </>}
   </section>;
 }

@@ -5,18 +5,24 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from equipment import bind_equipment, dispatch_stations, validate_graph, station_path
 from workspace import Name, RoutingDevice, RoutingMypxRequest, RoutingStep, build_routing_mypx, database, vertical_cut_groups
 from workspace import allocation_excess, foam_counts
 
 
 router = APIRouter(prefix="/api/production")
-StationKind = Literal["GHH", "GHL", "manual"]
+StationKind = Literal["GHH", "GHL", "manual", "CK", "VK", "HV", "GROUP", "XIE"]
 
 
 class Station(BaseModel):
     code: Name
     name: Name
     kind: StationKind
+    model: str = ""
+    machine_code: str = Field(default="", max_length=60)
+    x: int = Field(default=0, ge=0, le=12000)
+    y: int = Field(default=0, ge=0, le=12000)
+    outputs: list[Name] | None = Field(default=None, max_length=29)
     enabled: bool = True
     reverse_feed: bool = False
     return_material: bool = False
@@ -77,9 +83,12 @@ def update_line(line_id: int, line: ProductionLine):
 def save_line(line, line_id=None):
     if len({station.code.casefold() for station in line.stations}) != len(line.stations):
         raise HTTPException(422, "同一产线内的工位编号必须唯一")
+    validate_graph(line.stations)
     stations = json.dumps([station.model_dump() for station in line.stations], ensure_ascii=False)
     try:
         with database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            bind_equipment(db, line, line_id)
             if line_id is None:
                 line_id = db.execute(
                     "INSERT INTO production_lines(code, name, stations) VALUES (?, ?, ?)",
@@ -100,18 +109,11 @@ def save_line(line, line_id=None):
 
 
 def plan_task_specs(snapshot, line):
-    # 同类型有多个可用工位时，按产线配置顺序使用第一个。
-    selected = {}
-    for station in line["stations"]:
-        if station["enabled"]:
-            selected.setdefault(station["kind"], station)
-    for index, saved_step in enumerate(snapshot["steps"]):
-        step = RoutingStep.model_validate(saved_step)
-        kind = "GHH" if step.operation == "片切" else "GHL" if step.operation.startswith("立切") else "manual"
-        station = selected.get(kind)
-        if not station:
-            label = "人工" if kind == "manual" else kind
-            raise HTTPException(422, f"排产产线缺少「{step.operation}」需要的{label}工位，请检查产线配置")
+    steps = [RoutingStep.model_validate(item) for item in snapshot["steps"]]
+    kinds = ["GHH" if s.operation == "片切" else "GHL" if s.operation.startswith("立切") else "manual"
+             for s in steps]
+    path = station_path(line["stations"], kinds)
+    for index, (step, station, kind) in enumerate(zip(steps, path, kinds)):
         if kind == "manual":
             yield station, step, step.target, None
             continue
@@ -171,7 +173,7 @@ def check_dispatch(db, request):
 @router.post("/runs", status_code=201)
 def create_run(request: ProductionRun):
     with database() as db:
-        line = find_line(db, check_dispatch(db, request))
+        line = dispatch_stations(db, find_line(db, check_dispatch(db, request)))
         plan = db.execute("SELECT data FROM routing_plans WHERE id = ?", (request.plan_id,)).fetchone()
         if plan is None:
             raise HTTPException(404, "找不到已保存的工序")
@@ -193,7 +195,8 @@ def create_run(request: ProductionRun):
         check_workpiece(db, workpiece)
         if check_dispatch(db, request) != line["id"]:
             raise HTTPException(409, "排产已变更，请重新下发")
-        if find_line(db, line["id"])["revision"] != line["revision"]:
+        current = dispatch_stations(db, find_line(db, line["id"]))
+        if current["revision"] != line["revision"] or current["stations"] != line["stations"]:
             raise HTTPException(409, "产线配置已更新，请重新下发")
         run_id = db.execute(
             """INSERT INTO production_runs(line_id, plan_id, workpiece, line_code, line_name)
@@ -299,7 +302,10 @@ def read_task(task_id: int):
             (task_id,),
         )]
         task = as_task(row, line_queue(db))
-        return {**task, "events": events, "receipt_parts": final_task_parts(db, task)}
+        from mes_ext import offcuts_for_run
+        run_offcuts, run_collected = offcuts_for_run(db, task["run_id"])
+        return {**task, "events": events, "receipt_parts": final_task_parts(db, task),
+                "run_offcuts": run_offcuts, "run_offcuts_collected": run_collected}
 
 
 @router.get("/tasks/{task_id}/mypx")
@@ -320,8 +326,12 @@ def record_task_event(task_id: int, event: TaskEvent):
                          JOIN simulation_line s ON s.line_id=r.line_id
                          WHERE t.id=? AND s.enabled=1""", (task_id,)).fetchone():
             raise HTTPException(409, "请先暂停模拟产线再手动报工")
+        apply_event.collected_offcuts = None
         apply_event(db, task_id, event)
-    return read_task(task_id)
+        collected = apply_event.collected_offcuts
+    task = read_task(task_id)
+    task["collected_offcuts"] = collected
+    return task
 
 
 def apply_event(db, task_id, event):
@@ -373,3 +383,7 @@ def apply_event(db, task_id, event):
     if receipts is not None:
         db.execute("INSERT INTO production_part_receipts(event_id, data) VALUES(?,?)",
                    (saved.lastrowid, json.dumps(receipts, ensure_ascii=False)))
+    if event.status == "completed":
+        # 泡体最后一道工序完工：自动把切割剩余的可用余料收入余料管理。
+        from mes_ext import collect_offcuts_after_final_task
+        apply_event.collected_offcuts = collect_offcuts_after_final_task(db, task_id)

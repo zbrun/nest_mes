@@ -12,11 +12,14 @@ from production import router as production_router
 from simulation import setup_simulation, simulate, router as simulation_router
 from planning import router as planning_router
 from orders import router as orders_router
+from mes_ext import ensure_mes_schema, router as mes_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     stop = Event()
+    with __import__('workspace').database() as db:
+        ensure_mes_schema(db)
     setup_simulation()
     simulator = Thread(target=simulate, args=(stop,), daemon=True)
     simulator.start()
@@ -36,6 +39,7 @@ app.include_router(production_router)
 app.include_router(simulation_router)
 app.include_router(planning_router)
 app.include_router(orders_router)
+app.include_router(mes_router)
 
 
 class HealthResponse(BaseModel):

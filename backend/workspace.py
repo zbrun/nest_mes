@@ -187,6 +187,8 @@ class Job(BaseModel):
     bottom_skin: Allowance = 0
     time_limit: int = Field(default=30, ge=1, le=43_200)
     priority: Literal["volume", "pieces"] = "volume"
+    stock_source: Literal["both", "offcut", "raw"] = "both"
+    prefer_offcut: bool = True
 
 
 def part_key(order_no, part_no, material, length, width, height):
@@ -349,7 +351,9 @@ def release_conflict(job_id: int):
             raise HTTPException(409, "已下发的排料不能撤回")
         # 仅撤销冲突排图的核对，原排图和工序记录保留供追溯。
         db.execute("DELETE FROM nesting_checks WHERE job_id=?", (job_id,))
-        return {"checked": False}
+        from mes_ext import restore_offcuts_for_job
+        restored = restore_offcuts_for_job(db, job_id)
+        return {"checked": False, "restored_offcuts": restored}
 
 
 @router.post("/nesting/jobs/{job_id}/check")
@@ -384,9 +388,11 @@ def check_job(job_id: int):
             raise HTTPException(409, "没有可核对的有效排入件数")
         if allocation_excess(db, batch_id, previous + packed):
             raise HTTPException(409, "排料超出订单需求，请按剩余件数重新排料")
+        from mes_ext import consume_offcuts_for_job
+        consumed = consume_offcuts_for_job(db, job_id, json.loads(row["result"]))
         db.execute("INSERT INTO nesting_checks(job_id, packed) VALUES (?, ?)",
                    (job_id, json.dumps(list(packed.items()))))
-        return {"checked": True}
+        return {"checked": True, "used_offcuts": consumed}
 
 
 @router.post("/nesting/jobs", status_code=202)
@@ -398,9 +404,19 @@ def create_job(job: Job):
         batch = db.execute("SELECT data FROM batches WHERE id = ?", (job.batch_id,)).fetchone()
         if batch is None:
             raise HTTPException(404, "找不到订单批次")
-        stock = [json.loads(row["data"]) for row in db.execute("SELECT data FROM stock ORDER BY code")]
+        stock = [{**json.loads(row["data"]), "source": "raw"}
+                 for row in db.execute("SELECT data FROM stock ORDER BY code")]
         kind = {"A": "measured", "B.1": "long", "B.2": "short"}[job.mode]
-        matching = [item for item in stock if item["kind"] == kind]
+        raw = [item for item in stock if item["kind"] == kind] if job.stock_source in ("both", "raw") else []
+        offcuts = []
+        if job.stock_source in ("both", "offcut"):
+            from mes_ext import available_offcut_stock
+            # 余料是已实测的整块，任何排料模式都可直接使用。
+            offcuts = available_offcut_stock(db)
+        if offcuts and job.prefer_offcut:
+            matching = [*offcuts, *raw]
+        else:
+            matching = sorted([*offcuts, *raw], key=lambda item: item["code"])
         lines = json.loads(batch["data"])
         if job.schedule_id:
             # 工单排料使用发布时冻结的需求，避免后续 BOM 或计划调整覆盖已经下发的数据。
@@ -414,11 +430,16 @@ def create_job(job: Job):
         if job.mode == "A":
             matching = [item for item in matching if item["code"] == job.stock_code]
             if not matching:
-                raise HTTPException(422, "找不到所选实测泡体")
+                raise HTTPException(422, "找不到所选实测泡体或可用余料")
             job.material = matching[0]["material"]
         lines = [line for line in lines if not job.material or line["material"] == job.material]
         if not lines:
             raise HTTPException(422, "订单批次中没有该材质")
+        if not any(item["material"] in {line["material"] for line in lines} for item in matching):
+            if job.stock_source == "offcut":
+                raise HTTPException(422, "余料库中没有该材质的可用余料")
+            if job.stock_source == "raw":
+                raise HTTPException(422, "原泡库中没有该排料模式可用的物料")
         packed = checked_counts(db, job.batch_id).get(job.batch_id, Counter())
         lines = [line for line in remaining_lines(lines, packed) if line["quantity"]]
         if not lines:

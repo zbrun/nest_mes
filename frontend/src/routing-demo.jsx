@@ -77,8 +77,8 @@ export function RoutingDemo({ active, foam, plan, selectedStep }) {
     </div>;
   }
 
-  const stepSelector = <label className="routing-demo-step">演示工序
-    <select value={stepIndex} onChange={(event) => seek(Number(event.target.value))}>
+  const stepSelector = <label className="routing-demo-step">
+    <select aria-label="演示工序" value={stepIndex} onChange={(event) => seek(Number(event.target.value))}>
       <option value={-1}>1 · 选料</option>
       {plan.map(({ operation, target }, index) => <option value={index} key={index}>
         {index + 2} · {operation} · {target}
@@ -86,7 +86,7 @@ export function RoutingDemo({ active, foam, plan, selectedStep }) {
     </select>
   </label>;
   const imageLabel = step ? `原泡工序爆炸图，${step.operation}` : '3D 示意图，待加工原泡';
-  const unavailable = '当前浏览器无法使用 WebGL，可在下方查看工序和切割位置。';
+  const unavailable = 'WebGL 不可用，请查看工序明细。';
 
   return <section className="routing-demo" aria-label="3D 工序爆炸图">
     <div className="routing-demo-header">
@@ -96,7 +96,7 @@ export function RoutingDemo({ active, foam, plan, selectedStep }) {
     {stepSelector}
     <div className="routing-viewport">
       <Foam3D {...picture} orbit={cameraControls} pointer={previewPointer} label={imageLabel} fallback={unavailable} />
-      <button type="button" className="button secondary routing-enlarge" aria-haspopup="dialog" onClick={openView}>放大查看</button>
+      <button type="button" className="button secondary routing-enlarge" aria-haspopup="dialog" onClick={openView}>放大</button>
     </div>
     <dialog className="foam-dialog routing-view-dialog" ref={dialog} aria-labelledby={dialogTitle} onClose={() => setExpanded(false)}>
       <div className="foam-toolbar">

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Empty } from '@arco-design/web-react';
+import { Empty, Tag } from '@arco-design/web-react';
+import './offcuts.css';
 import './nesting.css';
 import { api, json, useRecords } from '../api.js';
 import { FoamDrawing } from '../foam-drawing.jsx';
+import { BatchMesBanner } from '../components/BatchMesBanner.jsx';
 import { ActionButton, DataTable, Messages, NumericField, OrderTable, SectionHeader } from '../ui.jsx';
 
 const statuses = { queued: '排队中', running: '计算中', done: '计算完成', failed: '计算失败' };
@@ -11,7 +13,7 @@ export function Nesting({ active, go, handoff }) {
   const [orders, orderError, refreshOrders] = useRecords('/orders', active);
   const orderCode = (id) => orders.find((row) => row.batch_id === id)?.order_code ?? '#' + id;
   const [expanded, setExpanded] = useState(false);
-  const [batches, batchesError] = useRecords('/orders/batches', active);
+  const [batches, batchesError, refreshBatches] = useRecords('/orders/batches', active);
   const [jobs, jobsError, refresh] = useRecords('/nesting/jobs', active);
   const [plans, plansError] = useRecords('/schedules', active);
   const [workId, setWorkId] = useState('');
@@ -37,12 +39,33 @@ export function Nesting({ active, go, handoff }) {
   useEffect(() => {
     if (handoff?.page !== 'nesting') return;
     setWorkId(handoff.workId ?? '');
-    setBatchId(String(handoff.batchId));
-    setJobId('');
+    if (handoff.batchId) setBatchId(String(handoff.batchId));
+    refreshBatches();
+    refreshOrders();
+    setJobId(handoff.jobId ? Number(handoff.jobId) : '');
     setError('');
   }, [handoff]);
   const unplaced = orders.find((row) => row.batch_id === batch?.id)?.unplaced_quantity;
   const [checking, setChecking] = useState(false);
+  const [stockSource, setStockSource] = useState('both-prefer');
+  const [stockCode, setStockCode] = useState('');
+  const [stock, , refreshStock] = useRecords('/stock', active);
+  const [offcuts, , refreshOffcuts] = useRecords('/mes/offcuts?status=available', active);
+  const sourceSettings = {
+    'both-prefer': { stock_source: 'both', prefer_offcut: true },
+    'both-best': { stock_source: 'both', prefer_offcut: false },
+    offcut: { stock_source: 'offcut', prefer_offcut: true },
+    raw: { stock_source: 'raw', prefer_offcut: false },
+  }[stockSource];
+  const stockKind = { A: 'measured', 'B.1': 'long', 'B.2': 'short' }[mode];
+  const rawForMode = stock.filter((item) => item.kind === stockKind);
+  const modeAChoices = [
+    ...(sourceSettings.stock_source !== 'raw' ? offcuts.filter((item) => item.status === 'available' && item.quantity > 0)
+      .map((item) => ({ ...item, source: 'offcut' })) : []),
+    ...(sourceSettings.stock_source !== 'offcut' ? rawForMode.map((item) => ({ ...item, source: 'raw' })) : []),
+  ];
+  const chosenStock = modeAChoices.find((item) => item.code === stockCode) ?? modeAChoices[0];
+  const summaryMaterials = mode === 'A' && chosenStock ? [chosenStock.material] : materials;
 
   async function checkResult() {
     setChecking(true);
@@ -54,6 +77,7 @@ export function Nesting({ active, go, handoff }) {
       setJob((current) => current?.id === checked.id ? checked : current);
       refresh();
       refreshOrders();
+      refreshOffcuts();
     } catch (issue) {
       setError(issue.message);
     } finally {
@@ -94,7 +118,10 @@ export function Nesting({ active, go, handoff }) {
         ...data, mode, batch_id: batch.id,
         schedule_id: work?.scheduleId ?? null,
         allow_split: data.allow_split === 'on',
+        ...sourceSettings,
+        ...(mode === 'A' ? { stock_code: chosenStock?.code ?? null } : {}),
       }));
+      refreshOffcuts();
       setJobId(result.id);
       refresh();
     } catch (issue) {
@@ -106,6 +133,7 @@ export function Nesting({ active, go, handoff }) {
 
   return <section className="report-section nest-page">
     <SectionHeader title="3D 排料" />
+    <BatchMesBanner batchId={batch?.id} go={go} showMissingStockAction onStockAdded={() => { refresh(); refreshOrders(); }} />
     <Messages error={error || orderError || batchesError || jobsError || plansError} />
     {batch ? <form className="nest-panel" onSubmit={start} onInvalid={() => setExpanded(true)}>
       <div className="grid-form">
@@ -123,11 +151,25 @@ export function Nesting({ active, go, handoff }) {
       <label>排料模式<select value={mode} onChange={(event) => setMode(event.target.value)}>
         <option value="B.1">长泡</option>
         <option value="B.2">标准短泡</option>
+        <option value="A">单块试排</option>
       </select></label>
+      <label>采料来源<select value={stockSource} onChange={(event) => setStockSource(event.target.value)}>
+        <option value="both-prefer">余料库 + 原泡库（优先余料）</option>
+        <option value="both-best">余料库 + 原泡库（按利用率最优）</option>
+        <option value="offcut">仅余料库</option>
+        <option value="raw">仅原泡库</option>
+      </select></label>
+      {mode === 'A' && <label>试排泡体<select value={chosenStock?.code ?? ''} onChange={(event) => setStockCode(event.target.value)}>
+        {!modeAChoices.length && <option value="">没有可选的实测泡体或余料</option>}
+        {modeAChoices.map((item) => <option key={item.source + item.code} value={item.code}>
+          {item.source === 'offcut' ? '[余料]' : '[原泡]'} {item.code} · {item.material} · {item.length_mm} × {item.width_mm} × {item.height_mm}
+          {item.source === 'offcut' && item.quantity > 1 ? ' · ' + item.quantity + ' 块' : ''}
+        </option>)}
+      </select></label>}
       <div className="nest-buttons">
         <ActionButton type="button" className="secondary" aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}>{expanded ? '收起参数' : '排料参数'}</ActionButton>
-        <ActionButton loading={busy} disabled={busy || checking || unplaced === 0}>
+        <ActionButton loading={busy} disabled={busy || checking || unplaced === 0 || (mode === 'A' && !chosenStock)}>
           {unplaced == null ? '开始排料' : unplaced ? '补排剩余' : '已排完'}
         </ActionButton>
       </div>
@@ -144,15 +186,23 @@ export function Nesting({ active, go, handoff }) {
         <option value="volume">成品体积优先</option>
         <option value="pieces">排入件数优先</option>
       </select></label>
-      {mode === 'B.1' && <label className="check"><input type="checkbox" name="allow_split" />允许立刀断泡＋人工分料</label>}
+      {mode === 'B.1' && <label className="check"><input type="checkbox" name="allow_split" />允许立刀断泡和人工分料</label>}
       </div>
       <div className="nest-demand">
+        <span className="nest-stock-chip" aria-label="采料库存概况">
+          {summaryMaterials.map((material) => <span key={material}><strong>{material}</strong>：原泡 {
+            count(stock.filter((item) => item.material === material && item.kind === stockKind)
+              .reduce((sum, item) => sum + item.quantity, 0))} 块 · 可用余料 {
+            count(offcuts.filter((item) => item.material === material && item.status === 'available')
+              .reduce((sum, item) => sum + item.quantity, 0))} 块</span>)}
+          {!summaryMaterials.length && <span>暂无材质</span>}
+        </span>
         <span>{materials.length} 种材质</span>
         <span>{partCount} 种零件</span>
         <strong>合计 {count(batch.lines.reduce((sum, line) => sum + line.quantity, 0))} 件</strong>
         {unplaced != null && <span>未排 {count(unplaced)} 件</span>}
       </div>
-    </form> : <p>请先保存订单批次并登记对应材质的物料。</p>}
+    </form> : <p>请先录入订单和物料</p>}
     <section className="nest-panel nest-results">
       <div className="nest-heading">
       <h2>排料结果</h2>
@@ -169,19 +219,20 @@ export function Nesting({ active, go, handoff }) {
         </ActionButton>}
       {job?.checked_at && job.id === selectedJob && <ActionButton type="button" onClick={() => go('routing', {
         batchId: job.batch_id, jobId: job.id, foamIndex: 0,
-      })}>去工序</ActionButton>}
+      })}>编排工序</ActionButton>}
       </div>
       {!selectedJob && <Empty description="暂无排料任务" />}
-      {job && job.id === selectedJob && <JobResults key={job.id} job={job} />}
+      {job && job.id === selectedJob && <JobResults key={job.id} job={job} go={go} onOffcutsChanged={refreshOffcuts} />}
     </section>
   </section>;
 }
 
-function JobResults({ job }) {
+function JobResults({ job, go, onOffcutsChanged }) {
   const [material, setMaterial] = useState('');
   const selected = job.result.find((item) => item.material === material) ?? job.result[0];
   return <>
-    <Messages error={job.error} message={['queued', 'running'].includes(job.status) ? statuses[job.status] : ''} />
+    <Messages error={job.error} />
+    {['queued', 'running'].includes(job.status) && <p role="status" className="production-empty">{statuses[job.status]}</p>}
     {job.status === 'done' && <NestingReport results={job.result} />}
     {job.result.length > 1 && <div className="nest-materials">
       {job.result.map((item) => <button type="button" key={item.material}
@@ -189,6 +240,8 @@ function JobResults({ job }) {
         {item.material} · {item.foams.length} 块
       </button>)}
     </div>}
+    {job.status === 'done' && job.result.some((item) => item.foams.length > 0) &&
+      <OffcutCollectBar job={job} go={go} onChanged={onOffcutsChanged} />}
     {selected && <MaterialResult key={selected.material} result={selected} />}
   </>;
 }
@@ -246,6 +299,57 @@ function NestingReport({ results }) {
   </section>;
 }
 
+function OffcutCollectBar({ job, go, onChanged }) {
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/mes/offcuts/preview?job_id=' + job.id, { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setPreview(data); })
+      .catch((issue) => { if (!controller.signal.aborted) setError(issue.message); });
+    return () => controller.abort();
+  }, [job.id, job.checked_at, revision]);
+  async function collect() {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api('/mes/offcuts/collect', json('POST', { job_id: job.id }));
+      setMessage(result.already_collected
+        ? '该排料任务的余料此前已收集入库'
+        : '已收集 ' + result.created_count + ' 块余料入余料管理');
+      setRevision((value) => value + 1);
+      onChanged?.();
+    } catch (issue) {
+      setError(issue.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const foams = preview?.foams ?? [];
+  const pending = foams.filter((foam) => !foam.already_collected);
+  const pendingCount = pending.reduce((sum, foam) => sum + foam.offcuts.reduce((n, item) => n + item.quantity, 0), 0);
+  const collectedCount = foams.reduce((sum, foam) => sum + foam.collected_offcuts.reduce((n, item) => n + item.quantity, 0), 0);
+  const allFoams = job.result.flatMap((item) => item.foams);
+  const offcutUsed = allFoams.filter((foam) => foamSource(foam) === 'offcut').length;
+  return <div className="nest-offcut-actions">
+    <span>本次用泡：余料库 {offcutUsed} 块 · 原泡库 {allFoams.length - offcutUsed} 块</span>
+    {preview && (foams.length > 0 && !pending.length
+      ? <Tag color="gray">余料已收集{collectedCount ? ' · ' + collectedCount + ' 块' : ''}</Tag>
+      : <Tag color={pendingCount ? 'orange' : 'gray'}>可收集余料 {pendingCount} 块（≥150 mm）</Tag>)}
+    <ActionButton type="button" loading={busy} disabled={busy || !pending.length || !pendingCount} onClick={collect}>收集余料入库</ActionButton>
+    {(message || collectedCount > 0) && go && <ActionButton type="button" className="secondary"
+      onClick={() => go('offcuts', { jobId: job.id })}>查看余料</ActionButton>}
+    <Messages error={error} message={message} />
+  </div>;
+}
+
+function foamSource(foam) {
+  return foam.stock_source || foam.source || 'raw';
+}
+
 function MaterialResult({ result }) {
   const [selected, setSelected] = useState(0);
   const foam = result.foams[selected];
@@ -253,12 +357,19 @@ function MaterialResult({ result }) {
     <div className="nest-heading">
       <h3>{result.material}</h3><span>{result.state} · {result.foams.length} 块</span>
       {foam && <select aria-label="泡体排图" value={selected} onChange={(event) => setSelected(Number(event.target.value))}>
-        {result.foams.map((item, index) => <option key={index} value={index}>{item.code} · 第 {item.copy} 块</option>)}
+        {result.foams.map((item, index) => <option key={index} value={index}>
+          {foamSource(item) === 'offcut' ? '[余料库] ' : '[原泡库] '}{item.code} · 第 {item.copy} 块
+        </option>)}
       </select>}
     </div>
     {foam ? <>
+      <div className="nest-offcut-actions">
+        <Tag color={foamSource(foam) === 'offcut' ? 'orange' : 'arcoblue'}>
+          {foamSource(foam) === 'offcut' ? '余料库' : '原泡库'}</Tag>
+        <span>{foam.code} · {foam.length_mm} × {foam.width_mm} × {foam.height_mm} mm · 利用率 {(foam.utilization * 100).toFixed(2)}%</span>
+      </div>
       <FoamDrawing key={selected} foam={foam} />
     </> : <p>暂无排图</p>}
-    {result.remaining.length ? <><h3>未排明细</h3><OrderTable lines={result.remaining} /></> : <p>已排完</p>}
+    {result.remaining.length ? <><h3>未排明细</h3><OrderTable lines={result.remaining} /></> : null}
   </div>;
 }

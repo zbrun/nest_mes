@@ -1,0 +1,14 @@
+.offcut-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.offcut-kpis { margin-bottom: 12px; }
+.offcut-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.offcut-form-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--color-text-2); }
+.offcut-form-grid .arco-input-number, .offcut-form-grid .arco-select { width: 100%; }
+.offcut-form-wide { grid-column: 1 / -1; }
+.offcut-collect-controls { grid-template-columns: 2fr 1.4fr 1fr; margin-bottom: 8px; }
+.offcut-hint { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
+.offcut-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.nest-stock-chip { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 4px 10px;
+  border-radius: 4px; background: var(--stripe); color: var(--color-text-2); font-size: 13px; }
+.nest-stock-chip strong { color: var(--color-text-1); }
+.nest-offcut-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+@media (max-width: 720px) { .offcut-form-grid, .offcut-collect-controls { grid-template-columns: 1fr; } }

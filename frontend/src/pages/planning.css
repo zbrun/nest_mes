@@ -2,7 +2,7 @@
   margin-bottom: 14px;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--surface);
 }
 .planning-section h2 { font-size: 17px; margin: 0 0 10px; }
@@ -18,12 +18,13 @@
 .planning-stage-heading span, .planning-plan-summary, .planning-empty { color: var(--muted); font-size: 14px; }
 .planning-section .arco-table-td input[type='number'] { width: 88px; }
 
-.planning-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
+.planning-controls label { max-width: 100%; }
+.planning-controls { background: var(--surface); padding: 14px 16px; border: 1px solid var(--line); border-radius: 5px; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
 .planning-controls label, .planning-version-choice { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 .planning-controls :is(input, select), .planning-version-choice select {
   min-height: 34px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 5px 8px;
   background: var(--surface);
 }
@@ -46,7 +47,7 @@
   padding: 9px 10px;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--color-text-1);
   background: var(--stripe);
   cursor: grab;
@@ -54,9 +55,9 @@
 .planning-order-queue button:hover { border-color: var(--teal); }
 .planning-order-queue button span { font-size: 12px; color: var(--muted); }
 .planning-drop-zone { min-height: 280px; }
-.planning-drop-zone .planning-stage-heading h2 { font-size: 20px; }
-.planning-drop-empty { padding: 44px 16px; text-align: center; border: 1px dashed var(--line); color: var(--muted); }
-.schedule-timeline { overflow-x: auto; margin-block: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.planning-drop-zone .planning-stage-heading h2 { font-size: 17px; }
+.planning-drop-empty { padding: 12px 0; font-size: 14px; color: var(--muted); }
+.schedule-timeline { overflow-x: auto; margin-block: 10px; border: 1px solid var(--line); border-radius: 4px; }
 .gantt-row { display: grid; grid-template-columns: 210px minmax(630px, 1fr); min-width: var(--chart-width); min-height: 46px; }
 .gantt-row + .gantt-row { border-block-start: 1px solid var(--line); }
 .gantt-header { min-height: 38px; background: var(--stripe); color: var(--muted); font-size: 13px; }
@@ -80,7 +81,7 @@
   border: 0;
   border-radius: 5px;
   color: white;
-  background: #00786d;
+  background: rgb(var(--primary-6));
   font-size: 12px;
 }
 .gantt-handle { touch-action: none; cursor: grab; user-select: none; }

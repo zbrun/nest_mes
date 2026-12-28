@@ -2,6 +2,7 @@ import { Tag } from '@arco-design/web-react';
 import './shop-floor.css';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton, DataTable, SectionHeader } from '../ui.jsx';
+import { BatchMesBanner } from '../components/BatchMesBanner.jsx';
 import { api, json, useRecords } from '../api.js';
 
 const statusLabels = { pending: '待执行', running: '执行中', completed: '已完成', failed: '异常' };
@@ -19,12 +20,13 @@ function MypxLink({ task }) {
     : '—';
 }
 
-function TaskDetails({ manual, taskId, onUpdate, taskSelect }) {
+function TaskDetails({ manual, taskId, onUpdate, taskSelect, go }) {
   const [task, setTask] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState('completed');
+  const [offcutNotice, setOffcutNotice] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
     api('/production/tasks/' + taskId, { signal: controller.signal }).then(setTask).catch((issue) => {
@@ -49,6 +51,7 @@ function TaskDetails({ manual, taskId, onUpdate, taskSelect }) {
       }));
       setTask(updated);
       setResult('completed');
+      if (updated.collected_offcuts) setOffcutNotice(updated.collected_offcuts);
       onUpdate();
     } catch (issue) {
       setError(issue.message);
@@ -60,10 +63,25 @@ function TaskDetails({ manual, taskId, onUpdate, taskSelect }) {
   return <>
     {error && <p className="notice" role="alert">{error}</p>}
     {!task && !error && <p role="status">正在读取任务…</p>}
+    {task && (offcutNotice || (task.status === 'completed' && task.run_offcuts_collected)) && <div
+      className="mes-message" role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <span>{(() => {
+        const list = offcutNotice ? offcutNotice.offcuts : (task.run_offcuts || []);
+        const blocks = list.reduce((sum, item) => sum + item.quantity, 0);
+        return blocks
+          ? '泡体切割完成，已收集 ' + blocks + ' 块余料入余料管理：' + list.map((item) =>
+            item.code + '（' + item.length_mm + ' × ' + item.width_mm + ' × ' + item.height_mm + '）').join('、')
+          : '泡体切割完成，该泡体没有达到最小尺寸（150 mm）的可回收余料。';
+      })()}</span>
+      {go && <ActionButton type="button" className="secondary" size="small" onClick={() => go('offcuts')}>前往余料管理</ActionButton>}
+    </div>}
     {task && <>
       <dl className="production-details">
         <dt>工件编号</dt><dd>{task.workpiece}</dd>
         <dt>工位</dt><dd>{task.station.code} · {task.station.name}</dd>
+        {(task.station.machine_code || task.station.model) && <>
+          <dt>设备</dt><dd>{[task.station.machine_code, task.station.model].filter(Boolean).join(' · ')}</dd>
+        </>}
         <dt>动作</dt><dd>{task.action} · {task.target}</dd>
         <dt>工序来源</dt><dd>工序 #{task.plan_id} · {task.instructions}</dd>
         <dt>MYPX 文件</dt><dd><MypxLink task={task} /></dd>
@@ -123,7 +141,7 @@ function CurrentTasks({ manual, tasks, allTasks, orders, onOpen }) {
         const failed = task.status === 'failed';
         return <tr key={task.id}>
           <td><strong>{order?.order_code}</strong><small>{task.workpiece}</small></td>
-          <td>{task.station.name}<small>{task.line_code} / {task.station.code}</small></td>
+          <td>{task.station.name}<small>{task.line_code} / {task.station.code}{task.station.machine_code && ' · ' + task.station.machine_code}</small></td>
           <td><button className="routing-step" onClick={() => onOpen(task.id)}>#{task.id} · {task.action}</button>
             <small>{task.target}</small></td>
           <td>第 {task.sequence} / {totals.get(task.run_id)} 道</td>
@@ -132,8 +150,8 @@ function CurrentTasks({ manual, tasks, allTasks, orders, onOpen }) {
           <td>{task.mypx_name ? <a className="production-file" title={task.mypx_name}
             href={'/api/production/tasks/' + task.id + '/mypx'} download={task.mypx_name}>MYPX</a> : '—'}</td>
           <td><div className="shop-actions">
-            <ActionButton type="button" onClick={() => onOpen(task.id)}>
-              {!manual || task.auto_managed ? '查看详情' : running ? '生产报工' : failed ? '处理异常' : '查看并开工'}
+            <ActionButton className={!manual || task.auto_managed ? "secondary" : ""} type="button" onClick={() => onOpen(task.id)}>
+              {!manual || task.auto_managed ? '详情' : running ? '生产报工' : failed ? '处理异常' : '查看并开工'}
             </ActionButton>
           </div></td>
         </tr>;
@@ -142,7 +160,7 @@ function CurrentTasks({ manual, tasks, allTasks, orders, onOpen }) {
   </div>;
 }
 
-export function Production({ active, handoff, manual = false }) {
+export function Production({ active, go, handoff, manual = false }) {
   const [lineFilter, setLineFilter] = useState('');
   const [taskId, setTaskId] = useState(null);
   const [readyOnly, setReadyOnly] = useState(true);
@@ -177,10 +195,13 @@ export function Production({ active, handoff, manual = false }) {
     if (!dialog.current.open) dialog.current.showModal();
   }
 
-  return <section className="report-section shop-page">
-    <SectionHeader title={manual ? '人工开工与报工' : '生产'}>
-      <ActionButton type="button" className="secondary" onClick={() => { refreshTasks(); refreshOrders(); }}>刷新</ActionButton>
-    </SectionHeader>
+  const refreshButton = <ActionButton type="button" className="secondary" onClick={() => {
+    refreshTasks(); refreshOrders();
+  }}>刷新</ActionButton>;
+  return <section className={manual ? 'shop-page' : 'report-section shop-page'}>
+    {manual ? <div className="foam-toolbar">{refreshButton}</div>
+      : <SectionHeader title="生产任务">{refreshButton}</SectionHeader>}
+    <BatchMesBanner batchId={handoff?.batchId || queue[0]?.batch_id || lineTasks[0]?.batch_id} go={go} showCompletionCta />
     {lineError && <p className="notice" role="alert">{lineError}</p>}
     <nav className="production-lines" aria-label="选择生产线">
       {lines.map((line) => {
@@ -204,8 +225,8 @@ export function Production({ active, handoff, manual = false }) {
       {orderError && <p className="notice" role="alert">{orderError}</p>}
       <div className="shop-queue-heading">
         <div className="layer-controls">
-          <button type="button" aria-pressed={readyOnly} onClick={() => setReadyOnly(true)}>当前订单任务</button>
-          <button type="button" aria-pressed={!readyOnly} onClick={() => setReadyOnly(false)}>产线全部任务</button>
+          <button type="button" aria-pressed={readyOnly} onClick={() => setReadyOnly(true)}>当前订单</button>
+          <button type="button" aria-pressed={!readyOnly} onClick={() => setReadyOnly(false)}>全部任务</button>
         </div>
       </div>
       {taskError && <p className="notice" role="alert">{taskError}</p>}
@@ -228,7 +249,7 @@ export function Production({ active, handoff, manual = false }) {
         <h2 id="production-task-title">产线任务 #{taskId}</h2>
         <form method="dialog"><ActionButton className="button secondary">关闭</ActionButton></form>
       </div>
-      {taskId && <TaskDetails manual={manual} key={taskId} taskId={taskId} onUpdate={() => {
+      {taskId && <TaskDetails manual={manual} go={go} key={taskId} taskId={taskId} onUpdate={() => {
         refreshTasks(); refreshOrders();
       }} taskSelect={showTask} />}
     </dialog>

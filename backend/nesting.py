@@ -199,6 +199,13 @@ def solve_material(material, lines, stock, options, stop):
         material_costs = []
         raw_volumes = [item["length_mm"] * item["width_mm"] * item["height_mm"] for item in stock]
         foam_weights = volume_weights(raw_volumes, [item["quantity"] for item in stock])
+        if options.get("prefer_offcut") and any(item.get("source") == "offcut" for item in stock):
+            # 优先余料：每使用一块原泡都附加大于全部余料成本之和的代价，
+            # 在排入件数/体积不减少的前提下尽量先用余料库。
+            penalty = sum(weight * item["quantity"] for item, weight in zip(stock, foam_weights)
+                          if item.get("source") == "offcut") + 1
+            foam_weights = [weight if item.get("source") == "offcut" else weight + penalty
+                            for item, weight in zip(stock, foam_weights)]
         for item in stock:
             patterns(*geometry(item, item["length_mm"]))
         for item, foam_weight in zip(stock, foam_weights):
@@ -305,7 +312,9 @@ def solve_material(material, lines, stock, options, stop):
                 z += repeat * pattern.thickness
             drawings.append({"x": offset, "length": size, "layers": layer_groups})
         raw_volume = item["length_mm"] * item["width_mm"] * item["height_mm"]
-        foams.append({**item, "copy": copy, "sections": drawings, "utilization": volume / raw_volume})
+        foams.append({**item, "source": item.get("source") or "raw",
+                      "stock_source": item.get("source") or "raw",
+                      "copy": copy, "sections": drawings, "utilization": volume / raw_volume})
     return {"material": material, "state": status, "foams": foams, "remaining": [
         {**line, "quantity": demand[index] - used_counts[index]}
         for index, line in enumerate(lines) if demand[index] > used_counts[index]

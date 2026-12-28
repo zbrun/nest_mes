@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { Button, Modal, Popconfirm, Tag } from '@arco-design/web-react';
+import { IconUser } from '@arco-design/web-react/icon';
+import { api, json } from '../api.js';
+import { DataTable, Messages } from '../ui.jsx';
+
+const statuses = { running: '运行中', idle: '空闲', maintenance: '维护中', down: '故障停机' };
+const colors = { running: 'green', idle: 'gray', maintenance: 'orange', down: 'red' };
+export const kinds = { GHH: '水平片切', GHL: '立环刀', CK: '立切断泡', VK: '振动横刀',
+  HV: '横立刀', GROUP: '多刀切片', XIE: '斜切', manual: '人工工位' };
+
+export function MachineImage({ spec, kind }) {
+  if (!spec && ['GHL','GHH'].includes(kind)) {
+    return <img className="machine-picture" alt="MC_GHL 系列示意图" src="/machines/Machine3.bmp" />;
+  }
+  return spec?.image ? <img className="machine-picture" alt={spec.name} src={spec.image} />
+    : <div className="machine-picture">{(spec?.kind || kind) === 'manual' ? <IconUser /> : '—'}</div>;
+}
+
+export function MachineStatus({ status }) {
+  return <Tag color={colors[status]}>{statuses[status]}</Tag>;
+}
+
+export function MachineSpec({ spec, values = {}, onChange }) {
+  if (!spec) return null;
+  const params = values.parameters || {};
+  const options = values.options || [];
+  const entries = Object.entries(spec.parameters).filter(([key]) =>
+    !key.startsWith('Range.US.') || options.includes('下料分料器'));
+  return <div className="machine-spec">
+    <div className="machine-profile">
+      <MachineImage spec={spec} />
+      <div>
+        <strong>{spec.kind !== 'manual' && spec.model + ' · '}{spec.name}</strong>
+        <p>{spec.functions.join(' / ')}</p>
+        {spec.family && <span>{spec.family} · {['GHH','GHL'].includes(spec.kind) ? '支持 MYPX' : '仅配置与展示'}</span>}
+      </div>
+    </div>
+    {spec.options.length > 0 && (onChange || options.length > 0) && <div className="equipment-options">
+      {onChange ? spec.options.map(item => <label key={item}>
+        <input type="checkbox" checked={options.includes(item)} onChange={e => {
+          const next = e.target.checked ? [...options, item] : options.filter(o => o !== item);
+          const parameters = Object.fromEntries(Object.entries(params).filter(([key]) =>
+            !key.startsWith('Range.US.') || next.includes('下料分料器')));
+          onChange({ options: next, parameters });
+        }} />{item}</label>) : options.join(' · ')}
+    </div>}
+    {entries.length > 0 && <details open={Boolean(onChange)}>
+      <summary>设备参数 · {onChange ? "留空采用 V7 默认值" : "V7"}</summary>
+      <div className="machine-params">
+        {entries.map(([key, [label, fallback, min, max]]) => {
+          const unit = key.startsWith('Speed.') ? (key.startsWith('Speed.G00.C') ? '' : ' mm/min') : /^Range\.(C|A1|A2)\./.test(key) ? '°' : ' mm';
+          return <label key={key} title={key + ' · ' + min + ' ~ ' + max}>
+            {label}{unit}
+            {onChange ? <input type="number" min={min} max={max} step="any" placeholder={String(fallback)}
+              value={params[key] ?? ''} onChange={event => {
+                const next = { ...params };
+                if (event.target.value === '') delete next[key];
+                else next[key] = Number(event.target.value);
+                onChange({ parameters: next });
+              }} /> : <strong>{params[key] ?? fallback}{params[key] == null && ' (默认)'}</strong>}
+          </label>;
+        })}
+      </div>
+    </details>}
+  </div>;
+}
+
+export function MachineDialog({ machine, models, lines, close, saved }) {
+  const [form, setForm] = useState({ code: '', name: '', status: 'idle', model: '', last_maintenance: '',
+    line_code: '', note: '', ...machine });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const spec = models.find(item => item.model === form.model);
+  const patch = change => setForm(old => ({ ...old, ...change }));
+  const field = key => ({ value: form[key], onChange: e => patch({ [key]: e.target.value }) });
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const payload = { ...form, name: form.name.trim(), code: form.code.trim() };
+      const item = await api(machine?.id ? '/mes/machines/' + encodeURIComponent(machine.code) : '/mes/machines',
+        json(machine?.id ? 'PUT' : 'POST', payload));
+      saved(item);
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  return <Modal visible title={machine?.id ? '编辑设备' : '新增设备'} style={{ width: 'min(720px, 94vw)' }}
+    footer={null} onCancel={() => !busy && close()}>
+    <form onSubmit={save} className="machine-form">
+      <div className="mes-form-grid">
+        <label className="mes-form-field">设备编码<input required pattern=".*\S.*" maxLength={60} disabled={!!machine?.id} {...field('code')} /></label>
+        <label className="mes-form-field">设备名称<input required pattern=".*\S.*" maxLength={120} {...field('name')} /></label>
+        <label className="mes-form-field">机型<select value={form.model} disabled={!!machine?.station_code}
+          required={!machine?.id || !!machine.model} onChange={event => {
+            const m = models.find(item => item.model === event.target.value);
+            patch({ model: m.model, station_kind: m.kind, options: [], parameters: {} });
+          }}>
+          <option disabled value="">{machine?.id ? kinds[form.station_kind] + ' · 型号待确认' : '选择机型'}</option>
+          {models.map(m => <option key={m.model} value={m.model}>{m.model} · {m.name}</option>)}
+        </select></label>
+        <label className="mes-form-field">所属产线<select {...field('line_code')} disabled={!!machine?.station_code}>
+          <option value="">未分配</option>
+          {form.line_code && !lines.some(l => l.code === form.line_code) && <option>{form.line_code}</option>}
+          {lines.map(l => <option key={l.id} value={l.code}>{l.name}</option>)}
+        </select></label>
+        <label className="mes-form-field">状态<select {...field('status')}>
+          {Object.entries(statuses).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+        </select></label>
+        <label className="mes-form-field">最近维护<input type="date" {...field('last_maintenance')} /></label>
+      </div>
+      <MachineSpec spec={spec} values={form} onChange={patch} />
+      <label className="mes-form-field">备注<input maxLength={500} {...field('note')} /></label>
+      <Messages error={error} />
+      <div className="actions">
+        <Button disabled={busy} onClick={close}>取消</Button>
+        <Button htmlType="submit" loading={busy} type="primary">保存设备</Button>
+      </div>
+    </form>
+  </Modal>;
+}
+
+export function MachineLedger({ machines, lines, models, refresh, edit }) {
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const filtered = machines.filter(m => [m.code, m.name, m.model, m.line_code, m.station_code]
+    .join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  async function remove(code) {
+    setError('');
+    try {
+      await api('/mes/machines/' + encodeURIComponent(code), { method: 'DELETE' });
+      refresh();
+    } catch (err) { setError(err.message); }
+  }
+  return <>
+    <div className="mes-toolbar">
+      <input className="machine-search" placeholder="搜索设备、机型、产线或工位" value={query}
+        onChange={e => setQuery(e.target.value)} aria-label="搜索设备" />
+      <div className="actions">
+        <Button onClick={refresh}>刷新</Button>
+        <Button type="primary" onClick={() => edit({})}>新增设备</Button>
+      </div>
+    </div>
+    <Messages error={error} />
+    <DataTable headers={['设备', '设备编码', '设备名称', '机型', '所属产线 / 工位', '状态', '最近维护', '备注', '操作']}
+      rows={filtered.map(m => {
+        const spec = models.find(i => i.model === m.model);
+        return [<MachineImage spec={spec} kind={m.station_kind} />, m.code, m.name,
+          spec ? (spec.kind === 'manual' ? spec.name : spec.model + ' · ' + spec.name) : kinds[m.station_kind] + ' · 型号待确认',
+          [lines.find(l => l.code === m.line_code)?.name || m.line_code, m.station_code].filter(Boolean).join(' / ') || '—',
+          <MachineStatus status={m.status} />, m.last_maintenance || '—', m.note || '—',
+          <div className="actions">
+            <Button size="mini" onClick={() => edit(m)}>编辑</Button>
+            <Popconfirm title={'删除设备 ' + m.code + '？'} onOk={() => remove(m.code)}>
+              <Button size="mini" type="text" status="danger" disabled={!!m.station_code}>删除</Button>
+            </Popconfirm>
+          </div>];
+      })} />
+  </>;
+}
+
+export function ModelLibrary({ models, edit }) {
+  const [selected, select] = useState('GHH8');
+  const item = models.find(m => m.model === selected);
+  return <div className="model-library">
+    <div className="model-list">
+      {models.filter(m => m.kind !== 'manual').map(m =>
+        <button key={m.model} type="button" aria-pressed={selected === m.model} onClick={() => select(m.model)}>
+          <MachineImage spec={m} />
+          <strong>{m.model}</strong>
+          <span>{m.name}</span>
+        </button>)}
+    </div>
+    {item && <aside key={item.model}>
+      <MachineSpec spec={item} />
+      {item.options.length > 0 && <p>选配 · {item.options.join('、')}</p>}
+      <Button type="primary" onClick={() => edit({ model: item.model, station_kind: item.kind, name: item.name })}>登记设备</Button>
+    </aside>}
+  </div>;
+}

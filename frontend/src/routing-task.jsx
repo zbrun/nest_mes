@@ -66,7 +66,7 @@ function MypxDownload({ route, step, stepIndex, device, previewIndex, groupIndex
   </>;
   if (!download) return <p role="status">正在计算 MYPX…</p>;
   return <div className="actions"><a className="button" href={download.url} download={download.filename}>下载 MYPX</a>
-    <span>{download.filename} · {download.bytes.toLocaleString()} 字节 · 已由牧野库回读</span>
+    <span>{download.filename} · 回读通过</span>
   </div>;
 }
 
