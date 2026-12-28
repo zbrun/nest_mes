@@ -1,3 +1,4 @@
+import { useViewState } from '../view-state.js';
 import { useState } from 'react';
 import { Button, Modal, Popconfirm, Tag } from '@arco-design/web-react';
 import { api, json } from '../api.js';
@@ -6,13 +7,24 @@ import { DataTable, Messages } from '../ui.jsx';
 const statuses = { running: '运行中', idle: '空闲', maintenance: '维护中', down: '故障停机' };
 const colors = { running: 'green', idle: 'gray', maintenance: 'orange', down: 'red' };
 export const kinds = { GHH: '水平片切', GHL: '立环刀', CK: '立切断泡', VK: '振动横刀',
-  HV: '横立刀', GROUP: '多刀切片', XIE: '斜切', manual: '人工工位' };
+  HV: '横立刀', GROUP: '多刀切片', XIE: '斜切', WCS: '仓库存储', manual: '人工工位' };
 
 const stationPictures = {
   GHL: '/machines/Machine3.bmp',
   GHH: '/machines/ghh.svg',
+  WCS: '/machines/wcs.svg',
   manual: '/machines/manual.svg',
 };
+
+export function catalogModels(models) {
+  return models.filter(spec => spec.model !== 'manual');
+}
+
+export function ModelCaption({ spec }) {
+  return spec.kind === 'manual'
+    ? <><strong>{spec.name}</strong><span>{kinds.manual}</span></>
+    : <><strong>{spec.model}</strong><span>{spec.name}</span></>;
+}
 
 export function MachineImage({ spec, kind }) {
   const type = spec?.kind || kind;
@@ -103,12 +115,12 @@ export function MachineDialog({ machine, models, lines, close, saved }) {
             patch({ model: m.model, station_kind: m.kind, options: [], parameters: {} });
           }}>
           <option disabled value="">{machine?.id ? kinds[form.station_kind] + ' · 型号待确认' : '选择机型'}</option>
-          {models.map(m => <option key={m.model} value={m.model}>{m.model} · {m.name}</option>)}
+          {models.map(m => <option key={m.model} value={m.model}>{m.kind === 'manual' ? m.name : m.model + ' · ' + m.name}</option>)}
         </select></label>
         <label className="mes-form-field">所属产线<select {...field('line_code')} disabled={!!machine?.station_code}>
           <option value="">未分配</option>
           {form.line_code && !lines.some(l => l.code === form.line_code) && <option>{form.line_code}</option>}
-          {lines.map(l => <option key={l.id} value={l.code}>{l.name}</option>)}
+          {lines.map(l => <option key={l.id} value={l.code}>{l.code} · {l.name}</option>)}
         </select></label>
         <label className="mes-form-field">状态<select {...field('status')}>
           {Object.entries(statuses).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
@@ -127,11 +139,24 @@ export function MachineDialog({ machine, models, lines, close, saved }) {
   </Modal>;
 }
 
-export function MachineLedger({ machines, lines, models, refresh, edit }) {
+export function MachineLedger({ machines, lines, models, refresh, edit, simulationCodes }) {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const filtered = machines.filter(m => [m.code, m.name, m.model, m.line_code, m.station_code]
-    .join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  const [filter, setFilter] = useViewState('ledgerLine', '');
+  const lineNames = new Map(lines.map(line => [line.code, line.name]));
+  const codes = new Set(lineNames.keys());
+  for (const m of machines) {
+    if (m.line_code && !simulationCodes.has(m.line_code)) codes.add(m.line_code);
+  }
+  const selectedCode = filter.startsWith('line:') ? filter.slice(5) : '';
+  const current = selectedCode && !codes.has(selectedCode) ? '' : filter;
+  const keyword = query.trim().toLowerCase();
+  const filtered = machines.filter(m => {
+    if (current === 'none' && m.line_code) return false;
+    if (current.startsWith('line:') && m.line_code !== selectedCode) return false;
+    return [m.code, m.name, m.model, models.find(spec => spec.model === m.model)?.name, m.line_code, lineNames.get(m.line_code), m.station_code]
+      .join(' ').toLowerCase().includes(keyword);
+  });
   async function remove(code) {
     setError('');
     try {
@@ -141,11 +166,20 @@ export function MachineLedger({ machines, lines, models, refresh, edit }) {
   }
   return <>
     <div className="mes-toolbar">
-      <input className="machine-search" placeholder="搜索设备、机型、产线或工位" value={query}
-        onChange={e => setQuery(e.target.value)} aria-label="搜索设备" />
+      <div className="mes-toolbar-group ledger-filters">
+        <label>产线<select value={current} onChange={e => setFilter(e.target.value)}>
+          <option value="">全部</option>
+          {Array.from(codes, code => <option value={'line:' + code} key={code}>
+            {lineNames.has(code) ? code + ' · ' + lineNames.get(code) : code}
+          </option>)}
+          <option value="none">未分配</option>
+        </select></label>
+        <input className="machine-search" placeholder="搜索设备、机型、产线或工位" value={query}
+          onChange={e => setQuery(e.target.value)} aria-label="搜索设备" />
+      </div>
       <div className="actions">
         <Button onClick={refresh}>刷新</Button>
-        <Button type="primary" onClick={() => edit({})}>新增设备</Button>
+        <Button type="primary" onClick={() => edit({ line_code: current.startsWith('line:') ? selectedCode : '' })}>新增设备</Button>
       </div>
     </div>
     <Messages error={error} />
@@ -153,8 +187,8 @@ export function MachineLedger({ machines, lines, models, refresh, edit }) {
       rows={filtered.map(m => {
         const spec = models.find(i => i.model === m.model);
         return [<MachineImage spec={spec} kind={m.station_kind} />, m.code, m.name,
-          m.station_kind === 'manual' ? kinds.manual : spec ? spec.model + ' · ' + spec.name : kinds[m.station_kind] + ' · 型号待确认',
-          [lines.find(l => l.code === m.line_code)?.name || m.line_code, m.station_code].filter(Boolean).join(' / ') || '—',
+          m.station_kind === 'manual' ? spec?.name || kinds.manual : spec ? spec.model + ' · ' + spec.name : kinds[m.station_kind] + ' · 型号待确认',
+          [lineNames.get(m.line_code) || m.line_code, m.station_code].filter(Boolean).join(' / ') || '—',
           <MachineStatus status={m.status} />, m.last_maintenance || '—', m.note || '—',
           <div className="actions">
             <Button size="mini" onClick={() => edit(m)}>编辑</Button>
@@ -167,15 +201,15 @@ export function MachineLedger({ machines, lines, models, refresh, edit }) {
 }
 
 export function ModelLibrary({ models, edit }) {
-  const [selected, select] = useState('GHH8');
-  const item = models.find(m => m.model === selected);
+  const [selected, select] = useViewState('model', 'GHH8');
+  const entries = catalogModels(models);
+  const item = entries.find(m => m.model === selected) || entries[0];
   return <div className="model-library">
     <div className="model-list">
-      {models.filter(m => m.kind !== 'manual').map(m =>
-        <button key={m.model} type="button" aria-pressed={selected === m.model} onClick={() => select(m.model)}>
+      {entries.map(m =>
+        <button key={m.model} type="button" aria-pressed={item?.model === m.model} onClick={() => select(m.model)}>
           <MachineImage spec={m} />
-          <strong>{m.model}</strong>
-          <span>{m.name}</span>
+          <ModelCaption spec={m} />
         </button>)}
     </div>
     {item && <aside key={item.model}>

@@ -1,3 +1,4 @@
+import { useViewState } from '../view-state.js';
 import { useEffect, useState } from 'react';
 import { Button, Tabs, Tag } from '@arco-design/web-react';
 import { api, json, useRecords } from '../api.js';
@@ -12,7 +13,7 @@ const QA_RESULT = {
 export function Quality({ active, go, handoff }) {
   const [data, loadError, refresh] = useRecords('/mes/quality', active);
   const [workOrders] = useRecords('/mes/work-orders', active);
-  const [tab, setTab] = useState('qa');
+  const [tab, setTab] = useViewState('qualityTab', 'qa', ['qa', 'st']);
   const [form, setForm] = useState({
     work_order_id: '',
     serial_no: '',

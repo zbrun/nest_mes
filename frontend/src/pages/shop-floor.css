@@ -91,7 +91,6 @@
   border-color: var(--teal);
 }
 .shop-panel > p { margin-top: 12px; }
-.simulation-note { font-size: 14px; color: var(--muted); }
 .shop-queue-heading .layer-controls { margin: 0; }
 .production-line .mes-table { margin-bottom: 0; }
 .production-lines span, .order-queue div > span:last-child { font-size: 14px; color: var(--muted); }

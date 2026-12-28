@@ -38,3 +38,9 @@ export function useRecords(path, active = true, retryMs = 0) {
   }, [path, active, revision, retryMs]);
   return [records, error, () => setRevision((value) => value + 1), loaded];
 }
+
+export function useProductionLines(active, retryMs = 0) {
+  const [lines, error, refresh] = useRecords('/production/lines', active, retryMs);
+  const simulationCodes = new Set(lines.filter(line => line.simulation).map(line => line.code));
+  return [lines.filter(line => !line.simulation), error, refresh, simulationCodes];
+}

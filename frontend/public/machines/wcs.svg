@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 165 123" fill="white" stroke="#202124" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">
+  <title>仓库存储</title>
+  <defs>
+    <g id="goods">
+      <path d="M0 0l17-9h29L29 0Z" fill="#f4f5f6"/>
+      <path d="M29 0l17-9v19l-17 9Z" fill="#c6c9cc"/>
+      <path d="M0 0h29v19H0Z"/>
+      <path d="M12 0l17-9h5L17 0v6h-5Z" fill="#dadde0" stroke-width=".8"/>
+      <path d="M4 12h6m-6 3h4" stroke-width=".9"/>
+    </g>
+    <g id="shelf">
+      <path d="M13 0l26-14h112L125 0Z" fill="#dfe1e3"/>
+      <path d="M13 0h112v4H13Z"/>
+      <path d="M125 0l26-14v4L125 4Z" fill="#adb2b6"/>
+    </g>
+    <g id="post">
+      <path d="M0 34h4v78H0Z" fill="#e2e4e6"/>
+      <path d="M4 34l2-1v78l-2 1Z" fill="#a5aaae"/>
+      <path d="M-2 112h8v3h-8Z"/>
+    </g>
+  </defs>
+  <path d="M12 114l27-15h114l-27 16Z" fill="#eceeef" stroke="none"/>
+  <path d="M39 99V20h112v79Z" fill="#f0f1f2"/>
+  <path d="M76 20v79m37-79v79m35 0V20"/>
+  <use href="#shelf" y="102"/>
+  <use href="#goods" x="18" y="82"/>
+  <use href="#goods" x="55" y="82"/>
+  <use href="#goods" x="92" y="82"/>
+  <use href="#shelf" y="68"/>
+  <use href="#goods" x="18" y="48"/>
+  <use href="#goods" x="92" y="48"/>
+  <path d="M125 35l25 20-25 15 25 19-25 15m25-83-25 48 25 19" stroke-width="2" fill="none"/>
+  <use href="#post" x="11"/><use href="#post" x="48"/>
+  <use href="#post" x="85"/><use href="#post" x="122"/>
+  <use href="#shelf" y="33"/>
+</svg>

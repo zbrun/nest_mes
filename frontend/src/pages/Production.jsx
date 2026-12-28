@@ -3,7 +3,7 @@ import './shop-floor.css';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton, DataTable, SectionHeader } from '../ui.jsx';
 import { BatchMesBanner } from '../components/BatchMesBanner.jsx';
-import { api, json, useRecords } from '../api.js';
+import { api, json, useProductionLines, useRecords } from '../api.js';
 
 const statusLabels = { pending: '待执行', running: '执行中', completed: '已完成', failed: '异常' };
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
@@ -171,7 +171,7 @@ export function Production({ active, go, handoff, manual = false }) {
     setReadyOnly(!handoff.runId && !handoff.batchId);
   }, [handoff]);
   const dialog = useRef(null);
-  const [lines, lineError] = useRecords('/production/lines', active);
+  const [lines, lineError] = useProductionLines(active);
   const [tasks, taskError, refreshTasks, tasksLoaded] = useRecords(
     '/production/tasks', active,
   );
@@ -185,9 +185,9 @@ export function Production({ active, go, handoff, manual = false }) {
     .map((task) => [task.batch_id, task])).values()].sort((a, b) => a.queue_position - b.queue_position);
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(refreshTasks, selectedLine?.simulation ? 1500 : 5000);
+    const timer = setInterval(refreshTasks, 5000);
     return () => clearInterval(timer);
-  }, [active, selectedLine?.simulation]);
+  }, [active]);
   const visibleTasks = readyOnly ? lineTasks.filter((task) => task.ready && task.status !== 'completed') : lineTasks;
 
   function showTask(id) {

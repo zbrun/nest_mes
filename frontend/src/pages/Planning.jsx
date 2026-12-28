@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Tag } from '@arco-design/web-react';
-import { api, json, useRecords } from '../api.js';
+import { api, json, useProductionLines, useRecords } from '../api.js';
 import { ActionButton, Messages, SectionHeader } from '../ui.jsx';
 import { ScheduleTimeline } from './ScheduleTimeline.jsx';
 import { OpenPlanningView } from './OpenPlanningView.jsx';
@@ -37,7 +37,7 @@ export function Planning({ active, go, handoff }) {
       setRaisingLineId(null);
     }
   }
-  const [lines, lineError] = useRecords('/production/lines', active);
+  const [lines, lineError] = useProductionLines(active);
   const [entries, setEntries] = useState([]);
   const [lineId, setLineId] = useState('');
   const [start, setStart] = useState(defaultStart);
@@ -55,7 +55,7 @@ export function Planning({ active, go, handoff }) {
   const code = (id) => orders.find((item) => item.batch_id === id)?.order_code ?? '#' + id;
   const available = ordersToSchedule.filter((item) => !entries.some((entry) => entry.batch_id === item.batch_id));
   const firstDay = midnight(start);
-  const chosenLine = Number(lineId || lines[0]?.id);
+  const chosenLine = lines.find(line => String(line.id) === lineId)?.id ?? lines[0]?.id;
   const displayedPlans = [...plans, ...recentPlans.filter((item) => !plans.some((plan) => plan.id === item.id))];
   // 历史计划按实际覆盖的自然日占用产线，结束于零点时不占次日。
   const occupied = displayedPlans.filter((plan) => plan.state === 'released' && plan.line_id === chosenLine)

@@ -47,6 +47,50 @@ class EquipmentTest(unittest.TestCase):
         self.assertEqual(MODELS['GHL3']['image'], '/machines/Machine3.1.bmp')
         self.assertNotIn('Range.Z.To', MODELS['HV-V']['parameters'])
 
+    def test_warehouse_station(self):
+        models = self.client.get('/api/mes/machine-models').json()
+        spec = next(item for item in models if item['model'] == 'WCS')
+        self.assertEqual((spec['name'], spec['kind']), ('仓库存储', 'WCS'))
+        device = dict(code='STORE-01', name=spec['name'], station_kind='WCS', model='WCS')
+        self.assertEqual(self.client.post(self.machines, json=device).status_code, 201)
+        self.nodes[0].pop('machine_code')
+        self.nodes[0]['outputs'] = ['M3']
+        self.nodes.append(dict(code='M3', kind='WCS', model='WCS', name=spec['name'],
+                               machine_code=device['code'], outputs=['M2']))
+        result = self.client.post(self.lines, json=self.line)
+        self.assertEqual(result.status_code, 201, result.text)
+        nodes = self.client.get(self.lines).json()[0]['stations']
+        self.assertEqual((nodes[2]['machine_code'], nodes[2]['outputs']), ('STORE-01', ['M2']))
+        self.assertEqual([n['code'] for n in station_path(nodes, ['GHH', 'manual'])], ['M1', 'M2'])
+
+    def test_manual_sort_station(self):
+        catalog = self.client.get('/api/mes/machine-models').json()
+        spec = next(item for item in catalog if item['name'] == '人工分拣')
+        self.assertEqual(spec['kind'], 'manual')
+        self.assertNotEqual(spec['model'], 'manual')
+        device = dict(name='分拣台', code='S01', model=spec['model'], station_kind=spec['kind'])
+        self.assertEqual(self.client.post(self.machines, json=device).status_code, 201)
+        self.nodes[0].pop('machine_code')
+        self.nodes[1].update(model=spec['model'], name=spec['name'], machine_code=device['code'])
+        saved = self.client.post(self.lines, json=self.line)
+        self.assertEqual(saved.status_code, 201, saved.text)
+        station = self.client.get(self.lines).json()[0]['stations'][1]
+        self.assertEqual((station['model'], station['machine_code']), ('manual-sort', 'S01'))
+
+    def test_explicit_port_pairs(self):
+        self.nodes[0].pop('machine_code')
+        self.nodes[0]['output_ports'] = [['bottom', 'right']]
+        self.nodes[1]['output_ports'] = [['right', 'bottom']]
+        result = self.client.post(self.lines, json=self.line)
+        self.assertEqual(result.status_code, 201, result.text)
+        saved = self.client.get(self.lines).json()[0]
+        self.assertEqual([s['output_ports'] for s in saved['stations']],
+                         [[['bottom', 'right']], [['right', 'bottom']]])
+        url = self.lines + '/' + str(saved['id'])
+        for invalid in [[], [['invalid', 'left']], [['top']]]:
+            saved['stations'][0]['output_ports'] = invalid
+            self.assertEqual(self.client.put(url, json=saved).status_code, 422)
+
     def test_binding_and_revision(self):
         self.assertEqual(self.client.post(self.machines, json=self.m).status_code, 201)
         response = self.client.post(self.lines, json=self.line)
@@ -67,6 +111,23 @@ class EquipmentTest(unittest.TestCase):
         self.assertEqual(self.client.put(url, json=saved).status_code, 200)
         self.assertEqual(self.client.put(url, json=saved).status_code, 409)
         self.assertEqual(self.client.delete(self.machines + '/GH01').status_code, 204)
+
+    def test_branch_and_merge_round_trip(self):
+        routes = {'A': ['B', 'C'], 'B': ['D'], 'C': ['D'], 'D': []}
+        stations = [dict(code=code, name=code, kind='manual', outputs=targets)
+                    for code, targets in routes.items()]
+        result = self.client.post(self.lines, json=dict(code='T', name='测试线', stations=stations))
+        self.assertEqual(result.status_code, 201, result.text)
+        saved = self.client.get(self.lines).json()[0]
+        self.assertEqual({s['code']: s['outputs'] for s in saved['stations']}, routes)
+        # Move only B -> D to B -> C, then add D -> C alongside C -> D.
+        routes.update(B=['C'], D=['C'])
+        for s in saved['stations']:
+            s['outputs'] = routes[s['code']]
+        updated = self.client.put(self.lines + '/' + str(saved['id']), json=saved)
+        self.assertEqual(updated.status_code, 200, updated.text)
+        reopened = self.client.get(self.lines).json()[0]
+        self.assertEqual({s['code']: s['outputs'] for s in reopened['stations']}, routes)
 
     def test_validation(self):
         for changes in [dict(station_kind='GHL'), dict(parameters={'Range.X.To':7000}),

@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Button, Popconfirm } from '@arco-design/web-react';
 import { IconDelete, IconPlus } from '@arco-design/web-react/icon';
 import { api, json } from '../api.js';
 import { Messages } from '../ui.jsx';
 import { MachineImage, MachineSpec, MachineStatus, kinds } from './MachineLedger.jsx';
+import { useViewState } from '../view-state.js';
+import { W, H, connections, editLink, hasLink, linkFor } from './line-edges.js';
+import { EdgeMap, EdgeInspector, LinkPanel, StationEdges, StationPorts, WirePreview } from './LineEdges.jsx';
+import { alignStation, draftHistory, removeStation } from './line-editor.js';
+import { useCanvasZoom } from './useCanvasZoom.js';
+import { AlignmentGuides, CanvasTools, ModelShelf, ZoomTools } from './LineTools.jsx';
+import { canBind, createStation, deviceFields, dropPoint, freePosition, modelFields, overlaps, place } from './line-stations.js';
 import './line-topology.css';
 
-const W = 174, H = 138;
-const place = i => ({ x: 24 + (Math.floor(i / 3) % 2 ? 2 - i % 3 : i % 3) * 226, y: 26 + Math.floor(i / 3) * 192 });
 function init(line) {
   const stations = line.stations.map((s, i) => ({
     ...s, model: s.model || '', machine_code: s.machine_code || '',
@@ -17,34 +22,24 @@ function init(line) {
   return { ...line, stations };
 }
 
-function edge(a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  if (Math.abs(dy) < H && Math.abs(dx) > 2 * W) {
-    const y = Math.max(a.y, b.y) + H + 16;
-    return 'M' + (a.x + W / 2) + ',' + (a.y + H) + ' V' + y + ' H' + (b.x + W / 2) + ' V' + (b.y + H);
-  }
-  if (Math.abs(dx) < W && Math.abs(dy) > 2 * H) {
-    const x = Math.max(a.x, b.x) + W + 16;
-    return 'M' + (a.x + W) + ',' + (a.y + H / 2) + ' H' + x + ' V' + (b.y + H / 2) + ' H' + (b.x + W);
-  }
-  const horizontal = Math.abs(dx) / W >= Math.abs(dy) / H;
-  const sx = Math.sign(dx) * (horizontal ? W / 2 : 0);
-  const sy = Math.sign(dy) * (horizontal ? 0 : H / 2);
-  const x1 = a.x + W / 2 + sx, x2 = b.x + W / 2 - sx;
-  const y1 = a.y + H / 2 + sy, y2 = b.y + H / 2 - sy;
-  const gap = (horizontal ? dx - 2 * sx : dy - 2 * sy) / 2;
-  return horizontal
-    ? 'M' + x1 + ',' + y1 + ' h' + gap + ' V' + y2 + ' H' + x2
-    : 'M' + x1 + ',' + y1 + ' v' + gap + ' H' + x2 + ' V' + y2;
-}
-
 export function LineTopology({ lines, models, machines, refresh, edit }) {
-  const [id, setId] = useState('');
-  const [draft, setDraft] = useState(null);
-  const [selected, select] = useState(0);
-  const [adding, setAdding] = useState('GHH8');
-  const [link, setLink] = useState(false);
-  const [zoom, setZoom] = useState(null);
+  const [id, setId] = useViewState('lineId', '');
+  const [station, setStation] = useViewState('station', '');
+  const [{ draft, past }, dispatch] = useReducer(draftHistory, { draft: null, past: [] });
+  const typing = useRef(null);
+  const [moving, setMoving] = useState(null);
+  const [draftIndex, setDraftIndex] = useState(0);
+  const [target, setTarget] = useViewState('edgeTarget', '');
+  const [draftEdge, setDraftEdge] = useState(null);
+  const draggingModel = useRef(null);
+  const [preview, setPreview] = useState(null);
+  const [link, setMode] = useState(null);
+  const [wire, setWire] = useState(null);
+  function setLink(mode) {
+    setWire(null);
+    setMode(mode);
+  }
+  const [zoom, setZoom] = useViewState('lineZoom', 0);
   const [width, setWidth] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -52,18 +47,52 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
   const viewport = useRef(null);
   const drag = useRef(null);
   const line = lines.find(l => String(l.id) === id) || lines[0];
+  const originalLine = draft?.id ? lines.find(l => l.id === draft.id) : null;
   const current = draft || (line && init(line));
-  const nodes = current?.stations || [];
+  const stations = current?.stations || [];
+  const nodes = moving ? stations.map((n, i) => i === moving.index ? { ...n, ...moving.point } : n) : stations;
+  const selected = draft ? draftIndex : Math.max(0, nodes.findIndex(n => n.code === station));
   const node = nodes[selected];
+  const edges = connections(nodes);
+  const viewedEdge = target && node?.outputs && node.code === station
+    ? edges.find(e => e.from === selected && nodes[e.to].code === target) : null;
+  const picked = draft ? draftEdge : viewedEdge;
+  const activeEdge = picked && { ...picked, both: nodes[picked.to].outputs.includes(picked.from) };
   const spec = models.find(m => m.model === node?.model);
   const equipment = machines.find(m => m.code === node?.machine_code);
+  const modelLabel = (n, profile) => n.kind === 'manual' ? profile?.name || kinds.manual : n.model || kinds[n.kind];
+  const manual = models.find(m => m.model === 'manual');
+  const candidates = draft && node && !node.machine_code
+    ? machines.filter(m => canBind(m, node, nodes, originalLine, draft.code)) : [];
   const graph = nodes[0]?.outputs != null;
   const w = Math.max(300, ...nodes.map(n => n.x + W + 24));
   const h = Math.max(220, ...nodes.map(n => n.y + H + 24));
-  const scale = zoom ?? Math.max(0.45, Math.min(1, width / w));
-  const update = patch => setDraft(d => ({ ...d, ...patch }));
-  const change = (index, patch) => setDraft(d => d && ({ ...d,
-    stations: d.stations.map((s, i) => i === index ? { ...s, ...patch } : s) }));
+  const scale = zoom || Math.max(0.45, Math.min(1, width / w));
+  const [frame, zoomTo, panHandlers] = useCanvasZoom(viewport, !!draft, scale, setZoom, drag, draggingModel);
+  function update(patch, text = false) {
+    if (busy) return;
+    typing.current = text ? typing.current || Symbol() : null;
+    dispatch({ type: 'edit', patch, index: selected, edge: draftEdge, group: typing.current });
+  }
+
+  function change(index, patch, text = false) {
+    const station = stations[index];
+    if (!station || Object.keys(patch).every(key => station[key] === patch[key])) return;
+    update({ stations: stations.map((n, i) => i === index ? { ...n, ...patch } : n) }, text);
+  }
+
+  function undo() {
+    const previous = past.at(-1);
+    if (!previous || busy || drag.current || draggingModel.current) return;
+    dispatch({ type: 'undo' });
+    typing.current = null;
+    setLink(null);
+    setDraftIndex(previous.index);
+    setDraftEdge(previous.edge);
+    setError('');
+    setMessage('');
+  }
+
   const panel = !!current;
 
   useEffect(() => {
@@ -74,58 +103,215 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
   }, [panel]);
 
   useEffect(() => {
-    if (!draft) { select(0); setLink(false); }
-  }, [line?.id, line?.revision, !!draft]);
+    if (!id && line) setId(String(line.id));
+  }, [id, line?.id]);
 
-  function reset(next = null) {
-    setDraft(next);
-    setLink(false);
-    setZoom(null);
-    setError('');
-    setMessage('');
-    select(0);
+  function select(index) {
+    setWire(null);
+    setDraftEdge(null);
+    setTarget('');
+    if (draft) setDraftIndex(index);
+    if (!draft || (draft.id && line?.stations.some(n => n.code === nodes[index]?.code))) {
+      setStation(nodes[index]?.code || '');
+    }
   }
 
-  function add(model) {
-    const item = models.find(m => m.model === model);
-    if (!item) return;
-    let index = 1;
-    while (nodes.some(n => n.code === 'M' + index)) index++;
-    let slot = 0;
-    while (nodes.some(n => Math.abs(place(slot).x - n.x) < W && Math.abs(place(slot).y - n.y) < H)) slot++;
-    const station = { ...place(slot), code: 'M' + index, name: item.name, kind: item.kind,
-      model, machine_code: '', enabled: true, reverse_feed: false, return_material: false,
-      outputs: graph || !nodes.length ? [] : null };
-    const next = nodes.map((n, i) => graph && i === selected ? { ...n, outputs: [...n.outputs, nodes.length] } : n);
-    update({ stations: [...next, station] });
-    select(nodes.length);
-    setZoom(null);
-    setLink(false);
-    requestAnimationFrame(() => viewport.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  function reset(next = null) {
+    dragModel(null);
+    typing.current = null;
+    drag.current = null;
+    setMoving(null);
+    dispatch({ type: 'open', draft: next });
+    setLink(null);
+    setDraftEdge(null);
+    setTarget('');
+    zoomTo(0);
+    setError('');
+    setMessage('');
+    setDraftIndex(0);
+    setStation('');
+  }
+
+  function dragModel(code) {
+    draggingModel.current = code;
+    setPreview(null);
+  }
+
+  function addModel(model, point, index) {
+    setWire(null);
+    if (index != null && !nodes[index].machine_code) {
+      change(index, modelFields(model, nodes[index]));
+      setLink(null);
+      select(index);
+      setError('');
+      return;
+    }
+    if (nodes.length >= 30) return setError('每条产线最多添加 30 个工位');
+    if (point && overlaps(nodes, point)) return setError('工位重叠，请拖到画板空白处');
+    const station = createStation(nodes, model, point || freePosition(nodes));
+    const stations = [...nodes, station];
+    const edge = linkFor(link, selected, nodes.length);
+    update({ stations: link ? editLink(stations, null, edge) : stations });
+    if (!link) select(nodes.length);
+    setError('');
+    if (point) setZoom(scale);
+    requestAnimationFrame(() => viewport.current?.querySelector('[data-station="' + nodes.length + '"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  }
+
+  function dropTarget(event) {
+    const button = event.target.closest('[data-station]');
+    const index = button ? Number(button.dataset.station) : null;
+    if (index != null && !nodes[index].machine_code) return { index };
+    const raw = dropPoint(event.currentTarget, scale, event.clientX - frame.left, event.clientY - frame.top);
+    const { point, guides } = alignStation(nodes, -1, raw, scale, event.altKey);
+    return { point, guides, blocked: overlaps(nodes, point) || nodes.length >= 30 };
+  }
+
+  function dragOver(event) {
+    if (!draft || !draggingModel.current) return;
+    event.preventDefault();
+    const target = dropTarget(event);
+    event.dataTransfer.dropEffect = target.blocked ? 'none' : 'copy';
+    setPreview(target);
+  }
+
+  function drop(event) {
+    if (!draft || !draggingModel.current) return;
+    event.preventDefault();
+    const model = models.find(m => m.model === draggingModel.current);
+    const { point, index } = dropTarget(event);
+    dragModel(null);
+    if (model) addModel(model, point, index);
+  }
+
+  function moveStation(event) {
+    const d = drag.current;
+    if (!d || d.id !== event.pointerId) return;
+    const el = viewport.current;
+    const dx = event.clientX - d.x + el.scrollLeft - d.scrollLeft;
+    const dy = event.clientY - d.y + el.scrollTop - d.scrollTop;
+    if (!d.point && Math.hypot(dx, dy) < 3) return;
+    const raw = { x: d.node.x + dx / scale, y: d.node.y + dy / scale };
+    const aligned = alignStation(stations, d.index, raw, scale, event.altKey);
+    d.point = aligned.point;
+    setMoving({ index: d.index, ...aligned });
+  }
+
+  function finishMove(event, cancel = false) {
+    const d = drag.current;
+    if (!d || d.id !== event.pointerId) return;
+    drag.current = null;
+    setMoving(null);
+    if (!cancel && d.point) change(d.index, d.point);
   }
 
   function remove() {
-    update({ stations: nodes.filter((_, i) => i !== selected).map(n => ({ ...n,
-      outputs: n.outputs?.filter(t => t !== selected).map(t => t > selected ? t - 1 : t) ?? null })) });
-    setLink(false);
+    setError('');
+    update({ stations: removeStation(nodes, selected) });
+    setLink(null);
     select(0);
   }
 
   function choose(index) {
-    if (link && index !== selected) {
-      change(selected, { outputs: [...new Set([...node.outputs, index])] });
-      setLink(false);
-    } else if (!link) select(index);
+    if (!link) return select(index);
+    if (!wire) editConnection(null, linkFor(link, selected, index));
   }
 
-  function bind(code, m = machines.find(item => item.code === code)) {
-    change(selected, { machine_code: code,
-      ...(m ? { kind: m.station_kind, model: m.model || '', name: code === node.machine_code ? node.name : m.name } : {}),
-      ...(m && m.station_kind !== node.kind ? { reverse_feed: false, return_material: false } : {}) });
+  function connectPort(index, side) {
+    if (!link || busy) return;
+    if (!wire || index === wire.index) {
+      select(index);
+      setWire(wire?.side === side ? null : { index, side });
+      return;
+    }
+    const edge = linkFor(link, wire.index, index);
+    const ports = link === 'to' ? [side, wire.side] : [wire.side, side];
+    editConnection(null, { ...edge, ports });
   }
+
+  function editConnection(old, next) {
+    setWire(null);
+    const stations = editLink(nodes, old, next);
+    if (stations !== nodes) {
+      update({ stations });
+      setError('');
+    }
+  }
+
+  function pick(edge) {
+    setLink(null);
+    select(edge.from);
+    if (draft) setDraftEdge(edge);
+    if (!draft || draft.id) setTarget(nodes[edge.to].code);
+  }
+
+  function startLink(mode) {
+    if (mode && !graph) update({ stations: nodes.map(n => ({ ...n, outputs: [] })) });
+    setDraftEdge(null);
+    setTarget('');
+    setLink(mode);
+  }
+
+  function sequential() {
+    startLink(null);
+    update({ stations: nodes.map((n, i) => ({ ...n, outputs: i + 1 < nodes.length ? [i + 1] : [] })) });
+    setError('');
+  }
+
+  function autoLayout() {
+    setWire(null);
+    update({ stations: nodes.map((n, i) => ({ ...n, ...place(i) })) });
+    zoomTo(0);
+  }
+
+  function changeEdge(next) {
+    editConnection(activeEdge, next);
+    if (next) pick(next);
+    else select(activeEdge.from);
+  }
+
+  useEffect(() => {
+    if (!draft || busy) return;
+    function keyDown(event) {
+      const el = viewport.current;
+      if (event.defaultPrevented || event.isComposing || !el?.getClientRects().length) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if ([...document.querySelectorAll('[aria-modal="true"],dialog[open]')].some(d => d.getClientRects().length)) return;
+      if (target !== document.body && !el.closest('form').contains(target)) return;
+      if (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]')) return;
+      if (drag.current || draggingModel.current) {
+        if (event.key === 'Escape' && drag.current) {
+          drag.current = null;
+          setMoving(null);
+        }
+        return;
+      }
+      if (wire && (event.key === 'Escape' || event.key === 'Delete')) {
+        event.preventDefault();
+        setWire(null);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (!event.repeat) undo();
+      } else if (event.key === 'Delete' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        if (activeEdge) changeEdge(null);
+        else if (node) remove();
+      } else if (event.key === 'Escape' && (link || activeEdge)) {
+        setLink(null);
+        select(selected);
+      }
+    }
+    document.addEventListener('keydown', keyDown);
+    return () => document.removeEventListener('keydown', keyDown);
+  });
 
   async function save(event) {
     event.preventDefault();
+    if (!draft || busy || drag.current || draggingModel.current) return;
     if (nodes.some(n => !n.name.trim() || !n.code.trim())) {
       setError('请填写每个工位的编号和名称');
       return;
@@ -148,12 +334,13 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
     finally { setBusy(false); }
   }
 
-  return <form onSubmit={save} className="line-config">
+  const zoomTools = <ZoomTools scale={scale} setZoom={zoomTo} />;
+  return <form onSubmit={save} className="line-config" onBlur={() => { typing.current = null; }}>
     <div className="mes-toolbar">
       {draft ? <>
         <div className="mes-toolbar-group">
-          <label>产线编号 <input required maxLength={100} value={draft.code} onChange={e => update({ code: e.target.value })} /></label>
-          <label>产线名称 <input required maxLength={100} value={draft.name} onChange={e => update({ name: e.target.value })} /></label>
+          <label>产线编号 <input required maxLength={100} value={draft.code} onChange={e => update({ code: e.target.value }, true)} /></label>
+          <label>产线名称 <input required maxLength={100} value={draft.name} onChange={e => update({ name: e.target.value }, true)} /></label>
         </div>
         <div className="actions">
           <Button disabled={busy} onClick={() => reset()}>取消</Button>
@@ -165,83 +352,81 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
           {lines.map(l => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
         </select>
         <div className="actions">
-          <Button disabled={!line} onClick={() => { setDraft(init(line)); setMessage(''); }}>编辑拓扑</Button>
+          <Button disabled={!line} onClick={() => { setDraftIndex(selected); setDraftEdge(activeEdge); dispatch({ type: 'open', draft: init(line) }); setMessage(''); }}>编辑拓扑</Button>
           <Button type="primary" icon={<IconPlus />} onClick={() => reset({ name: '', code: '', stations: [] })}>新增产线</Button>
         </div>
       </>}
     </div>
     <Messages error={error} message={message} />
+    {draft && <ModelShelf models={models} onAdd={addModel} onDrag={dragModel} />}
     {current && <div className="line-layout">
       <div className="line-board">
-        <div className="line-tools">
-          {draft ? <div className="actions">
-            <select aria-label="添加机型" value={adding} onChange={e => setAdding(e.target.value)}>
-              {models.map(m => <option key={m.model} value={m.model}>{m.model === 'manual' ? m.name : m.model + ' · ' + m.name}</option>)}
-            </select>
-            <Button disabled={!models.length || nodes.length >= 30} onClick={() => add(adding)}>添加工位</Button>
-            {!graph && nodes.length > 0 && <Button onClick={() => update({ stations: nodes.map((n, i) =>
-              ({ ...n, outputs: i + 1 < nodes.length ? [i + 1] : [] })) })}>按顺序连线</Button>}
-            {graph && <Button type={link ? 'primary' : 'secondary'} disabled={nodes.length < 2}
-              onClick={() => setLink(!link)}>{link ? '取消连线' : '连接工位'}</Button>}
-            <Button onClick={() => { update({ stations: nodes.map((n, i) => ({ ...n, ...place(i) })) }); setZoom(null); }}>自动布局</Button>
-          </div> : <strong>产线拓扑 · {nodes.length} 个工位</strong>}
-          <div className="actions">
-            <Button size="small" aria-label="缩小" onClick={() => setZoom(Math.max(0.25, scale - 0.1))}>−</Button>
-            <Button size="small" title="适应宽度" onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</Button>
-            <Button size="small" aria-label="放大" onClick={() => setZoom(Math.min(2, scale + 0.1))}>+</Button>
-          </div>
-        </div>
-        <div className="line-viewport" ref={viewport}>
-          {!nodes.length && <p>选择机型，添加第一个工位</p>}
-          <div style={{ width: w * scale, height: h * scale, overflow: 'hidden' }}>
-            <div className="line-map" style={{ width: w, height: h, transform: 'scale(' + scale + ')' }}>
-              <svg width={w} height={h} aria-hidden="true">
-                <defs><marker id="line-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse">
-                  <path d="M0 0 L6 3 L0 6Z" fill="currentColor" />
-                </marker></defs>
-                {!graph && nodes.slice(1).map((n, i) =>
-                <path key={i} d={edge(nodes[i], n)} fill="none" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="5 4" />)}
-              {nodes.map((n, i) => n.outputs?.map(t => {
-                  const both = nodes[t].outputs?.includes(i);
-                  if (both && t < i) return null;
-                  return <path key={i + '-' + t} d={edge(n, nodes[t])} fill="none" stroke="currentColor" strokeWidth="2"
-                    markerStart={both ? 'url(#line-arrow)' : undefined} markerEnd="url(#line-arrow)" />;
-                }))}
-              </svg>
-              {nodes.map((n, i) => {
-                const m = machines.find(item => item.code === n.machine_code);
-                const profile = models.find(item => item.model === n.model);
-                return <button key={i} type="button" className="line-node" title={n.code + " · " + n.name} aria-pressed={selected === i}
-                  data-off={!n.enabled || ['maintenance','down'].includes(m?.status)} data-edit={!!draft}
-                  style={{ left: n.x, top: n.y, width: W, height: H }}
-                  onClick={() => choose(i)}
-                  onPointerDown={e => {
-                    if (!draft || link || e.button !== 0) return;
-                    select(i);
-                    setZoom(scale);
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    drag.current = { x: e.clientX, y: e.clientY, node: n, id: e.pointerId };
-                  }}
-                  onLostPointerCapture={() => { drag.current = null; }}
-                  onPointerMove={e => {
-                    const d = drag.current;
-                    if (!d || d.id !== e.pointerId) return;
-                    const coord = v => Math.max(0, Math.min(12000, Math.round(v)));
-                    change(i, { x: coord(d.node.x + (e.clientX - d.x) / scale),
-                      y: coord(d.node.y + (e.clientY - d.y) / scale) });
-                  }}>
-                  <strong>{n.code} · {n.name}</strong>
-                  <MachineImage spec={profile} kind={n.kind} />
-                  <span>{n.model && n.model !== 'manual' ? n.model : kinds[n.kind]}{!n.enabled ? ' · 停用' : m ? ' · ' + m.code : ''}</span>
-                </button>;
-              })}
+        {!draft && <div className="line-tools">
+          <strong>产线拓扑 · {nodes.length} 个工位</strong>
+          <div className="canvas-zoom">{zoomTools}</div>
+        </div>}
+        <div className="line-stage">
+          {draft && <CanvasTools count={nodes.length} mode={link} setMode={startLink} layout={autoLayout}
+            undo={undo} canUndo={past.length > 0 && !busy} addManual={manual && (() => addModel(manual))}
+            sequence={!graph || !edges.length ? sequential : null} zoom={zoomTools} />}
+          <div className="line-viewport" ref={viewport} tabIndex={0} aria-label="产线画布" {...panHandlers}
+            onClick={event => {
+              if (wire && !event.target.closest('button,[role="button"]')) setWire(null);
+            }}
+            onDragOver={dragOver} onDrop={drop}
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setPreview(null); }}>
+            {!nodes.length && !preview && <p>从上方拖入产线设备，或点击设备直接添加</p>}
+            <div style={{ width: Math.max(frame.width, frame.left + w * scale), height: Math.max(frame.height, frame.top + h * scale) }}>
+              <div className="line-origin" style={{ left: frame.left, top: frame.top }}>
+                {wire && link && <WirePreview wire={wire} mode={link} nodes={nodes} scale={scale} viewport={viewport} />}
+                <AlignmentGuides guides={moving?.guides || preview?.guides} scale={scale} />
+                {preview?.point && <div className="station-preview" data-blocked={preview.blocked}
+                  style={{ left: preview.point.x * scale, top: preview.point.y * scale, width: W * scale, height: H * scale }}>
+                  {preview.blocked ? nodes.length >= 30 ? '工位已满' : '工位重叠' : models.find(m => m.model === draggingModel.current)?.name}
+                </div>}
+                <div style={{ width: w * scale, height: h * scale, overflow: 'hidden' }}>
+                  <div className="line-map" style={{ width: w, height: h, transform: 'scale(' + scale + ')' }}>
+                    <EdgeMap width={w} height={h} nodes={nodes} edges={edges} graph={graph} active={activeEdge} pick={pick} />
+                    {nodes.map((n, i) => {
+                      const m = machines.find(item => item.code === n.machine_code);
+                      const profile = models.find(item => item.model === n.model);
+                      return <button key={i} type="button" className="line-node" data-station={i} data-replace={preview?.index === i}
+                        title={n.code + " · " + n.name} aria-pressed={!activeEdge && selected === i}
+                        data-endpoint={activeEdge?.from === i || activeEdge?.to === i}
+                        data-link={!!link} data-linked={!!link && hasLink(nodes, linkFor(link, selected, i))}
+                        data-off={!n.enabled || ['maintenance','down'].includes(m?.status)} data-edit={!!draft}
+                        style={{ left: n.x, top: n.y, width: W, height: H }}
+                        onClick={event => {
+                          if (!link || !event.target.closest('.station-ports')) choose(i);
+                        }}
+                        onPointerDown={e => {
+                          if (!draft || busy || link || e.button !== 0 || drag.current) return;
+                          select(i);
+                          setZoom(scale);
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          const { scrollLeft, scrollTop } = viewport.current;
+                          drag.current = { x: e.clientX, y: e.clientY, node: n, index: i, id: e.pointerId, scrollLeft, scrollTop };
+                        }}
+                        onPointerMove={moveStation}
+                        onPointerUp={e => finishMove(e)}
+                        onPointerCancel={e => finishMove(e, true)}
+                        onLostPointerCapture={e => finishMove(e, true)}>
+                        {draft && <StationPorts enabled={!!link} connect={side => connectPort(i, side)} />}
+                        <strong>{n.code} · {n.kind === 'WCS' ? 'WCS' : n.name}</strong>
+                        <MachineImage spec={profile} kind={n.kind} />
+                        <span>{n.kind === 'WCS' ? n.name : modelLabel(n, profile)}{!n.enabled ? ' · 停用' : m ? ' · ' + m.code : ''}</span>
+                      </button>;
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <div className="line-caption">{!nodes.length ? null : link ? '选择 ' + node.code + ' 的下游工位' :
-          graph ? '按箭头方向匹配工位' : '虚线表示工位顺序，未指定输送方向'}</div>
       </div>
-      {node && <aside className="line-properties">
+      {activeEdge ? <EdgeInspector nodes={nodes} edge={activeEdge} editable={!!draft} close={select}
+        change={changeEdge} /> : link ? <LinkPanel nodes={nodes} selected={selected} select={select} mode={link}
+          setMode={setLink} edit={editConnection} /> : node && <aside className="line-properties" key={selected}>
         <div className="mes-card-header">
           <strong>{draft ? '工位设置' : node.name}</strong>
           {draft && <Popconfirm title="移除工位及相关连线？" onOk={remove}>
@@ -250,43 +435,32 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
           {!draft && equipment && <MachineStatus status={equipment.status} />}
         </div>
         {draft && <>
-          <label>工位编号<input required maxLength={100} value={node.code} onChange={e => change(selected, { code: e.target.value })} /></label>
-          <label>工位名称<input required maxLength={100} value={node.name} onChange={e => change(selected, { name: e.target.value })} /></label>
-          <label>台账设备<select value={node.machine_code} onChange={e => bind(e.target.value)}>
-            <option value="">未绑定</option>
-            {machines.map(m => <option key={m.code} value={m.code} disabled={
-              nodes.some((n, i) => i !== selected && n.machine_code === m.code) ||
-              (m.station_code && m.line_code !== line?.code) || (!draft.id && !!m.station_code)
-            }>{m.code} · {m.name} {m.model || ''}</option>)}
-          </select></label>
-          <label>机型<select value={node.model} disabled={!!node.machine_code} onChange={e => {
-            const item = models.find(m => m.model === e.target.value);
-            change(selected, { model: item.model, kind: item.kind, name: item.name, reverse_feed: false, return_material: false });
-          }}>
-            {!node.model && <option value="" disabled>{kinds[node.kind]} · 型号待确认</option>}
-            {models.map(m => <option value={m.model} key={m.model}>{m.model} · {m.name}</option>)}
-          </select></label>
+          <label>工位编号<input required maxLength={100} value={node.code} onChange={e => change(selected, { code: e.target.value }, true)} /></label>
+          <label>工位名称<input required maxLength={100} value={node.name} onChange={e => change(selected, { name: e.target.value }, true)} /></label>
+          {node.machine_code ? <div className="station-binding">
+            <span>{node.machine_code} · {modelLabel(node, spec)}</span>
+            <Button size="mini" type="text" onClick={() => change(selected, { machine_code: '' })}>解除绑定</Button>
+          </div> : <details className="station-devices">
+            <summary>可绑定设备（{candidates.length}）</summary>
+            {candidates.map(m => <div className="station-binding" key={m.code}>
+              <span>{m.code} · {m.name}</span>
+              <Button size="mini" type="text" onClick={() => change(selected, deviceFields(m, node))}>绑定</Button>
+            </div>)}
+            {!candidates.length && <span>暂无匹配的台账设备</span>}
+          </details>}
         </>}
         <div className="equipment-options">
-          {Object.entries({ enabled: '启用', ...(node.kind === 'manual' ? {} :
+          {Object.entries({ enabled: '启用', ...(['manual', 'WCS'].includes(node.kind) ? {} :
             { reverse_feed: '反向上料', return_material: '退料' }) }).map(([key, text]) =>
             <label key={key}><input type="checkbox" disabled={!draft} checked={node[key]} onChange={e => change(selected, { [key]: e.target.checked })} />{text}</label>)}
         </div>
         {!spec && <p>{kinds[node.kind]}{node.kind !== 'manual' && ' · 型号待确认'}</p>}
         <MachineSpec spec={spec} values={equipment} />
-        {equipment && <Button onClick={() => edit(equipment, draft ? m => bind(m.code, m) : null)}>{equipment.code} · 编辑设备</Button>}
-        {!equipment && draft && spec && <Button onClick={() => edit({ model: spec.model, station_kind: spec.kind, name: node.name }, m => bind(m.code, m))}>
-          新增并绑定设备
+        {equipment && <Button onClick={() => edit(equipment, draft ? m => change(selected, deviceFields(m, node)) : null)}>
+          {equipment.code} · 编辑设备
         </Button>}
-        {graph && <div className="line-outputs">
-          <strong>下游工位</strong>
-          {!node.outputs.length && <span>无</span>}
-          {node.outputs.map(t => <div key={t}>
-            <button type="button" className="routing-step" onClick={() => { select(t); setLink(false); }}>{nodes[t].code} · {nodes[t].name}</button>
-            {draft && <Button size="mini" type="text" status="danger" onClick={() => change(selected, {
-              outputs: node.outputs.filter(i => i !== t) })}>断开</Button>}
-          </div>)}
-        </div>}
+        {graph && <StationEdges nodes={nodes} selected={selected} edges={edges} pick={pick} select={select}
+          start={draft && nodes.length > 1 ? startLink : null} />}
       </aside>}
     </div>}
   </form>;

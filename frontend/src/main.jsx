@@ -1,3 +1,4 @@
+import { usePagePosition, useViewState } from './view-state.js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from '@arco-design/web-react';
@@ -55,7 +56,8 @@ const modules = [
 ];
 
 function App() {
-  const [active, setActive] = useState('dashboard');
+  const [active, setActive] = useViewState('module', 'dashboard', modules.map(([id]) => id));
+  usePagePosition(active);
   const [handoff, setHandoff] = useState(null);
   function go(page, data = {}) {
     setHandoff({ page, ...data });

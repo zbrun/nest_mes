@@ -11,7 +11,10 @@ from workspace import allocation_excess, foam_counts
 
 
 router = APIRouter(prefix="/api/production")
-StationKind = Literal["GHH", "GHL", "manual", "CK", "VK", "HV", "GROUP", "XIE"]
+StationKind = Literal["GHH", "GHL", "manual", "CK", "VK", "HV", "GROUP", "XIE", "WCS"]
+
+
+PortSide = Literal["top", "right", "bottom", "left"]
 
 
 class Station(BaseModel):
@@ -23,6 +26,7 @@ class Station(BaseModel):
     x: int = Field(default=0, ge=0, le=12000)
     y: int = Field(default=0, ge=0, le=12000)
     outputs: list[Name] | None = Field(default=None, max_length=29)
+    output_ports: list[tuple[PortSide, PortSide] | None] | None = Field(default=None, max_length=29)
     enabled: bool = True
     reverse_feed: bool = False
     return_material: bool = False
@@ -84,6 +88,9 @@ def save_line(line, line_id=None):
     if len({station.code.casefold() for station in line.stations}) != len(line.stations):
         raise HTTPException(422, "同一产线内的工位编号必须唯一")
     validate_graph(line.stations)
+    for station in line.stations:
+        if station.output_ports is not None and len(station.output_ports) != len(station.outputs or []):
+            raise HTTPException(422, f"工位 {station.code} 的连接点与连线数量不一致")
     stations = json.dumps([station.model_dump() for station in line.stations], ensure_ascii=False)
     try:
         with database() as db:
