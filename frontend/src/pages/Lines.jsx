@@ -6,7 +6,13 @@ import { useEffect, useState } from 'react';
 import { ActionButton, Messages, SectionHeader } from '../ui.jsx';
 import { api, json, useRecords } from '../api.js';
 
+function loadMessage(label, error) {
+  if (!error) return '';
+  return label + (error === 'Not Found' ? '接口不存在，请检查 OST 后端版本和代理地址' : '读取失败，' + error);
+}
+
 function SimulationPanel({ go }) {
+  const [pollError, setPollError] = useState('');
   const [config, setConfig] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,10 +24,13 @@ function SimulationPanel({ go }) {
       try {
         const data = await api(path, { signal: controller.signal });
         if (controller.signal.aborted) return;
+        setPollError('');
         setConfig(data);
         timer = setTimeout(poll, data.enabled ? 1000 : 4000);
       } catch (issue) {
-        if (!controller.signal.aborted) setError(issue.message);
+        if (controller.signal.aborted) return;
+        setPollError(issue.message);
+        timer = setTimeout(poll, 4000);
       }
     }
     if (!busy) poll();
@@ -45,7 +54,7 @@ function SimulationPanel({ go }) {
   }
 
   return <section className="shop-panel">
-    {error && <p role="alert">{error}</p>}
+    <Messages error={error || loadMessage('模拟产线', pollError)} />
     {config && <>
       <div className="shop-queue-heading">
         <strong>模拟产线 · {config.enabled ? (config.task ? '运行中' : '等待任务') : '已暂停'}</strong>
@@ -56,7 +65,7 @@ function SimulationPanel({ go }) {
           readOnly={Boolean(config.enabled)} defaultValue={config.seconds} /></label>
         <label>坏件概率（%）<input name="rate" type="number" required min="0" max="100" step="0.01"
           readOnly={Boolean(config.enabled)} defaultValue={config.defect_rate} /></label>
-        <ActionButton loading={busy} disabled={busy}>
+        <ActionButton loading={busy} disabled={busy || !!pollError}>
           {config.enabled ? '暂停自动执行' : '开启自动执行'}
         </ActionButton>
         {!config.task && <ActionButton type="button" className="secondary" onClick={() => go('schedule', { lineId: config.line_id })}>订单排产</ActionButton>}
@@ -72,12 +81,16 @@ function SimulationPanel({ go }) {
 export function Lines({ active, go }) {
   const [manual, setManual] = useState(false);
   const [tab, setTab] = useState('lines');
-  const [lines, error, refreshLines] = useRecords('/production/lines', active);
-  const [machines, machineError, refreshMachines] = useRecords('/mes/machines', active);
-  const [models, modelError] = useRecords('/mes/machine-models', active);
+  const showEquipment = active && tab !== 'simulation' && !(tab === 'lines' && manual);
+  const [lines, error, refreshLines] = useRecords('/production/lines', showEquipment, 5000);
+  const [machines, machineError, refreshMachines] = useRecords('/mes/machines', showEquipment && tab !== 'models', 5000);
+  const [models, modelError, refreshModels] = useRecords('/mes/machine-models', showEquipment, 5000);
+  const issue = loadMessage('产线', error) || loadMessage('切割机型', modelError)
+    || (tab !== 'models' && loadMessage('设备台账', machineError));
   const [dialog, setDialog] = useState(null);
   function refresh() {
     refreshLines();
+    refreshModels();
     refreshMachines();
   }
   function edit(machine, onSave) {
@@ -90,13 +103,16 @@ export function Lines({ active, go }) {
         <ActionButton type="button" className="secondary" onClick={() => setManual(!manual)}>{manual ? '返回产线拓扑' : '人工开工与报工'}</ActionButton>
       )}
     </SectionHeader>
-    <Messages error={error || machineError || modelError} />
     {dialog && <MachineDialog machine={dialog.machine} lines={lines} models={models}
       close={() => setDialog(null)} saved={item => {
         dialog.onSave?.(item);
         setDialog(null);
         refreshMachines();
       }} />}
+    {showEquipment && issue && <Messages error={<div className="mes-context-row">
+      <span>{issue}</span>
+      <ActionButton type="button" className="secondary" size="small" onClick={refresh}>重试</ActionButton>
+    </div>} />}
     <Tabs activeTab={tab} onChange={setTab} style={{ marginBottom: 12 }}>
       <Tabs.TabPane key="lines" title="产线拓扑">
         <div hidden={manual}><LineTopology {...resources} /></div>

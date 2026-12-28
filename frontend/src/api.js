@@ -14,7 +14,7 @@ export function json(method, data) {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) };
 }
 
-export function useRecords(path, active = true) {
+export function useRecords(path, active = true, retryMs = 0) {
   const [records, setRecords] = useState([]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -22,15 +22,19 @@ export function useRecords(path, active = true) {
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    api(path, { signal: controller.signal }).then((data) => {
+    let retry;
+    const load = () => api(path, { signal: controller.signal }).then((data) => {
       if (controller.signal.aborted) return;
       setRecords(data);
       setError('');
       setLoaded(true);
     }).catch((issue) => {
-      if (!controller.signal.aborted) setError(issue.message);
+      if (controller.signal.aborted) return;
+      setError(issue.message);
+      if (retryMs) retry = setTimeout(load, retryMs);
     });
-    return () => controller.abort();
-  }, [path, active, revision]);
+    load();
+    return () => { controller.abort(); clearTimeout(retry); };
+  }, [path, active, revision, retryMs]);
   return [records, error, () => setRevision((value) => value + 1), loaded];
 }

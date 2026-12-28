@@ -47,7 +47,7 @@
 ```powershell
 py -m venv backend/.venv
 backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
-backend/.venv/Scripts/python.exe -m uvicorn main:app --app-dir backend --port 18000 --reload
+backend/.venv/Scripts/python.exe -m uvicorn main:app --app-dir backend --port 18002 --reload
 ```
 
 另开一个 PowerShell 窗口，启动前端。
@@ -58,10 +58,10 @@ npm ci
 npm run dev
 ```
 
-- 前端 [http://localhost:5173](http://localhost:5173)
-- API 文档 [http://127.0.0.1:18000/docs](http://127.0.0.1:18000/docs)
+- 前端 [http://localhost:5175](http://localhost:5175)
+- API 文档 [http://127.0.0.1:18002/docs](http://127.0.0.1:18002/docs)
 
-Vite 开发服务器将 `/api` 请求转发到 `127.0.0.1:18000`。如果更换后端端口，在启动前端前设置 `$env:NEST_MES_API_URL`。在 `frontend` 中运行 `npm run build` 可生成 `dist/`。部署时，静态文件服务器需将同源的 `/api` 请求转发给 FastAPI。
+Vite 开发服务器将 `/api` 请求转发到 `127.0.0.1:18002`。如果更换后端端口，在启动前端前设置 `$env:NEST_MES_API_URL`。在 `frontend` 中运行 `npm run build` 可生成 `dist/`。部署时，静态文件服务器需将同源的 `/api` 请求转发给 FastAPI。
 
 ## API
 
