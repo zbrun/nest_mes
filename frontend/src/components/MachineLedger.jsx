@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Button, Modal, Popconfirm, Tag } from '@arco-design/web-react';
-import { IconUser } from '@arco-design/web-react/icon';
 import { api, json } from '../api.js';
 import { DataTable, Messages } from '../ui.jsx';
 
@@ -9,12 +8,18 @@ const colors = { running: 'green', idle: 'gray', maintenance: 'orange', down: 'r
 export const kinds = { GHH: '水平片切', GHL: '立环刀', CK: '立切断泡', VK: '振动横刀',
   HV: '横立刀', GROUP: '多刀切片', XIE: '斜切', manual: '人工工位' };
 
+const stationPictures = {
+  GHL: '/machines/Machine3.bmp',
+  GHH: '/machines/ghh.svg',
+  manual: '/machines/manual.svg',
+};
+
 export function MachineImage({ spec, kind }) {
-  if (!spec && ['GHL','GHH'].includes(kind)) {
-    return <img className="machine-picture" alt="MC_GHL 系列示意图" src="/machines/Machine3.bmp" />;
-  }
-  return spec?.image ? <img className="machine-picture" alt={spec.name} src={spec.image} />
-    : <div className="machine-picture">{(spec?.kind || kind) === 'manual' ? <IconUser /> : '—'}</div>;
+  const type = spec?.kind || kind;
+  // V7 的 GHH8 和 GHL4 共用图片，在 MES 中用分层出料图标识片切。
+  const src = spec?.model === 'GHH8' ? stationPictures.GHH : spec?.image || stationPictures[type];
+  return src ? <img className="machine-picture" alt={spec?.name || kinds[type]} src={src} />
+    : <div className="machine-picture">—</div>;
 }
 
 export function MachineStatus({ status }) {
@@ -110,6 +115,7 @@ export function MachineDialog({ machine, models, lines, close, saved }) {
         </select></label>
         <label className="mes-form-field">最近维护<input type="date" {...field('last_maintenance')} /></label>
       </div>
+      {!spec && form.station_kind && <MachineImage kind={form.station_kind} />}
       <MachineSpec spec={spec} values={form} onChange={patch} />
       <label className="mes-form-field">备注<input maxLength={500} {...field('note')} /></label>
       <Messages error={error} />
@@ -147,7 +153,7 @@ export function MachineLedger({ machines, lines, models, refresh, edit }) {
       rows={filtered.map(m => {
         const spec = models.find(i => i.model === m.model);
         return [<MachineImage spec={spec} kind={m.station_kind} />, m.code, m.name,
-          spec ? (spec.kind === 'manual' ? spec.name : spec.model + ' · ' + spec.name) : kinds[m.station_kind] + ' · 型号待确认',
+          m.station_kind === 'manual' ? kinds.manual : spec ? spec.model + ' · ' + spec.name : kinds[m.station_kind] + ' · 型号待确认',
           [lines.find(l => l.code === m.line_code)?.name || m.line_code, m.station_code].filter(Boolean).join(' / ') || '—',
           <MachineStatus status={m.status} />, m.last_maintenance || '—', m.note || '—',
           <div className="actions">

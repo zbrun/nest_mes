@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 165 123" fill="#fff" stroke="#202124" stroke-width="1.12" stroke-linecap="round" stroke-linejoin="round">
+  <title>人工工位 · 泡棉翻转</title>
+  <rect width="165" height="123" stroke="none"/>
+  <defs>
+    <g id="leg">
+      <ellipse cx="0" cy="22" rx="4" ry="1.8" fill="#ddd"/>
+      <path d="M-1 18v4h2v-4M-3 0v18l3 1.6 3-1.6V0Z"/>
+      <path d="M0 1v18l3-1V0" fill="#c3c5c8" stroke-width=".7"/>
+    </g>
+  </defs>
+  <g transform="translate(0 2)">
+    <use href="#leg" x="82" y="21"/>
+    <path d="M18 74l64-37 66 38-64 37Z" fill="none" stroke-width="2.7"/>
+    <path d="M18 74l64-37 66 38-64 37Z" fill="none" stroke="white" stroke-width=".9"/>
+    <use href="#leg" x="19" y="58"/><use href="#leg" x="148" y="58"/><use href="#leg" x="84" y="94"/>
+    <path d="M12 54l70-40 72 41v5l-70 40-72-41Z" fill="#d5d6d8"/>
+    <path d="M12 54l72 41v5L12 59Z"/>
+    <path d="M12 54l70-40 72 41-70 40Z"/>
+    <path d="M16 54l66-38 68 39-66 38Z" fill="none" stroke="#888" stroke-width=".55"/>
+    <path d="M14 57l70 40 68-39M84 95v5" fill="none" stroke-width=".6"/>
+  </g>
+  <path d="M37 30q5-5 12-3l10-2 3 4-11 6-10 5Z" fill="#ccc"/>
+  <path d="M57 26l5-3 6 2 1 2-7 4-5-2Z"/>
+  <path d="M51 43l45-26 44 40-45 26Z" fill="#fafafa"/>
+  <path d="M51 43l45-26 5-10-45 26Z" fill="#eee"/>
+  <path d="M56 33l45-26 39 50-45 26Z"/>
+  <path d="M51 43l5-10 39 50-5 10Z" fill="#dadbdd"/>
+  <path d="M90 93l5-10 45-26-5 10Z" fill="#bfc2c5"/>
+  <path d="M58 33l42-24M97 83l40-23M54 43l35 45" fill="none" stroke="#888" stroke-width=".6"/>
+  <g>
+    <path d="M34 91l7 1q6 3 7 6 0 3-7 3l-11-4 1-6Z M16 101l6 1 6 6q2 4-6 4l-11-5 1-6Z" fill="#3e4145"/>
+    <path d="M12 105l11 5h4M31 95l10 4h6" fill="none" stroke="#ddd" stroke-width=".7"/>
+    <path d="M18 57l19 3 5 11-2 12 1 9q-4 4-11 1l-1-18-5 12-2 16q-6 2-11-2l3-21 1-15Z" fill="#d3d5d7"/>
+    <path d="M22 69l6 5-6 13-2 14-4 1M30 76l2-5M36 69l2 11-1 10M15 96l7 2M31 89l9-1" fill="none" stroke-width=".8"/>
+    <path d="M17 59l1-17q0-8 7-14l7-4 9 3q4 4 2 11l-6 16 1 10q-10 3-22-3Z"/>
+    <path d="M17 54l5-16 3 8-4 12 16 4v3l-21-4Z" fill="#c5c8ca" stroke-width=".7"/>
+    <path d="M26 28l9 7 6-5-4-6-7-1Z" fill="#ddd"/>
+    <path d="M29 17l2 8 6 6 4-1 1-4 3-1-1-5 1-6-14-3Z"/>
+    <path d="M27 15q1 9 7 9l2-6 5-2Z" fill="#353535"/>
+    <path d="M25 16Q24 6 34 4q9-2 12 9l4 3q0 3-9 2l-12-1Z"/>
+    <path d="M26 14l12-2 8 1M31 12q-1-6 5-8M35 19q-3-2-2 2l2 2M41 20l1 1M27 58l9 3" fill="none" stroke-width=".8"/>
+    <path d="M29 34q-7-1-7 8l9 11q2 3 7 2l14-8-3-7-12 4Z"/>
+    <path d="M49 41l3-7 2-1 1 5 4 2 2 4-5 4-5-1Z"/>
+    <path d="M24 43l10 10 16-7M45 42l4 6M34 43l-2 6M55 41l4 3M54 43l3 3" fill="none" stroke-width=".75"/>
+  </g>
+</svg>
