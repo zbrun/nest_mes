@@ -69,6 +69,183 @@ class TestMesExt(unittest.TestCase):
         d = self.client.delete("/api/mes/products/FG9001")
         self.assertEqual(d.status_code, 204)
 
+    def test_production_cycle(self):
+        url = "/api/mes/production-cycles"
+        def order(ship, qty):
+            return self.client.post("/api/mes/orders", json={
+                "customer": "节拍测试", "ship_date": ship,
+                "lines": [{"product_code": "FG2001", "quantity": qty}],
+            }).json()
+
+        first = order("2030-01-30", 3)
+        second = order("2030-02-01", 8)
+        outside = order("2030-02-02", 4)
+        missing = order("", 2)
+        wo = self.client.post(f"/api/mes/orders/{first['id']}/lines/{first['lines'][0]['id']}/raise-wo").json()
+        def preview():
+            return self.client.get(url + "?anchor=2030-01-30&days=3").json()
+
+        data = preview()
+        self.assertIn(missing["number"], data["undated"])
+        group = data["groups"][-2]
+        self.assertEqual(group["end_date"], "2030-02-01")
+        self.assertEqual([p["quantity"] for p in group["parts"]], [3, 8])
+        self.assertEqual(data["groups"][-1]["orders"][0]["id"], outside["id"])
+        order("2030-01-31", 5)
+        self.assertEqual(self.client.post(url, json=group).status_code, 409)
+        group = preview()["groups"][-2]
+        response = self.client.post(url, json=group)
+        self.assertEqual(response.status_code, 201, response.text)
+        batch = response.json()["batch_id"]
+        self.assertEqual(self.client.post(url, json=group).status_code, 409)
+        for path in [f"orders/{second['id']}", f"work-orders/{wo['id']}"]:
+            self.assertEqual(self.client.post("/api/mes/" + path + "/push-nesting").json()["batch_id"], batch)
+        orders = self.client.get("/api/orders").json()
+        self.assertEqual(len(orders), 1)
+        self.assertEqual(orders[0]["cycle"]["days"], 3)
+        self.assertEqual(len(orders[0]["order_numbers"]), 3)
+        self.assertEqual(self.client.get("/api/schedules/available-orders").json(),
+                         [{"batch_id": batch, "quantity": 16}])
+        self.assertEqual(self.client.get("/api/orders/batches").json()[0]["lines"], group["parts"])
+        self.assertEqual(self.client.get(url + "?days=0").status_code, 422)
+
+    def test_combined_schedule_board(self):
+        from workspace import database
+        board = "/api/schedules/board?anchor=2027-01-05&days=3"
+        save = "/api/schedules/timeline/days"
+        with database() as db:
+            line = db.execute("INSERT INTO production_lines(code,name,stations) VALUES('L','生产线','[]')").lastrowid
+
+        def add(ship):
+            return self.client.post("/api/mes/orders", json={
+                "customer": "排产测试", "ship_date": ship,
+                "lines": [{"product_code": "FG2002", "quantity": 4}],
+            }).json()
+
+        early = add("2027-01-07")
+        late = add("2027-01-08")
+        missing = add("")
+        existing = self.client.post(
+            f"/api/mes/orders/{early['id']}/lines/{early['lines'][0]['id']}/raise-wo").json()
+        groups = self.client.get(board).json()["groups"]
+        self.assertEqual(len(groups), 3)
+        self.assertEqual(len(groups[0]["orders"]), 2)
+        self.assertEqual(groups[2]["order_id"], missing["id"])
+        self.assertEqual([g["days"] for g in groups], [3, 3, 3])
+        self.assertEqual(self.client.get("/api/orders/batches").json(), [])
+        self.assertEqual(self.client.get("/api/schedules").json(), [])
+
+        plan = [{"line_id": line, "start_date": "2027-01-01", "days": 3, "demand": groups[0]},
+                {"line_id": line, "start_date": "2027-01-02", "days": 3, "demand": groups[1]}]
+        self.assertEqual(self.client.post(save, json=plan).status_code, 409)
+        self.assertEqual(self.client.get("/api/orders/batches").json(), [])
+        self.assertEqual(self.client.get("/api/schedules").json(), [])
+        self.assertEqual(len(self.client.get("/api/mes/work-orders").json()), 1)
+        plan[1]["start_date"] = "2027-01-04"
+        result = self.client.post(save, json=plan)
+        self.assertEqual(result.status_code, 201, result.text)
+        self.assertEqual(self.client.post(save, json=plan).status_code, 409)
+        scheduled = self.client.get(board).json()["groups"]
+        first = next(g for g in scheduled if g.get("start_date") == "2027-01-05")
+        self.assertEqual(first["schedule"]["start"], "2026-12-31T16:00:00+00:00")
+        self.assertEqual(first["schedule"]["finish"], "2027-01-03T16:00:00+00:00")
+        self.assertEqual(len(first["work_orders"]), 2)
+        self.assertIn(existing["id"], [w["id"] for w in first["work_orders"]])
+        self.assertEqual(len(self.client.get("/api/mes/work-orders").json()), 3)
+        self.assertEqual(first["parts"], groups[0]["parts"])
+        self.assertEqual(first["code"], self.client.get("/api/orders").json()[-1]["order_code"])
+        self.assertEqual(self.client.get("/api/schedules/available-orders").json(), [])
+        self.assertEqual(self.client.post(save, json=[{
+            "line_id": line, "start_date": "2027-01-07", "days": 3, "demand": groups[2],
+        }]).status_code, 201)
+        self.assertEqual(len(self.client.get("/api/mes/work-orders").json()), 4)
+
+    def test_cycle_duration_survives_reload(self):
+        from workspace import database
+        board = "/api/schedules/board"
+        with database() as db:
+            line = db.execute("INSERT INTO production_lines(code,name,stations) VALUES('L','生产线','[]')").lastrowid
+        group = self.client.get(board + "?days=5&anchor=2027-01-03").json()["groups"][0]
+        slot = {"line_id": line, "start_date": "2026-12-30", "days": 5, "demand": group}
+        result = self.client.post("/api/schedules/timeline/days", json=[slot])
+        self.assertEqual(result.status_code, 201, result.text)
+        saved = self.client.get(board).json()
+        self.assertEqual((saved["days"], saved["anchor"]), (5, "2027-01-03"))
+        self.assertEqual(saved["groups"][0]["schedule"]["finish"], "2027-01-03T16:00:00+00:00")
+        self.assertEqual(self.client.get(board + "?days=2").json()["groups"][0]["days"], 5)
+
+    def test_changed_and_existing_schedule_demand(self):
+        from workspace import database
+        board = "/api/schedules/board"
+        save = "/api/schedules/timeline/days"
+        group = self.client.get(board).json()["groups"][0]
+        with database() as db:
+            line = db.execute("INSERT INTO production_lines(code,name,stations) VALUES('L','生产线','[]')").lastrowid
+            db.execute("UPDATE mes_customer_order_lines SET quantity=19")
+        slot = {"line_id": line, "start_date": "2027-01-05", "days": 3}
+        self.assertEqual(self.client.post(save, json=[{**slot, "demand": group}]).status_code, 409)
+        self.assertEqual(self.client.get("/api/mes/work-orders").json(), [])
+        fresh = self.client.get(board).json()["groups"][0]
+        wrong = {**slot, "days": 1}
+        rejected = self.client.post(save, json=[{**wrong, "demand": fresh}])
+        self.assertEqual(rejected.status_code, 422)
+        self.assertIn("生产节拍", rejected.json()["detail"])
+        self.assertEqual(self.client.get("/api/orders/batches").json(), [])
+        self.assertEqual(self.client.get("/api/mes/work-orders").json(), [])
+        batch = self.client.post("/api/mes/production-cycles", json=fresh).json()["batch_id"]
+        self.assertEqual(self.client.get(board + "?days=5").json()["groups"][0]["days"], 3)
+        self.assertEqual(self.client.post(save, json=[{**wrong, "batch_id": batch}]).status_code, 422)
+        self.assertEqual(self.client.get("/api/schedules").json(), [])
+        response = self.client.post(save, json=[{**slot, "batch_id": batch}])
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()[0]["work_orders"][0]["lines"][0]["quantity"], 19)
+        self.assertEqual(len(self.client.get("/api/mes/work-orders").json()), 1)
+
+    def test_work_orders_merge_after_release_and_preserve_allocations(self):
+        from workspace import database
+        board = "/api/schedules/board?anchor=2027-01-05&days=3"
+        order = self.client.post("/api/mes/orders", json={
+            "customer": "合并测试", "ship_date": "2027-01-07",
+            "lines": [{"product_code": "FG2001", "quantity": 4},
+                      {"product_code": "FG2001", "quantity": 2},
+                      {"product_code": "FG2002", "quantity": 5}],
+        }).json()
+        with database() as db:
+            line = db.execute("INSERT INTO production_lines(code,name,stations) VALUES('L','生产线','[]')").lastrowid
+        group = self.client.get(board).json()["groups"][0]
+        self.assertEqual(self.client.get("/api/mes/work-orders").json(), [])
+        result = self.client.post("/api/schedules/timeline/days", json=[
+            {"line_id": line, "start_date": "2027-01-03", "days": 3, "demand": group},
+        ])
+        self.assertEqual(result.status_code, 201, result.text)
+        batch_id = result.json()[0]["work_orders"][0]["batch_id"]
+        wos = self.client.get("/api/mes/work-orders").json()
+        self.assertEqual(len(wos), 2)
+        merged = next(w for w in wos if w["product_code"] == "FG2001")
+        self.assertEqual(merged["quantity"], 14)
+        slot = self.client.get("/api/orders").json()[0]["schedule"]
+        self.assertEqual(slot["days"], 3)
+        self.assertEqual(slot["finish"], "2027-01-05T16:00:00+00:00")
+        self.assertTrue(all(w["schedule"] == slot for w in wos))
+        self.assertEqual(merged["due_date"], "2027-01-05")
+        self.assertEqual([o["quantity"] for o in merged["customer_orders"]], [8, 6])
+        self.assertIsNone(merged["customer_order_id"])
+        self.assertEqual(next(w for w in wos if w["product_code"] == "FG2002")["quantity"], 5)
+        chains = self.client.get("/api/mes/traceability", params={"q": merged["number"]}).json()["chains"]
+        self.assertEqual(len(chains), 2)
+        for chain in chains:
+            self.assertIn(merged["id"], [w["id"] for w in chain["work_orders"]])
+        path = f"/api/schedules/batches/{batch_id}/work-orders"
+        self.assertEqual(self.client.post(path).json()["created"], [])
+        self.assertEqual(self.client.get(board).json()["groups"][0]["missing_work_orders"], 0)
+        # 模拟旧版本已排产、未建单的批次。
+        with database() as db:
+            db.execute("DELETE FROM mes_work_orders WHERE batch_id=?", (batch_id,))
+        self.assertEqual(self.client.get(board).json()["groups"][0]["missing_work_orders"], 2)
+        self.assertEqual(len(self.client.post(path).json()["created"]), 2)
+        self.assertEqual(self.client.post(path).json()["created"], [])
+        self.assertEqual(sum(w["quantity"] for w in self.client.get("/api/mes/work-orders").json()), 19)
+
     def test_order_to_wo_to_nesting_and_guard_and_autosync(self):
         # Create customer order
         co = self.client.post("/api/mes/orders", json={

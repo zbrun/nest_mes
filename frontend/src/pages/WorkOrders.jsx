@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Modal, Tag } from '@arco-design/web-react';
 import { api, json, useRecords } from '../api.js';
 import { DataTable, Messages, SectionHeader } from '../ui.jsx';
+import { scheduleRange } from './scheduling.js';
 
 const COLUMNS = [
   { key: 'entered', label: '已建单', color: 'gray' },
@@ -172,6 +173,8 @@ export function WorkOrders({ active, go, handoff }) {
   function renderWizard(wo) {
     const prog = wo.progress;
     const hasBatch = Boolean(wo.batch_id);
+    const scheduleOrder = !hasBatch && wo.customer_order_id;
+    const prepare = () => scheduleOrder ? go('schedule', { orderId: wo.customer_order_id }) : pushToNesting(wo);
     const missing = prog?.missing_materials || [];
     const job = prog?.latest_job;
     const nestDone = Boolean(job?.checked);
@@ -180,23 +183,22 @@ export function WorkOrders({ active, go, handoff }) {
     const prodDone = tasks.total > 0 && tasks.completed === tasks.total;
     const qaDone = wo.status === 'complete';
 
+    const created = { title: '创建工单', desc: wo.number, done: true };
+    const batch = wo.schedule ? {
+      title: '订单排产',
+      desc: wo.schedule.lineName + (wo.schedule.days ? ' · ' + wo.schedule.days + ' 天' : ''),
+      done: true,
+      onClick: () => go('schedule', { batchId: wo.batch_id }),
+    } : {
+      title: wo.customer_orders?.length ? '生产批次' : '推送排料',
+      desc: hasBatch ? '批次 #' + wo.batch_id : scheduleOrder ? '待排产' : '待推送',
+      done: hasBatch,
+      active: !hasBatch,
+      onClick: hasBatch ? () => go('nesting', { batchId: wo.batch_id }) : prepare,
+    };
     const steps = [
-      {
-        num: 1,
-        title: '创建工单',
-        desc: wo.number,
-        done: true,
-        active: false,
-        onClick: null,
-      },
-      {
-        num: 2,
-        title: '推送排料',
-        desc: hasBatch ? '批次 #' + wo.batch_id : '待推送',
-        done: hasBatch,
-        active: !hasBatch,
-        onClick: hasBatch ? () => go('nesting', { batchId: wo.batch_id }) : () => pushToNesting(wo),
-      },
+      { num: 1, ...(wo.schedule ? batch : created) },
+      { num: 2, ...(wo.schedule ? created : batch) },
       {
         num: 3,
         title: '3D 排料确认',
@@ -240,8 +242,8 @@ export function WorkOrders({ active, go, handoff }) {
     let primaryBtn = null;
     if (!hasBatch) {
       primaryBtn = (
-        <Button type="primary" loading={busy === 'push'} onClick={() => pushToNesting(wo)}>
-          推送排料
+        <Button type="primary" loading={busy === 'push'} onClick={prepare}>
+          {scheduleOrder ? '排产' : '推送排料'}
         </Button>
       );
     } else if (missing.length > 0) {
@@ -286,6 +288,7 @@ export function WorkOrders({ active, go, handoff }) {
           <div className="mes-toolbar-group">
             <h2 className="mes-card-title">工单 {wo.number}</h2>
             <Tag color={STATUS_MAP[wo.status]?.color || 'gray'}>{STATUS_MAP[wo.status]?.label || wo.status}</Tag>
+            {wo.schedule && <Tag>{scheduleRange(wo.schedule)}</Tag>}
             {wo.product && (
               <Tag color="teal">
                 {wo.product.code} {wo.product.name} · {wo.product.foam_material} {wo.product.length_mm}×{wo.product.width_mm}×{wo.product.height_mm} mm × {wo.quantity}
@@ -346,7 +349,7 @@ export function WorkOrders({ active, go, handoff }) {
               setCreateOpen(true);
             }}
           >
-            新建生产工单
+            新建独立工单
           </Button>
           <Button type="secondary" onClick={refresh}>刷新</Button>
         </div>
@@ -374,11 +377,12 @@ export function WorkOrders({ active, go, handoff }) {
             <div className="mes-card-header">
               <h3 className="mes-card-title">工单执行</h3>
               <div className="mes-toolbar-group">
-                {selectedDetail.customer_order && (
-                  <Button type="secondary" size="mini" onClick={() => go('orders', { orderId: selectedDetail.customer_order.id })}>
-                    客户订单 {selectedDetail.customer_order.number}
+                {selectedDetail.customer_orders?.map((order) => (
+                  <Button key={order.id} type="secondary" size="mini"
+                    onClick={() => go('orders', { orderId: order.id, orderNumber: order.number })}>
+                    {order.number} · {order.customer} × {order.quantity}
                   </Button>
-                )}
+                ))}
                 <Button type="secondary" size="mini" onClick={() => go('quality', { workOrderId: selectedDetail.id })}>
                   录入质检 ({selectedDetail.quality_records?.length || 0})
                 </Button>
@@ -490,11 +494,12 @@ export function WorkOrders({ active, go, handoff }) {
                       </div>
                     )}
                     <div className="mes-wo-card-meta">
-                      数量：{wo.quantity} 件 {wo.due_date ? '· 交期 ' + wo.due_date : ''}
+                      {wo.quantity} 件{wo.schedule?.days && ' · 工期 ' + wo.schedule.days + ' 天'}{wo.due_date && ' · 交期 ' + wo.due_date}
                     </div>
                     <div className="mes-toolbar-group" style={{ marginTop: 2 }}>
                       {wo.batch_id ? <Tag size="small" color="teal">批次 #{wo.batch_id}</Tag> : <Tag size="small">未排料</Tag>}
-                      {wo.customer_order && <Tag size="small">{wo.customer_order.number}</Tag>}
+                      {!!wo.customer_orders?.length && <Tag size="small">{wo.customer_orders.length === 1
+                        ? wo.customer_orders[0].number : wo.customer_orders.length + ' 张客户订单'}</Tag>}
                     </div>
                   </div>
                 ))}
@@ -507,14 +512,15 @@ export function WorkOrders({ active, go, handoff }) {
         </div>
       ) : (
         <DataTable
-          headers={['工单号', '关联客户订单', '产品与规格', '数量', '状态', '排料批次', '负责人', '交期', '操作']}
+          headers={['工单号', '关联客户订单', '产品与规格', '数量', '工期', '状态', '排料批次', '负责人', '交期', '操作']}
           rows={workOrders.map((wo) => {
             const st = STATUS_MAP[wo.status] || { label: wo.status, color: 'gray' };
             return [
               wo.number,
-              wo.customer_order ? wo.customer_order.number : '-',
+              wo.customer_orders?.map((o) => o.number + ' × ' + o.quantity).join('、') || '-',
               wo.product_code + (wo.product?.foam_material ? ' (' + wo.product.foam_material + ')' : ''),
               wo.quantity,
+              wo.schedule?.days ? <span title={scheduleRange(wo.schedule)}>{wo.schedule.days} 天</span> : '—',
               <Tag color={st.color}>{st.label}</Tag>,
               wo.batch_id ? <Tag color="teal">#{wo.batch_id}</Tag> : '-',
               wo.technician || '-',
@@ -526,7 +532,7 @@ export function WorkOrders({ active, go, handoff }) {
       )}
 
       <Modal
-        title="新建生产工单"
+        title="新建独立工单"
         visible={createOpen}
         onOk={submitNewWo}
         confirmLoading={busy === 'create'}

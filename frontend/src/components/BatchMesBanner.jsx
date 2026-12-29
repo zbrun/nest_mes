@@ -88,7 +88,7 @@ export function BatchMesBanner({
                 key={'co-' + co.id}
                 type="button"
                 className="mes-chip-btn"
-                onClick={() => go && go('orders', { orderId: co.id })}
+                onClick={() => go && go('orders', { orderId: co.id, orderNumber: co.number })}
               >
                 客户订单 {co.number} · {co.customer}
               </button>

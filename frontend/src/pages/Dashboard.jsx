@@ -14,7 +14,7 @@ const WO_STATUS = {
 export function Dashboard({ active, go }) {
   const [data, error, refresh, loaded] = useRecords('/mes/dashboard', active);
 
-  const orders = data?.orders || { total: 0, pending_wo: 0 };
+  const orders = data?.orders || { total: 0, pending_schedule: 0 };
   const wos = data?.work_orders || { total: 0, by_status: {} };
   const nesting = data?.nesting || { batches: 0, avg_utilization: 0 };
   const prod = data?.production || { total_tasks: 0, completed_tasks: 0, running_tasks: 0 };
@@ -37,7 +37,7 @@ export function Dashboard({ active, go }) {
         <button type="button" className="mes-kpi-card" onClick={() => go('orders')}>
           <span className="mes-kpi-label">客户订单</span>
           <span className="mes-kpi-value">{loaded ? orders.total : '-'}</span>
-          <span className="mes-kpi-sub">待建工单 {orders.pending_wo} 单</span>
+          <span className="mes-kpi-sub">待排产 {orders.pending_schedule} 单</span>
         </button>
         <button type="button" className="mes-kpi-card" onClick={() => go('workorders')}>
           <span className="mes-kpi-label">生产工单</span>
@@ -115,7 +115,7 @@ export function Dashboard({ active, go }) {
                 co.customer,
                 co.ship_date || '-',
                 co.lines.map((l) => l.product_code + '×' + l.quantity).join('、'),
-                co.batch_id ? <Tag color="teal">#{co.batch_id}</Tag> : <Tag>未推送</Tag>,
+                co.batch_id ? <Tag color="teal">#{co.batch_id}</Tag> : <Tag>待排产</Tag>,
                 <Button type="secondary" size="mini" onClick={() => go('orders', { orderId: co.id })}>
                   查看
                 </Button>,

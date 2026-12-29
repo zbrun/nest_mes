@@ -1,3 +1,4 @@
+import { batchLabel } from '../components/ProductionCycle.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Empty, Tag } from '@arco-design/web-react';
 import './offcuts.css';
@@ -11,12 +12,11 @@ const statuses = { queued: '排队中', running: '计算中', done: '计算完�
 
 export function Nesting({ active, go, handoff }) {
   const [orders, orderError, refreshOrders] = useRecords('/orders', active);
-  const orderCode = (id) => orders.find((row) => row.batch_id === id)?.order_code ?? '#' + id;
+  const orderCode = (id) => batchLabel(orders, id);
   const [expanded, setExpanded] = useState(false);
   const [batches, batchesError, refreshBatches] = useRecords('/orders/batches', active);
   const [jobs, jobsError, refresh] = useRecords('/nesting/jobs', active);
-  const [plans, plansError] = useRecords('/schedules', active);
-  const [workId, setWorkId] = useState('');
+  const [plans, plansError, refreshPlans] = useRecords('/schedules', active);
   const [batchId, setBatchId] = useState('');
   const [mode, setMode] = useState('B.1');
   const [jobId, setJobId] = useState('');
@@ -27,9 +27,9 @@ export function Nesting({ active, go, handoff }) {
   refreshRef.current = refresh;
   const released = plans.filter(({ state }) => state === 'released').flatMap((plan) =>
     plan.work_orders.map((work) => ({ ...work, scheduleId: plan.id })));
-  const work = released.find(({ number }) => number === workId);
-  const batch = work ? { id: work.batch_id, lines: work.lines }
-    : batches.find(({ id }) => String(id) === batchId) ?? batches[0];
+  const selected = batches.find(({ id }) => String(id) === batchId) ?? batches[0];
+  const work = released.find((item) => item.batch_id === selected?.id);
+  const batch = work ? { id: work.batch_id, lines: work.lines } : selected;
   const materials = [...new Set(batch?.lines.map(({ material }) => material))];
   // 与订单管理一致，旧版订单的零件标号保存在 order_no。
   const partCount = new Set(batch?.lines.map((line) => line.part_no || line.order_no)).size;
@@ -38,9 +38,9 @@ export function Nesting({ active, go, handoff }) {
   const selectedJob = jobId || relatedJobs[0]?.id;
   useEffect(() => {
     if (handoff?.page !== 'nesting') return;
-    setWorkId(handoff.workId ?? '');
     if (handoff.batchId) setBatchId(String(handoff.batchId));
     refreshBatches();
+    refreshPlans();
     refreshOrders();
     setJobId(handoff.jobId ? Number(handoff.jobId) : '');
     setError('');
@@ -132,21 +132,19 @@ export function Nesting({ active, go, handoff }) {
   }
 
   return <section className="report-section nest-page">
-    <SectionHeader title="3D 排料" />
+    <SectionHeader title="3D 排料">
+      <ActionButton type="button" className="secondary" onClick={() => go('schedule')}>节拍排产</ActionButton>
+    </SectionHeader>
     <BatchMesBanner batchId={batch?.id} go={go} showMissingStockAction onStockAdded={() => { refresh(); refreshOrders(); }} />
     <Messages error={error || orderError || batchesError || jobsError || plansError} />
     {batch ? <form className="nest-panel" onSubmit={start} onInvalid={() => setExpanded(true)}>
       <div className="grid-form">
-      {released.length > 0 && <label>生产工单<select value={work?.number ?? ''} onChange={(event) => {
-        setWorkId(event.target.value); setJobId(''); setBatchId(String(batch.id));
-      }}>
-        <option value="">按订单排料</option>
-        {released.map((item) => <option key={item.number} value={item.number}>{item.number} · {orderCode(item.batch_id)}</option>)}
-      </select></label>}
-      <label>订单编号<select value={batch.id} disabled={Boolean(work)} onChange={(event) => {
+      <label>排料批次<select value={batch.id} onChange={(event) => {
         setBatchId(event.target.value); setJobId('');
       }}>
-        {batches.map(({ id }) => <option key={id} value={id}>{orderCode(id)}</option>)}
+        {batches.map(({ id }) => <option key={id} value={id}>
+          {orderCode(id)}{released.some((item) => item.batch_id === id) ? ' · 已排产' : ''}
+        </option>)}
       </select></label>
       <label>排料模式<select value={mode} onChange={(event) => setMode(event.target.value)}>
         <option value="B.1">长泡</option>
@@ -202,7 +200,7 @@ export function Nesting({ active, go, handoff }) {
         <strong>合计 {count(batch.lines.reduce((sum, line) => sum + line.quantity, 0))} 件</strong>
         {unplaced != null && <span>未排 {count(unplaced)} 件</span>}
       </div>
-    </form> : <p>请先录入订单和物料</p>}
+    </form> : <p>暂无排料批次</p>}
     <section className="nest-panel nest-results">
       <div className="nest-heading">
       <h2>排料结果</h2>
@@ -288,14 +286,12 @@ function NestingReport({ results }) {
     <dl className="report-metrics">
       {cards.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
-    <details>
-      <summary>排料报告 · 用泡 {count(total.blocks)} 块 · 片材 {count(total.layers)} 张</summary>
+    <p className="nest-report-title">排料报告 · 用泡 {count(total.blocks)} 块 · 片材 {count(total.layers)} 张</p>
     <DataTable headers={['材质', '用泡（块）', '用泡体积 (m³)', '成品体积 (m³)', '未利用体积 (m³)', '利用率', '排入（件）', '未排（件）']}
       rows={[...rows, { ...total, material: '合计' }].map((row) => [
         row.material, count(row.blocks), volume(row.input), volume(row.output), volume(row.input - row.output),
         utilization(row), count(row.packed), count(row.unplaced),
       ])} />
-    </details>
   </section>;
 }
 

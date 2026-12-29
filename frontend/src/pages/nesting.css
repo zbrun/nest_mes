@@ -33,9 +33,9 @@
 .nest-demand { margin-top: 16px; color: var(--muted); font-size: 14px; gap: 24px; }
 .nest-demand strong { color: var(--color-text-1); }
 .nest-heading h2, .nest-heading h3 { margin: 0; font-size: 17px; }
-.nest-heading > span, .nest-results summary { font-size: 13px; color: var(--muted); }
+.nest-heading > span, .nest-report-title { font-size: 13px; color: var(--muted); }
 .nest-heading select { width: auto; max-width: 100%; margin-left: auto; }
-.nest-results summary { cursor: pointer; margin-bottom: 12px; }
+.nest-report-title { margin-bottom: 12px; }
 .nest-results .report-metrics { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .nest-results .report-metrics { padding-block: 10px; border-block: 1px solid var(--line); }
 .nest-results .report-metrics > div:first-child { border-left: 0; padding-left: 0; }

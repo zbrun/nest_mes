@@ -33,11 +33,12 @@
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.ost-tl-headwrap { position: relative; }
+.ost-tl-head { display: flex; }
+.ost-tl-headwrap { position: relative; flex: 1; }
 .ost-tl-corner {
-  position: absolute;
-  left: 0; top: 0;
-  width: var(--lw); height: 100%;
+  position: sticky;
+  left: 0; flex: none;
+  width: var(--lw);
   background: var(--surface);
   border-right: 1px solid var(--line);
   display: flex; align-items: flex-end;
@@ -46,7 +47,7 @@
   color: var(--muted);
   z-index: 6;
 }
-.ost-tl-weeks, .ost-tl-days { display: flex; margin-left: var(--lw); }
+.ost-tl-weeks, .ost-tl-days { display: flex; margin-left: 0; }
 .ost-tl-weeks > div {
   width: calc(var(--dw) * 7);
   flex: none;
@@ -180,7 +181,7 @@
   padding: 0;
 }
 .ost-tl-bar.od { border: 2px solid rgb(var(--red-6, 245, 63, 63)); }
-.ost-tl-bar.st-planned { color: #64748b; }
+.ost-tl-bar.st-entered, .ost-tl-bar.st-allocated, .ost-tl-bar.st-issued { color: #64748b; }
 .ost-tl-bar.st-in_progress { color: var(--teal); }
 .ost-tl-bar.st-on_hold { color: rgb(var(--orange-6, 255, 125, 0)); }
 .ost-tl-bar.st-complete { color: rgb(var(--green-6, 0, 180, 42)); }
@@ -250,3 +251,9 @@
 .ost-tl-empty {
   padding: 16px 14px; color: var(--muted); font-size: 13px;
 }
+
+.ost-tl-bar.draft { border-style: dashed; }
+.ost-tl-bar.st-qa { color: rgb(var(--orange-6)); }
+.ost-tl-track { overflow: hidden; }
+.ost-tl-ship .txt { background: var(--surface); }
+.ost-tl-label .l2 { white-space: nowrap; }

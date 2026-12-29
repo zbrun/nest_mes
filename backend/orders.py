@@ -55,10 +55,38 @@ def foam_progress(db):
     return progress
 
 
+def batch_codes(batches):
+    daily_sequence = Counter()
+    shanghai = timezone(timedelta(hours=8))
+    codes = {}
+    # 调用方按主键正序传入全部批次，保证不同页面编号一致。
+    for batch in batches:
+        created = datetime.fromisoformat(batch["created"]).replace(tzinfo=timezone.utc)
+        day = created.astimezone(shanghai).strftime("%Y%m%d")
+        daily_sequence[day] += 1
+        codes[batch["id"]] = f"OR_{day}_{daily_sequence[day]}"
+    return codes
+
+
+def released_slots(db):
+    slots = {}
+    for row in db.execute("SELECT data FROM schedules WHERE state='released'"):
+        plan = json.loads(row["data"])
+        for work in plan["work_orders"]:
+            slots[work["batch_id"]] = {
+                "workId": work["number"], "lineId": plan["line_id"], "lineName": plan["line_name"],
+                "start": work["start"], "finish": work["finish"], "days": work.get("days"),
+            }
+    return slots
+
+
 @router.get("")
 def list_orders():
     with database() as db:
-        batches = list(db.execute("SELECT id, created, data FROM batches ORDER BY id"))
+        batches = list(db.execute("""
+            SELECT b.*, c.start_date, c.end_date, c.days FROM batches b
+            LEFT JOIN production_cycles c ON c.batch_id=b.id ORDER BY b.id
+        """))
         states = {(row["batch_id"], row["order_no"]): row for row in db.execute("SELECT * FROM order_status")}
         latest = {row["batch_id"]: row for row in db.execute("""
             SELECT batch_id, version, data FROM batch_boms
@@ -81,21 +109,11 @@ def list_orders():
                     if foam["jobId"] == row["job_id"]:
                         foam["conflict"] = True
         nesting = {row["batch_id"] for row in db.execute("SELECT DISTINCT batch_id FROM jobs")}
-        scheduled = {}
-        for row in db.execute("SELECT data FROM schedules WHERE state='released'"):
-            plan = json.loads(row["data"])
-            for work in plan["work_orders"]:
-                scheduled[work["batch_id"]] = {"workId": work["number"], "lineId": plan["line_id"],
-                                              "lineName": plan["line_name"], "start": work["start"]}
+        scheduled = released_slots(db)
 
     orders = []
-    daily_sequence = Counter()
-    shanghai = timezone(timedelta(hours=8))
+    codes = batch_codes(batches)
     for batch in batches:
-        # 用批次创建当天的顺序编号，按主键正序计算，筛选和分页不会改变编号。
-        created = datetime.fromisoformat(batch["created"]).replace(tzinfo=timezone.utc)
-        day = created.astimezone(shanghai).strftime("%Y%m%d")
-        daily_sequence[day] += 1
         original = json.loads(batch["data"])
         order_numbers = {line["order_no"] for line in original}
         bom = latest.get(batch["id"])
@@ -127,12 +145,14 @@ def list_orders():
             state = states.get((batch["id"], part["order_no"]))
             if state and state["status"] == "completed":
                 part["completed_quantity"] = part["quantity"]
+                part["completed_at"] = state["completed_at"]
                 completion_dates.append(state["completed_at"])
                 continue
             received = 0
             for quantity, date in entries:
                 received += quantity
                 if received >= allocated[key]:
+                    part["completed_at"] = date
                     completion_dates.append(date)
                     break
             part["completed_quantity"] = min(part["quantity"], max(0, received - already_allocated))
@@ -174,7 +194,8 @@ def list_orders():
             "conflicts": [{"part": key[1] or key[0], "quantity": qty} for key, qty in excess.items()],
             "unplaced_quantity": unplaced,
             "batch_id": batch["id"], "created": batch["created"],
-            "order_code": f"OR_{day}_{daily_sequence[day]}",
+            "cycle": {k: batch[k] for k in ("start_date", "end_date", "days")} if batch["days"] else None,
+            "order_code": codes[batch["id"]],
             "order_numbers": sorted(order_numbers),
             "status": "completed" if all_completed else "partial" if total_completed else "pending",
             "completed_at": max(completion_dates) if all_completed else None,

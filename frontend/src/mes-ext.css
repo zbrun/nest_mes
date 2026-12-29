@@ -1,4 +1,4 @@
-.mes-card, .mes-wizard-box, .mes-context-banner, .mes-pending-bar, .ost-tl-card {
+.mes-card, .mes-wizard-box, .mes-context-banner, .mes-pending-bar {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -38,7 +38,7 @@
   font-size: 14px;
 }
 .mes-chip-btn:hover { background: var(--mint); }
-.mes-kpi-grid, .ost-tl-kpis {
+.mes-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 1px;
@@ -48,7 +48,7 @@
   margin-bottom: 16px;
   overflow: hidden;
 }
-.mes-kpi-card, .ost-tl-kpi {
+.mes-kpi-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -62,8 +62,8 @@
 }
 button.mes-kpi-card:hover { background: var(--mint); }
 button.mes-kpi-card:focus-visible { outline-offset: -2px; }
-.mes-kpi-label, .ost-tl-kpi .label { font-size: 14px; color: var(--muted); }
-.mes-kpi-value, .ost-tl-kpi .num {
+.mes-kpi-label { font-size: 14px; color: var(--muted); }
+.mes-kpi-value {
   font-size: 23px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -73,7 +73,7 @@ button.mes-kpi-card:focus-visible { outline-offset: -2px; }
 .mes-kpi-sub { margin-top: auto; }
 .mes-kpi-card .arco-progress { width: 100%; }
 .dashboard-metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.offcut-kpis, .ost-tl-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.offcut-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .mes-wizard-steps, .mes-kanban {
   display: grid;
@@ -175,8 +175,8 @@ button.mes-kpi-card:focus-visible { outline-offset: -2px; }
   .dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .offcut-kpis, .dashboard-metrics, .ost-tl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mes-kpi-card, .ost-tl-kpi { padding: 10px; }
+  .offcut-kpis, .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mes-kpi-card { padding: 10px; }
   .mes-kpi-value { font-size: 19px; overflow-wrap: anywhere; }
   .mes-wizard-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS batches (
     id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE,
     created TEXT DEFAULT CURRENT_TIMESTAMP, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS production_cycles (
+    batch_id INTEGER PRIMARY KEY REFERENCES batches(id) ON DELETE CASCADE,
+    start_date TEXT NOT NULL, end_date TEXT NOT NULL, days INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS supplement_links (
     child_id INTEGER PRIMARY KEY REFERENCES batches(id) ON DELETE CASCADE,
     data TEXT NOT NULL
@@ -117,11 +121,15 @@ def database():
 
 
 def save_order_batch(lines):
+    with database() as db:
+        return insert_batch(db, lines)
+
+
+def insert_batch(db, lines):
     data = json.dumps(lines, ensure_ascii=False, sort_keys=True)
     digest = hashlib.sha256(data.encode()).hexdigest()
-    with database() as db:
-        db.execute("INSERT OR IGNORE INTO batches(digest, data) VALUES (?, ?)", (digest, data))
-        row = db.execute("SELECT id, created FROM batches WHERE digest = ?", (digest,)).fetchone()
+    db.execute("INSERT OR IGNORE INTO batches(digest, data) VALUES (?, ?)", (digest, data))
+    row = db.execute("SELECT id, created FROM batches WHERE digest = ?", (digest,)).fetchone()
     return {**dict(row), "lines": lines}
 
 

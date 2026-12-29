@@ -2,9 +2,12 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from math import prod
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from mes_ext import (CycleRequest, UndatedRequest, bind_demand, cycle_preview,
+                     ensure_mes_schema, ensure_scheduled_work_orders, scheduled_line_groups)
+from orders import batch_codes
 from workspace import Millimeters, Name, database
 
 router = APIRouter(prefix="/api")
@@ -41,11 +44,18 @@ class Schedule(BaseModel):
     batches: list[BatchDemand] = Field(min_length=1, max_length=100)
 
 
-class DayOrder(BaseModel):
+class DaySlot(BaseModel):
     line_id: int = Field(gt=0)
-    batch_id: int = Field(gt=0)
     start_date: date
     days: int = Field(gt=0, le=3650)
+
+
+class DayOrder(DaySlot):
+    batch_id: int = Field(gt=0)
+
+
+class DayDemand(DaySlot):
+    demand: CycleRequest | UndatedRequest
 
 
 class Approval(BaseModel):
@@ -156,6 +166,78 @@ def scheduled_batches(db, except_schedule_id=None):
     }
 
 
+@router.get("/schedules/board")
+def schedule_board(days: int | None = Query(None, ge=1, le=365), anchor: date | None = None):
+    with database() as db:
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN")
+        batches = list(db.execute("""
+            SELECT b.*, c.start_date, c.end_date, c.days FROM batches b
+            LEFT JOIN production_cycles c ON c.batch_id=b.id ORDER BY b.id
+        """))
+        if days is None:
+            # 沿用上次分组的节拍和日期边界，避免刷新后剩余订单重新错位。
+            latest = next((b for b in reversed(batches) if b["days"]), None)
+            days = latest["days"] if latest else 3
+            if latest and anchor is None:
+                last_start = date.fromisoformat(latest["start_date"])
+                starts = (date.fromisoformat(b["start_date"]) for b in batches if b["days"] == days)
+                anchor = min(start for start in starts if (last_start - start).days % days == 0)
+        preview = cycle_preview(db, days, anchor)
+        groups = preview["groups"] + preview["singles"]
+        codes = batch_codes(batches)
+        by_batch = {}
+        for row in batches:
+            batch_id = row["id"]
+            by_batch[batch_id] = {
+                "batch_id": batch_id, "code": codes[batch_id], "orders": [], "errors": [],
+                "start_date": row["start_date"], "end_date": row["end_date"], "days": row["days"] or days,
+                "parts": json.loads(row["data"]),
+            }
+        for row in db.execute("""SELECT id, number, customer, ship_date, batch_id FROM mes_customer_orders
+                                 WHERE batch_id IS NOT NULL ORDER BY ship_date, id"""):
+            by_batch[row["batch_id"]]["orders"].append(dict(row))
+        for row in db.execute("SELECT id, data FROM schedules WHERE state='released'"):
+            plan = json.loads(row["data"])
+            for work in plan["work_orders"]:
+                group = by_batch[work["batch_id"]]
+                group["parts"] = work["lines"]
+                if group["orders"]:
+                    group["missing_work_orders"] = len(scheduled_line_groups(db, work["batch_id"], work["lines"]))
+                group["schedule"] = {"line_id": plan["line_id"], "work_id": work["number"],
+                                     "start": work["start"], "finish": work["finish"]}
+        groups.extend(by_batch.values())
+        by_order = {order["id"]: group for group in groups for order in group["orders"]}
+        sources = {}
+        for link in db.execute("""SELECT DISTINCT work_order_id, order_id FROM mes_customer_order_lines
+                                  WHERE work_order_id IS NOT NULL"""):
+            sources.setdefault(link["work_order_id"], []).append(link["order_id"])
+        for row in db.execute("""
+            SELECT w.id, w.number, w.batch_id, w.customer_order_id, w.product_code, w.status,
+                   w.quantity, w.technician, w.due_date, p.name AS product_name
+            FROM mes_work_orders w LEFT JOIN mes_products p ON p.code=w.product_code ORDER BY w.id
+        """):
+            group = by_batch.get(row["batch_id"]) or by_order.get(row["customer_order_id"])
+            if group:
+                ids = sources.get(row["id"], [row["customer_order_id"]] if row["customer_order_id"] else [])
+                group.setdefault("work_orders", []).append({**dict(row), "order_ids": ids})
+        return {"days": days, "anchor": preview["anchor"], "groups": groups}
+
+
+@router.post("/schedules/batches/{batch_id}/work-orders")
+def complete_batch_work_orders(batch_id: int):
+    with database() as db:
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        for row in db.execute("SELECT data FROM schedules WHERE state='released'"):
+            for work in json.loads(row["data"])["work_orders"]:
+                if work["batch_id"] == batch_id:
+                    return {"created": ensure_scheduled_work_orders(db, batch_id, work["lines"])}
+        raise HTTPException(409, "请先保存排产")
+
+
 @router.get("/schedules/available-orders")
 def available_orders():
     with database() as db:
@@ -238,7 +320,9 @@ def save_schedule(schedule: Schedule):
 def release_schedule(schedule_id: int, approval: Approval):
     with database() as db:
         # 发布时串行检查产线时间、批次和备料，随后冻结当前的需求及工单编号。
-        db.execute("BEGIN IMMEDIATE")
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
         return publish_schedule(db, schedule_id, approval.approver)
 
 
@@ -255,6 +339,13 @@ def publish_schedule(db, schedule_id, approver=None, *, require_materials=True):
         "SELECT 1 FROM jobs WHERE json_extract(input,'$.settings.schedule_id')=? LIMIT 1", (previous_id,),
     ).fetchone():
         raise HTTPException(409, "原计划已有排料任务，请保留原计划并为新增批次另建计划")
+    for work in plan["work_orders"]:
+        cycle = db.execute("SELECT days FROM production_cycles WHERE batch_id=?", (work["batch_id"],)).fetchone()
+        if cycle:
+            start = datetime.fromisoformat(work["start"])
+            finish = datetime.fromisoformat(work["finish"])
+            if finish - start != timedelta(days=cycle["days"]):
+                raise HTTPException(422, f"工期必须与生产节拍一致（{cycle['days']} 天）")
     batch_ids = {row["batch_id"] for row in plan["work_orders"]}
     for row in db.execute("SELECT id FROM schedules WHERE state='released' AND id != ?", (previous_id or 0,)):
         other = get_schedule(db, row["id"])
@@ -277,6 +368,8 @@ def publish_schedule(db, schedule_id, approver=None, *, require_materials=True):
     data = {key: value for key, value in plan.items() if key not in {"id", "previous_id", "state", "approver"}}
     db.execute("UPDATE schedules SET state='released', data=?, approver=? WHERE id=?",
                (json.dumps(data, ensure_ascii=False), approver, schedule_id))
+    for work in plan["work_orders"]:
+        ensure_scheduled_work_orders(db, work["batch_id"], work["lines"])
     if previous_id:
         db.execute("UPDATE schedules SET state='superseded' WHERE id=?", (previous_id,))
     return get_schedule(db, schedule_id)
@@ -292,7 +385,9 @@ def publish_timeline(db, schedule):
 @router.post("/schedules/timeline", status_code=201)
 def save_timeline(schedule: Schedule):
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
         return publish_timeline(db, schedule)
 
 
@@ -303,9 +398,11 @@ def publish_day_order(db, order):
     line = db.execute("SELECT name FROM production_lines WHERE id=?", (order.line_id,)).fetchone()
     if line is None:
         raise HTTPException(404, "产线不存在")
-    work = {"batch_id": order.batch_id, "bom_id": None, "days": order.days,
+    batch_id = bind_demand(db, order.demand)["batch_id"] if isinstance(order, DayDemand) else order.batch_id
+    parts = demand_rows(db, batch_id)
+    work = {"batch_id": batch_id, "bom_id": None, "days": order.days,
             "start": utc(start).isoformat(), "finish": utc(finish).isoformat(),
-            "lines": demand_rows(db, order.batch_id), "issues": []}
+            "lines": parts, "issues": []}
     data = {"line_id": order.line_id, "line_name": line["name"], "work_orders": [work],
             "start": work["start"], "finish": work["finish"], "days": order.days, "reason": None}
     record = db.execute("INSERT INTO schedules(data) VALUES(?)", (json.dumps(data, ensure_ascii=False),))
@@ -313,18 +410,22 @@ def publish_day_order(db, order):
 
 
 @router.post("/schedules/timeline/days", status_code=201)
-def save_timeline_days(schedules: list[DayOrder | Schedule]):
+def save_timeline_days(schedules: list[DayOrder | DayDemand | Schedule]):
     with database() as db:
         # 不同日期一起保存，任意一天校验失败时回滚整次排产。
-        db.execute("BEGIN IMMEDIATE")
-        return [publish_day_order(db, item) if isinstance(item, DayOrder) else publish_timeline(db, item)
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        return [publish_day_order(db, item) if isinstance(item, DaySlot) else publish_timeline(db, item)
                 for item in schedules]
 
 
 @router.post("/schedules/{schedule_id}/timeline", status_code=201)
 def revise_timeline(schedule_id: int, schedule: Schedule):
     with database() as db:
-        db.execute("BEGIN IMMEDIATE")
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
         previous = get_schedule(db, schedule_id)
         if previous["state"] != "draft":
             raise HTTPException(409, "已生效或已替代的计划不可更改")

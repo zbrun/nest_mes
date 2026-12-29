@@ -1,103 +1,72 @@
-.planning-section {
-  margin-bottom: 14px;
+.planning-controls {
+  background: var(--surface);
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-}
-.planning-section h2 { font-size: 17px; margin: 0 0 10px; }
-.planning-section .grid-form { margin: 8px 0 0; border: 0; padding: 0; }
-.planning-stage-heading, .planning-plan-summary {
+  border-radius: 5px;
   display: flex;
+  align-items: flex-end;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
+  gap: 10px 16px;
+  margin-bottom: 14px;
 }
-.planning-stage-heading { justify-content: space-between; margin-bottom: 8px; }
-.planning-stage-heading h2 { margin: 0; }
-.planning-stage-heading span, .planning-plan-summary, .planning-empty { color: var(--muted); font-size: 14px; }
-.planning-section .arco-table-td input[type='number'] { width: 88px; }
-
-.planning-controls label { max-width: 100%; }
-.planning-controls { background: var(--surface); padding: 14px 16px; border: 1px solid var(--line); border-radius: 5px; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
-.planning-controls label, .planning-version-choice { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
-.planning-controls :is(input, select), .planning-version-choice select {
+.planning-controls label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
+.planning-controls :is(input, select) {
   min-height: 34px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: 4px;
   padding: 5px 8px;
   background: var(--surface);
+  color: var(--navy);
 }
-.planning-version-choice { max-width: 330px; margin-bottom: 12px; }
-.planning-save { margin-inline-start: auto; }
-.planning-controls .planning-save .arco-btn-primary:disabled {
-  background: var(--color-fill-3);
-  border-color: transparent;
-  color: var(--color-text-3);
-  cursor: not-allowed;
-}
-.planning-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.planning-board > .planning-section { min-width: 0; margin-bottom: 0; }
-.planning-order-queue { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; }
-.planning-order-queue button {
-  flex: 0 0 auto;
-  min-width: 145px;
+.planning-controls .mes-toolbar-group { margin-left: auto; }
+.planning-controls .mes-toolbar-group select { width: 82px; }
+.planning-controls input[type=number] { width: 108px; }
+.planning-controls :disabled { color: var(--muted); }
+.ost-tl-row.gantt-row { min-height: 52px; }
+.ost-tl-label.gantt-order { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
+.gantt-title {
   display: grid;
-  gap: 3px;
-  padding: 9px 10px;
+  min-width: 0;
   text-align: left;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--color-text-1);
-  background: var(--stripe);
-  cursor: grab;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--teal);
+  cursor: pointer;
+  gap: 4px;
+  font-size: 14px;
 }
-.planning-order-queue button:hover { border-color: var(--teal); }
-.planning-order-queue button span { font-size: 12px; color: var(--muted); }
-.planning-drop-zone { min-height: 280px; }
-.planning-drop-zone .planning-stage-heading h2 { font-size: 17px; }
-.planning-drop-empty { padding: 12px 0; font-size: 14px; color: var(--muted); }
-.schedule-timeline { overflow-x: auto; margin-block: 10px; border: 1px solid var(--line); border-radius: 4px; }
-.gantt-row { display: grid; grid-template-columns: 210px minmax(630px, 1fr); min-width: var(--chart-width); min-height: 46px; }
-.gantt-row + .gantt-row { border-block-start: 1px solid var(--line); }
-.gantt-header { min-height: 38px; background: var(--stripe); color: var(--muted); font-size: 13px; }
-.gantt-header > span, .gantt-order { display: flex; align-items: center; padding-inline: 10px; }
-.gantt-order { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.gantt-track { position: relative; min-width: 0; }
+.gantt-title:hover strong { text-decoration: underline; }
+.gantt-title > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gantt-title small { font-size: 12px; color: var(--muted); }
+.gantt-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+.ost-tl-track.gantt-track { flex: 1; }
 .gantt-days { display: flex; height: 100%; }
-.gantt-days > * { flex: 1; min-width: 0; }
-.gantt-days time { display: grid; place-items: center; position: relative; }
-.gantt-days time::before { content: ''; position: absolute; bottom: 0; left: 0; height: 6px; border-left: 1px solid var(--line); }
-.gantt-days time[data-active='true'] { color: var(--teal); box-shadow: inset 0 -2px var(--teal); }
-.gantt-row[data-insert='true'] { box-shadow: inset 0 2px var(--teal); }
-.gantt-bar { position: absolute; top: 50%; height: 26px; transform: translateY(-50%); padding: 0 4px; box-sizing: border-box; }
-.gantt-handle, .gantt-locked-hit {
+.gantt-days > * { flex: 1; }
+.gantt-days div[data-open=true]:hover { cursor: pointer; background: var(--color-fill-3); }
+.gantt-bar { position: absolute; top: 12px; height: 26px; padding: 0 1px; box-sizing: border-box; }
+.gantt-handle {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   width: 100%;
   height: 100%;
+  gap: 2px;
+  padding: 0;
+  white-space: nowrap;
+  overflow: hidden;
   border: 0;
-  border-radius: 5px;
-  color: white;
+  border-radius: 4px;
+  color: #fff;
   background: rgb(var(--primary-6));
   font-size: 12px;
-}
-.gantt-handle { touch-action: none; cursor: grab; user-select: none; }
-.gantt-bar[data-warning='true'] .gantt-handle { background: #9a551c; }
-.gantt-locked-hit { background: #526779; }
-.gantt-handle:active { cursor: grabbing; box-shadow: 0 3px 8px #102e4033; }
-.gantt-order > span:last-child:not(:first-child) { color: var(--muted); font-size: 12px; font-weight: 400; }
-.gantt-order { justify-content: space-between; gap: 8px; }
-.schedule-day-order-actions { display: flex; align-items: center; }
-.gantt-resize {
-  position: absolute;
-  inset: 0 4px 0 auto;
-  width: 18px;
-  background: transparent;
-  border: 0;
-  cursor: ew-resize;
   touch-action: none;
+  cursor: grab;
+  user-select: none;
 }
-.gantt-resize::after { content: ''; display: block; width: 3px; height: 12px; border-inline: 1px solid white; }
+.gantt-handle:active { cursor: grabbing; }
+.gantt-bar[data-locked=true] .gantt-handle { background: #526779; cursor: pointer; }
+.gantt-bar[data-warning=true] .gantt-handle { background: rgb(var(--red-6)); }
+.gantt-locate { position: sticky; left: calc(var(--lw) + 10px); float: left; margin-top: -40px; padding: 4px; background: var(--stripe); color: var(--teal); border: 0; cursor: pointer; }
+.gantt-late { position: absolute; left: 8px; bottom: 0; color: rgb(var(--red-6)); font-size: 11px; pointer-events: none; }
+.planning-controls .mes-toolbar-group { flex-wrap: nowrap; }

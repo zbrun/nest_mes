@@ -112,7 +112,7 @@ export function Traceability({ active, go, handoff }) {
                   {chain.work_orders.length ? (
                     chain.work_orders.map((wo) => (
                       <div key={wo.id} style={{ fontSize: 13 }}>
-                        <strong>{wo.number}</strong> · {wo.product_code}×{wo.quantity} ({wo.status})
+                        <strong>{wo.number}</strong> · {wo.product_code}×{wo.customer_orders?.find((o) => o.id === co?.id)?.quantity ?? wo.quantity} ({wo.status})
                       </div>
                     ))
                   ) : (

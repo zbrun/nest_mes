@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Modal, Pagination, Select, Table, Tag } from '@arco-design/web-react';
 import { IconDownload, IconPlus, IconSearch, IconUpload } from '@arco-design/web-react/icon';
 import { api, json, useRecords } from '../api.js';
 import { stockSize } from '../dimensions.js';
 import { ActionButton, Messages, OrderTable, SectionHeader } from '../ui.jsx';
+import { customerRows } from './customerRows.js';
+import { scheduleRange } from './scheduling.js';
 import './order-list.css';
 
 const count = new Intl.NumberFormat('zh-CN');
 const stageColors = {
-  待建工单: 'gold',
   待补排: 'orangered',
   未排产: 'gray',
   排产完成: 'blue',
@@ -18,7 +19,7 @@ const stageColors = {
   生产中: 'arcoblue',
   生产完成: 'green',
 };
-const stageOptions = ['全部状态', '待建工单', '未排产', '排产完成', '等待排料', '排料完成', '等待生产', '生产中', '生产完成', '待补排'];
+const stageOptions = ['全部状态', '未排产', '排产完成', '等待排料', '排料完成', '等待生产', '生产中', '生产完成', '待补排'];
 
 function dateLabel(value) {
   if (!value) return '—';
@@ -51,9 +52,9 @@ function OrderProgress({ order, go, onClose, refresh }) {
       <h2>{order.order_code} · {order.stage}</h2>
       <form method="dialog"><ActionButton className="secondary">关闭</ActionButton></form>
     </div>
-    {order.mesOrder && <p>客户：{order.mesOrder.customer} · 客户订单：{order.mesOrder.number}</p>}
-    {schedule && <p>{schedule.workId} · {schedule.lineName} · {new Date(schedule.start).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}</p>}
-    <p>合格 {order.completed_quantity} / {order.quantity} 件　已生成工序 {order.routed_count} / {order.foam_count} 块　已下发 {order.dispatched_count} 块</p>
+    {order.mesOrder && <p>客户：{order.mesOrder.customer} · 排产批次：{order.batchCode}</p>}
+    {schedule && <p>{schedule.lineName} · {scheduleRange(schedule)}{schedule.days && ' · 工期 ' + schedule.days + ' 天'}</p>}
+    <p>合格 {order.completed_quantity} / {order.quantity} 件　批次已生成工序 {order.routed_count} / {order.foam_count} 块　已下发 {order.dispatched_count} 块</p>
     <p>剩余需求 {order.quantity - order.completed_quantity} 件　待补排 {order.unplaced_quantity == null ? '—' : order.unplaced_quantity - order.rework_quantity}　待补做 {order.rework_quantity} 件</p>
     {schedule && order.stage !== '生产完成' && order.unplaced_quantity > 0 &&
       <ActionButton type="button" onClick={() => {
@@ -80,31 +81,15 @@ function OrderProgress({ order, go, onClose, refresh }) {
   </dialog>;
 }
 
-function OrderActions({ order, go, showProgress, onRaiseWo, onPushBatch, busyKey }) {
+function OrderActions({ order, go, showProgress }) {
   if (order.isPart) {
-    if (order.mesLine && !order.mesLine.work_order_id) {
-      return <button type="button" className="routing-step" disabled={busyKey === 'wo-' + order.mesLine.id}
-        onClick={() => onRaiseWo(order.mesOrderId, order.mesLine.id)}>创建生产工单</button>;
-    }
-    if (order.mesLine?.work_order_id) {
-      return <button type="button" className="routing-step"
-        onClick={() => go('workorders', { workOrderId: order.mesLine.work_order_id })}>
-        工单 {order.mesLine.work_order_number}
-      </button>;
-    }
-    return null;
+    const wo = order.mesLine?.work_order;
+    return wo ? <button type="button" className="routing-step"
+      onClick={() => go('workorders', { workOrderId: wo.id })}>{wo.number}</button> : null;
   }
   if (order.isMesOnly) {
-    const firstUnraised = (order.mesOrder.lines || []).find((l) => !l.work_order_id);
-    return <div className="actions">
-      {firstUnraised && <button type="button" className="routing-step"
-        disabled={busyKey === 'wo-' + firstUnraised.id}
-        onClick={() => onRaiseWo(order.mesOrder.id, firstUnraised.id)}>创建生产工单</button>}
-      <button type="button" className="routing-step"
-        disabled={busyKey === 'push-' + order.mesOrder.id}
-        onClick={() => onPushBatch(order.mesOrder.id)}>推送排料</button>
-      <button type="button" className="routing-step" onClick={() => go('schedule')}>排产</button>
-    </div>;
+    return <button type="button" className="routing-step"
+      onClick={() => go('schedule', { orderId: order.mesOrder.id })}>排产</button>;
   }
   if (order.excess_quantity) return <button className="routing-step" onClick={() => showProgress(order)}>
     超排 {order.excess_quantity} 件 · 处理
@@ -113,17 +98,14 @@ function OrderActions({ order, go, showProgress, onRaiseWo, onPushBatch, busyKey
   const context = { batchId: order.batch_id, ...order.schedule };
   const foam = order.next_foam;
   const producing = (order.foams || []).some((f) => f.task);
-  const needsSchedule = order.stage === '未排产';
-  const linkedWo = (order.mesOrder?.lines || []).find((l) => l.work_order_id);
-  const unraised = (order.mesOrder?.lines || []).find((l) => !l.work_order_id);
+  const needsSchedule = !order.schedule && !order.dispatched_count;
+  const hasOrders = !!order.mesOrder;
+  const missingWo = order.schedule && order.mesOrder?.lines.some((line) => !line.work_order_id);
   return <div className="actions">
-    {unraised && <button type="button" className="routing-step"
-      disabled={busyKey === 'wo-' + unraised.id}
-      onClick={() => onRaiseWo(order.mesOrder.id, unraised.id)}>建工单</button>}
-    {linkedWo && <button type="button" className="routing-step"
-      onClick={() => go('workorders', { workOrderId: linkedWo.work_order_id })}>工单</button>}
-    {needsSchedule && <button className="routing-step" onClick={() => go('schedule', context)}>排产</button>}
-    {!needsSchedule && order.unplaced_quantity !== 0 &&
+    {(needsSchedule || missingWo) && <button className="routing-step" onClick={() => go('schedule', context)}>
+      {needsSchedule ? '排产' : '查看排产'}
+    </button>}
+    {!missingWo && (!hasOrders || !needsSchedule) && order.unplaced_quantity !== 0 &&
       <button className="routing-step" onClick={() => go('nesting', context)}>
         {order.unplaced_quantity ? '补排' : '排料'}
       </button>}
@@ -134,10 +116,10 @@ function OrderActions({ order, go, showProgress, onRaiseWo, onPushBatch, busyKey
   </div>;
 }
 
-export function OrderList({ active, go }) {
+export function OrderList({ active, go, handoff }) {
   const [progress, setProgress] = useState(null);
   const [orders, loadError, refresh, loaded] = useRecords('/orders', active);
-  const [mesOrders, , refreshMes] = useRecords('/mes/orders', active);
+  const [mesOrders, mesError, refreshMes, mesLoaded] = useRecords('/mes/orders', active);
   const [products] = useRecords('/mes/products', active);
   const [query, setQuery] = useState('');
   const [stageFilter, setStageFilter] = useState('全部状态');
@@ -147,74 +129,33 @@ export function OrderList({ active, go }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [busyKey, setBusyKey] = useState('');
+  const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ customer: '', customer_ref: '', ship_date: '', note: '', lines: [{ product_code: '', quantity: 6 }] });
   const fileInput = useRef(null);
+
+  useEffect(() => {
+    if (handoff?.page !== 'orders') return;
+    setQuery(handoff.orderNumber || '');
+    setStageFilter('全部状态');
+    setPage(1);
+  }, [handoff]);
 
   function refreshAll() {
     refresh();
     refreshMes();
   }
 
-  const mesByBatch = new Map();
-  const unbatchedMes = [];
-  for (const mo of mesOrders) {
-    if (mo.batch_id) mesByBatch.set(mo.batch_id, mo);
-    else unbatchedMes.push(mo);
-  }
-
-  const mesOnlyRows = unbatchedMes.map((mo) => {
-    const totalQty = (mo.lines || []).reduce((acc, l) => acc + (Number(l.quantity) || 0), 0);
-    const hasUnraised = (mo.lines || []).some((l) => !l.work_order_id);
-    const mats = [...new Set((mo.lines || []).map((l) => l.foam_material).filter(Boolean))];
-    return {
-      isMesOnly: true,
-      mesOrder: mo,
-      batch_id: 'mes-' + mo.id,
-      order_code: mo.number,
-      stage: hasUnraised ? '待建工单' : '未排产',
-      created: mo.order_date,
-      completed_at: null,
-      material: mats.join(' / ') || '—',
-      quantity: totalQty,
-      unplaced_quantity: totalQty,
-      rework_quantity: 0,
-      completed_quantity: 0,
-      order_numbers: [mo.number, mo.customer_ref || ''].filter(Boolean),
-      bom_version: '',
-      bom_lines: (mo.lines || []).map((l) => ({
-        order_no: l.product_code,
-        part_no: l.product_code + ' ' + (l.product_name || ''),
-        material: l.foam_material || '—',
-        length_mm: l.length_mm,
-        width_mm: l.width_mm,
-        height_mm: l.height_mm,
-        quantity: l.quantity,
-        unplaced_quantity: l.quantity,
-        rework_quantity: 0,
-        completed_quantity: 0,
-        mesLine: l,
-        mesOrderId: mo.id,
-      })),
-      foams: [],
-      conflicts: [],
-    };
-  });
-
-  const mergedOrders = [
-    ...mesOnlyRows,
-    ...orders.map((o) => ({ ...o, mesOrder: mesByBatch.get(o.batch_id) || null })),
-  ];
+  const orderRows = customerRows(mesOrders, orders);
 
   // 关键词可分写在不同字段中，忽略大小写和全角差异。
   const normalize = (value) => String(value ?? '').normalize('NFKC').toLowerCase();
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const visibleOrders = mergedOrders.filter((order) => {
+  const visibleOrders = orderRows.filter((order) => {
     if (stageFilter !== '全部状态' && order.stage !== stageFilter) return false;
     if (!terms.length) return true;
     const searchable = [
-      order.order_code, order.stage, '#' + order.batch_id,
+      order.order_code, order.stage, order.batchCode, order.ship_date, order.batch_id && '#' + order.batch_id,
       order.mesOrder?.customer, order.mesOrder?.number, order.mesOrder?.customer_ref,
       ...(order.order_numbers || []), order.bom_version,
       dateLabel(order.created), dateLabel(order.completed_at),
@@ -226,9 +167,9 @@ export function OrderList({ active, go }) {
   const currentPage = Math.min(page, Math.max(1, Math.ceil(visibleOrders.length / pageSize)));
   // 只分页订单行，展开的零件始终和所属订单在同一页。
   const tableRows = visibleOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((order) => ({
-    ...order, key: 'batch-' + order.batch_id,
+    ...order, key: order.mesOrder ? 'customer-' + order.mesOrder.id : 'batch-' + order.batch_id,
     ...((order.bom_lines || []).length ? { children: order.bom_lines.map((part, index) => ({
-      ...part, key: 'part-' + order.batch_id + '-' + index, isPart: true,
+      ...part, key: 'part-' + (order.mesOrder ? 'co-' + order.mesOrder.id : order.batch_id) + '-' + index, isPart: true,
       partNumber: part.part_no || part.order_no || '—',
     })) } : {}),
   }));
@@ -270,7 +211,7 @@ export function OrderList({ active, go }) {
   }
 
   async function submitNewOrder() {
-    setBusyKey('create');
+    setCreating(true);
     setError('');
     setMessage('');
     try {
@@ -291,37 +232,7 @@ export function OrderList({ active, go }) {
     } catch (issue) {
       setError(issue.message);
     } finally {
-      setBusyKey('');
-    }
-  }
-
-  async function handleRaiseWo(orderId, lineId) {
-    setBusyKey('wo-' + lineId);
-    setError('');
-    setMessage('');
-    try {
-      const wo = await api('/mes/orders/' + orderId + '/lines/' + lineId + '/raise-wo', { method: 'POST' });
-      setMessage('已创建生产工单 ' + wo.number);
-      refreshAll();
-    } catch (issue) {
-      setError(issue.message);
-    } finally {
-      setBusyKey('');
-    }
-  }
-
-  async function handlePushBatch(orderId) {
-    setBusyKey('push-' + orderId);
-    setError('');
-    setMessage('');
-    try {
-      const res = await api('/mes/orders/' + orderId + '/push-nesting', { method: 'POST' });
-      setMessage('已推送到排料批次 #' + res.batch_id);
-      refreshAll();
-    } catch (issue) {
-      setError(issue.message);
-    } finally {
-      setBusyKey('');
+      setCreating(false);
     }
   }
 
@@ -343,7 +254,7 @@ export function OrderList({ active, go }) {
         }} />
       </div>
     </SectionHeader>
-    <Messages error={error || loadError} message={busy ? '' : message} />
+    <Messages error={error || loadError || mesError} message={busy ? '' : message} />
     {preview && <>
       <div className="subheading"><h3>导入预览 · {preview.file.name}</h3>
         <ActionButton className="button" loading={busy} disabled={busy} onClick={() => upload(preview.file, 'import')}>确认保存</ActionButton>
@@ -362,8 +273,8 @@ export function OrderList({ active, go }) {
           <Button size="small" type="secondary" onClick={() => { setQuery(''); setStageFilter('全部状态'); setPage(1); }}>重置</Button>
         )}
       </div>
-      <Table className="order-list-table" rowKey="key" data={tableRows} loading={!loaded && !loadError}
-        size="small" tableLayoutFixed indentSize={16} bordered={false} scroll={{ x: 1450 }}
+      <Table className="order-list-table" rowKey="key" data={tableRows} loading={(!loaded || !mesLoaded) && !loadError && !mesError}
+        size="small" tableLayoutFixed indentSize={16} bordered={false} scroll={{ x: 1620 }}
         pagination={false}
         rowClassName={(row) => row.isPart ? 'order-part-row' : 'order-batch-row'}
         expandProps={{ strictTreeData: false }}
@@ -378,19 +289,23 @@ export function OrderList({ active, go }) {
             render: (_, row) => row.isPart ? null : (row.mesOrder?.customer || <span style={{ opacity: 0.55 }}>CSV 导入</span>) },
           { title: '订单状态', dataIndex: 'stage', width: 108,
             render: (stage, row) => row.isPart ? null : <Tag color={stageColors[stage]}>{stage}</Tag> },
+          { title: '发货日期', dataIndex: 'ship_date', width: 108, render: (value, row) => row.isPart ? null : dateLabel(value) },
+          { title: '需求件数', dataIndex: 'quantity', align: 'right', width: 84, render: (value) => count.format(value) },
+          { title: '工期', width: 70, render: (_, row) => row.isPart ? null : row.schedule?.days
+            ? <button className="routing-step" title={scheduleRange(row.schedule)}
+                onClick={() => go('schedule', { batchId: row.batch_id })}>{row.schedule.days} 天</button>
+            : '—' },
           { title: '创建日期', dataIndex: 'created', width: 108, render: (value, row) => row.isPart ? null : dateLabel(value) },
           { title: '完成日期', dataIndex: 'completed_at', width: 108, render: (value, row) => row.isPart ? null : dateLabel(value) },
           { title: '材质', dataIndex: 'material', width: 96 },
           { title: '尺寸 (mm)', width: 154, render: (_, row) => row.isPart ? (row.length_mm ? stockSize(row) : '—') : null },
-          { title: '需求件数', dataIndex: 'quantity', align: 'right', width: 84, render: (value) => count.format(value) },
           { title: '未排入', dataIndex: 'unplaced_quantity', align: 'right', width: 76,
             render: (value, row) => value == null ? '—' : count.format(value - (row.rework_quantity || 0)) },
           { title: '待补做', dataIndex: 'rework_quantity', align: 'right', width: 74,
             render: (value) => value ? <strong style={{ color: 'rgb(var(--orange-6))' }}>{count.format(value)}</strong> : '—' },
           { title: '合格件数', dataIndex: 'completed_quantity', align: 'right', width: 84,
             render: (value) => value == null ? '—' : count.format(value) },
-          { title: '下一步', width: 220, render: (_, row) => <OrderActions order={row} go={go} showProgress={setProgress}
-            onRaiseWo={handleRaiseWo} onPushBatch={handlePushBatch} busyKey={busyKey} /> },
+          { title: '下一步', fixed: 'right', width: 164, render: (_, row) => <OrderActions order={row} go={go} showProgress={setProgress} /> },
         ]} />
       <footer className="order-grid-footer" aria-label="订单列表分页">
         <Pagination total={visibleOrders.length} pageSize={pageSize} current={currentPage}
@@ -402,7 +317,7 @@ export function OrderList({ active, go }) {
     {progress && <OrderProgress order={progress} go={go} refresh={refreshAll} onClose={() => setProgress(null)} />}
 
     <Modal title="新建客户订单" visible={createOpen} onCancel={() => setCreateOpen(false)}
-      onOk={submitNewOrder} confirmLoading={busyKey === 'create'} okText="保存订单" cancelText="取消" style={{ width: 640 }}>
+      onOk={submitNewOrder} confirmLoading={creating} okText="保存订单" cancelText="取消" style={{ width: 640 }}>
       <div className="mes-form-grid">
         <label>客户名称
           <input value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="例如：江南软体家具有限公司" />

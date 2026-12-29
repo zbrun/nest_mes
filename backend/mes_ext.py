@@ -1,14 +1,15 @@
 import json
 from collections import Counter
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from equipment import MODELS, assignments, ensure_machine_schema, machine_record, settings
-from workspace import database, foam_counts, save_order_batch
+from orders import released_slots
+from workspace import database, foam_counts, insert_batch
 
 router = APIRouter(prefix="/api/mes", tags=["mes"])
 
@@ -64,6 +65,10 @@ CREATE TABLE IF NOT EXISTS mes_work_orders (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS mes_line_work ON mes_customer_order_lines(work_order_id);
+CREATE INDEX IF NOT EXISTS mes_line_order ON mes_customer_order_lines(order_id);
+CREATE INDEX IF NOT EXISTS mes_order_batch ON mes_customer_orders(batch_id);
 
 CREATE TABLE IF NOT EXISTS mes_quality_records (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -328,21 +333,28 @@ def sync_work_orders_from_st(db: sqlite3.Connection) -> None:
             )
 
 
-def _enrich_work_order(db: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
+def _enrich_work_order(db: sqlite3.Connection, row: sqlite3.Row, slots=None) -> dict[str, Any]:
     wo = dict(row)
     prod = _as_product(
         db.execute("SELECT * FROM mes_products WHERE code = ?", (wo["product_code"],)).fetchone()
     )
     wo["product"] = prod
     wo["is_foam"] = bool(prod and prod.get("foam_material"))
-    if wo["customer_order_id"]:
-        co = db.execute(
-            "SELECT id, number, customer, ship_date FROM mes_customer_orders WHERE id = ?",
-            (wo["customer_order_id"],),
-        ).fetchone()
-        wo["customer_order"] = dict(co) if co else None
-    else:
-        wo["customer_order"] = None
+    sources = [dict(r) for r in db.execute("""
+        SELECT o.id, o.number, o.customer, o.ship_date, SUM(l.quantity) AS quantity
+        FROM mes_customer_order_lines l JOIN mes_customer_orders o ON o.id=l.order_id
+        WHERE l.work_order_id=? GROUP BY o.id ORDER BY o.ship_date, o.id
+    """, (wo["id"],))]
+    if not sources and wo["customer_order_id"]:
+        co = db.execute("SELECT id, number, customer, ship_date FROM mes_customer_orders WHERE id=?",
+                        (wo["customer_order_id"],)).fetchone()
+        if co:
+            sources.append({**dict(co), "quantity": wo["quantity"]})
+    if slots is None and wo["batch_id"]:
+        slots = released_slots(db)
+    wo["schedule"] = slots.get(wo["batch_id"]) if slots else None
+    wo["customer_orders"] = sources
+    wo["customer_order"] = sources[0] if len(sources) == 1 else None
     wo["progress"] = get_batch_progress(db, wo["batch_id"]) if wo["batch_id"] else None
     qa_rows = db.execute(
         "SELECT * FROM mes_quality_records WHERE work_order_id = ? ORDER BY id DESC",
@@ -487,6 +499,12 @@ def get_dashboard():
         pending_wo_orders = db.execute(
             """SELECT COUNT(DISTINCT order_id) FROM mes_customer_order_lines WHERE work_order_id IS NULL"""
         ).fetchone()[0]
+        pending_schedule = db.execute("""
+            SELECT COUNT(*) FROM mes_customer_orders o WHERE NOT EXISTS (
+                SELECT 1 FROM schedules s, json_each(s.data, '$.work_orders') w
+                WHERE s.state='released' AND json_extract(w.value, '$.batch_id')=o.batch_id
+            )
+        """).fetchone()[0]
         product_count = db.execute("SELECT COUNT(*) FROM mes_products").fetchone()[0]
         stock_count = db.execute("SELECT COUNT(*) FROM stock").fetchone()[0]
 
@@ -555,7 +573,7 @@ def get_dashboard():
         ]
 
         return {
-            "orders": {"total": order_count, "pending_wo": pending_wo_orders},
+            "orders": {"total": order_count, "pending_wo": pending_wo_orders, "pending_schedule": pending_schedule},
             "products": {"total": product_count, "raw_stock_items": stock_count},
             "work_orders": {"total": total_wo, "by_status": wo_counts},
             "nesting": {"batches": active_batches, "avg_utilization": avg_utilization},
@@ -672,10 +690,63 @@ def create_customer_order(payload: CustomerOrderCreate):
         return _enrich_order(db, row)
 
 
+def _create_line_work_order(db, batch_id, lines):
+    first = lines[0]
+    owners = {line["order_id"] for line in lines}
+    due = min((line["ship_date"] for line in lines if line["ship_date"]), default="")
+    now = _now_str()
+    wo_id = db.execute(
+        """INSERT INTO mes_work_orders
+           (number, customer_order_id, customer_order_line_id, product_code, quantity, status,
+            due_date, batch_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'entered', ?, ?, ?, ?)""",
+        (_next_number(db, "mes_work_orders", "WO"), first["order_id"] if len(owners) == 1 else None,
+         first["id"] if len(lines) == 1 else None, first["product_code"], sum(l["quantity"] for l in lines),
+         due, batch_id, now, now),
+    ).lastrowid
+    db.executemany("UPDATE mes_customer_order_lines SET work_order_id=? WHERE id=?",
+                   [(wo_id, line["id"]) for line in lines])
+    return wo_id
+
+
+def scheduled_line_groups(db, batch_id, parts):
+    # 以排产冻结的材质和尺寸为准。既有工单的份额不再参与合并。
+    specs = {}
+    remaining = Counter()
+    for part in parts:
+        key = (part["order_no"], part.get("part_no"))
+        spec = (part.get("part_no"), part["material"], part["length_mm"], part["width_mm"], part["height_mm"])
+        if key in specs and specs[key] != spec:
+            specs[key] = None
+        else:
+            specs[key] = spec
+        remaining[key] += part["quantity"]
+    groups = {}
+    for line in db.execute("""
+        SELECT l.*, o.number, o.ship_date FROM mes_customer_order_lines l
+        JOIN mes_customer_orders o ON o.id=l.order_id WHERE o.batch_id=?
+        ORDER BY l.work_order_id IS NULL, l.id
+    """, (batch_id,)):
+        key = (line["number"], line["product_code"])
+        if not specs.get(key) or remaining[key] < line["quantity"]:
+            continue
+        remaining[key] -= line["quantity"]
+        if not line["work_order_id"]:
+            groups.setdefault(specs[key], []).append(line)
+    return list(groups.values())
+
+
+def ensure_scheduled_work_orders(db, batch_id, parts):
+    return [_create_line_work_order(db, batch_id, lines)
+            for lines in scheduled_line_groups(db, batch_id, parts)]
+
+
 @router.post("/orders/{order_id}/lines/{line_id}/raise-wo", status_code=201)
 def raise_work_order_from_line(order_id: int, line_id: int):
     with database() as db:
         ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
         order = db.execute("SELECT * FROM mes_customer_orders WHERE id = ?", (order_id,)).fetchone()
         if not order:
             raise HTTPException(404, "找不到客户订单")
@@ -685,69 +756,157 @@ def raise_work_order_from_line(order_id: int, line_id: int):
         ).fetchone()
         if not line:
             raise HTTPException(404, "找不到订单明细行")
-        if line["work_order_id"]:
-            existing = db.execute("SELECT * FROM mes_work_orders WHERE id = ?", (line["work_order_id"],)).fetchone()
-            if existing:
-                return _enrich_work_order(db, existing)
+        wo_id = line["work_order_id"]
+        if not wo_id:
+            for row in db.execute("SELECT data FROM schedules WHERE state='released'"):
+                work = next((w for w in json.loads(row["data"])["work_orders"]
+                             if w["batch_id"] == order["batch_id"]), None)
+                if work:
+                    ensure_scheduled_work_orders(db, order["batch_id"], work["lines"])
+                    wo_id = db.execute("SELECT work_order_id FROM mes_customer_order_lines WHERE id=?",
+                                       (line_id,)).fetchone()[0]
+                    if not wo_id:
+                        raise HTTPException(409, "该明细不在已排产需求中")
+                    break
+            else:
+                wo_id = _create_line_work_order(db, order["batch_id"], [{**dict(line), "ship_date": order["ship_date"]}])
+        return _enrich_work_order(db, db.execute("SELECT * FROM mes_work_orders WHERE id=?", (wo_id,)).fetchone())
 
-        wo_number = _next_number(db, "mes_work_orders", "WO")
-        now = _now_str()
-        wo_id = db.execute(
-            """INSERT INTO mes_work_orders
-               (number, customer_order_id, customer_order_line_id, product_code, quantity, status, due_date, batch_id, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, 'entered', ?, ?, ?, ?)""",
-            (wo_number, order_id, line_id, line["product_code"], line["quantity"], order["ship_date"], order["batch_id"], now, now),
-        ).lastrowid
-        db.execute(
-            "UPDATE mes_customer_order_lines SET work_order_id = ? WHERE id = ?",
-            (wo_id, line_id),
-        )
-        row = db.execute("SELECT * FROM mes_work_orders WHERE id = ?", (wo_id,)).fetchone()
-        return _enrich_work_order(db, row)
+
+def _bound_batch(db, batch_id):
+    if not batch_id:
+        return False
+    return db.execute("""
+        SELECT 1 FROM production_cycles WHERE batch_id=?
+        UNION ALL
+        SELECT 1 FROM schedules, json_each(schedules.data, '$.work_orders') AS work
+        WHERE state='released' AND json_extract(work.value, '$.batch_id')=?
+        LIMIT 1
+    """, (batch_id, batch_id)).fetchone() is not None
+
+
+def _order_parts(db, order, *, strict=True):
+    parts = []
+    for row in db.execute("""
+        SELECT l.product_code, l.quantity, p.foam_material, p.length_mm, p.width_mm, p.height_mm
+        FROM mes_customer_order_lines l LEFT JOIN mes_products p ON p.code=l.product_code
+        WHERE l.order_id=? ORDER BY l.id
+    """, (order["id"],)):
+        if not strict and not row["foam_material"]:
+            continue
+        if not row["foam_material"] or min(row["length_mm"], row["width_mm"], row["height_mm"]) <= 0:
+            raise HTTPException(422, f"{order['number']} 的 {row['product_code']} 缺少海绵材质或尺寸")
+        parts.append({"order_no": order["number"], "part_no": row["product_code"],
+                      "material": row["foam_material"], "quantity": row["quantity"],
+                      **{key: row[key] for key in ("length_mm", "width_mm", "height_mm")}})
+    if not parts:
+        raise HTTPException(422, f"{order['number']} 没有订单明细")
+    return parts
+
+
+def _link_orders(db, orders, parts):
+    batch_id = insert_batch(db, parts)["id"]
+    for order in orders:
+        db.execute("UPDATE mes_customer_orders SET batch_id=? WHERE id=?", (batch_id, order["id"]))
+        db.execute("""UPDATE mes_work_orders SET batch_id=?, updated_at=?
+                      WHERE customer_order_id=? AND batch_id IS NULL""",
+                   (batch_id, _now_str(), order["id"]))
+    return batch_id
+
+
+def cycle_preview(db, days, anchor, *, only_start=None, only_order=None):
+    groups = {}
+    singles = []
+    for row in db.execute("""SELECT id, number, customer, ship_date FROM mes_customer_orders
+                             WHERE batch_id IS NULL ORDER BY ship_date, id"""):
+        if only_order and row["id"] != only_order:
+            continue
+        try:
+            ship = date.fromisoformat(row["ship_date"])
+        except ValueError:
+            if only_start:
+                continue
+            group = {"order_id": row["id"], "days": days, "orders": [], "parts": [], "errors": []}
+            singles.append(group)
+        else:
+            if only_order:
+                continue
+            anchor = anchor or ship
+            if only_start and not 0 <= (ship - only_start).days < days:
+                continue
+            try:
+                start = ship - timedelta(days=(ship - anchor).days % days)
+                end = start + timedelta(days=days - 1)
+            except OverflowError:
+                raise HTTPException(422, f"{row['number']} 发货日期超出节拍范围") from None
+            group = groups.setdefault(start, {"start_date": start, "end_date": end, "days": days,
+                                              "orders": [], "parts": [], "errors": []})
+        group["orders"].append(dict(row))
+        try:
+            group["parts"].extend(_order_parts(db, row))
+        except HTTPException as issue:
+            group["errors"].append(issue.detail)
+    return {"anchor": anchor, "groups": list(groups.values()), "singles": singles,
+            "undated": [g["orders"][0]["number"] for g in singles]}
+
+
+@router.get("/production-cycles")
+def preview_cycles(days: int = Query(3, ge=1, le=365), anchor: date | None = None):
+    with database() as db:
+        ensure_mes_schema(db)
+        return cycle_preview(db, days, anchor)
+
+
+class CycleRequest(BaseModel):
+    start_date: date
+    days: int = Field(ge=1, le=365)
+    parts: list[dict] = Field(min_length=1)
+
+
+class UndatedRequest(BaseModel):
+    order_id: int = Field(gt=0)
+    parts: list[dict] = Field(min_length=1)
+
+
+def bind_demand(db, request: CycleRequest | UndatedRequest):
+    # 调用方持有写锁。以数据库的订单重新计算明细，拒绝过期或不完整的预览。
+    if isinstance(request, CycleRequest):
+        candidates = cycle_preview(db, request.days, request.start_date, only_start=request.start_date)["groups"]
+    else:
+        candidates = cycle_preview(db, 1, None, only_order=request.order_id)["singles"]
+    if not candidates or candidates[0]["errors"] or candidates[0]["parts"] != request.parts:
+        raise HTTPException(409, "待排需求已变化，请移除失效批次后重新加入")
+    group = candidates[0]
+    batch_id = _link_orders(db, group["orders"], group["parts"])
+    if isinstance(request, CycleRequest):
+        db.execute("""INSERT INTO production_cycles(batch_id, start_date, end_date, days)
+                      VALUES (?, ?, ?, ?)""",
+                   (batch_id, request.start_date.isoformat(), group["end_date"].isoformat(), request.days))
+    return {"batch_id": batch_id, **group}
+
+
+@router.post("/production-cycles", status_code=201)
+def create_cycle(payload: CycleRequest):
+    with database() as db:
+        ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        return bind_demand(db, payload)
 
 
 @router.post("/orders/{order_id}/push-nesting")
 def push_order_to_nesting(order_id: int):
     with database() as db:
         ensure_mes_schema(db)
-        order = db.execute("SELECT * FROM mes_customer_orders WHERE id = ?", (order_id,)).fetchone()
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
+        order = db.execute("SELECT * FROM mes_customer_orders WHERE id=?", (order_id,)).fetchone()
         if not order:
             raise HTTPException(404, "找不到客户订单")
-        line_rows = db.execute(
-            "SELECT * FROM mes_customer_order_lines WHERE order_id = ? ORDER BY id",
-            (order_id,),
-        ).fetchall()
-        st_lines = []
-        for lr in line_rows:
-            prod = db.execute("SELECT * FROM mes_products WHERE code = ?", (lr["product_code"],)).fetchone()
-            if not prod or not prod["foam_material"]:
-                continue
-            if prod["length_mm"] <= 0 or prod["width_mm"] <= 0 or prod["height_mm"] <= 0:
-                raise HTTPException(422, f"产品 {prod['code']} 的海绵长宽高尺寸不完整")
-            st_lines.append({
-                "order_no": order["number"],
-                "part_no": prod["code"],
-                "material": prod["foam_material"],
-                "length_mm": int(prod["length_mm"]),
-                "width_mm": int(prod["width_mm"]),
-                "height_mm": int(prod["height_mm"]),
-                "quantity": int(lr["quantity"]),
-            })
-        if not st_lines:
-            raise HTTPException(422, "该客户订单没有包含海绵材质与尺寸的明细行，无法推送排料")
-
-    batch = save_order_batch(st_lines)
-    batch_id = batch["id"]
-
-    with database() as db:
-        ensure_mes_schema(db)
-        db.execute("UPDATE mes_customer_orders SET batch_id = ? WHERE id = ?", (batch_id, order_id))
-        db.execute(
-            "UPDATE mes_work_orders SET batch_id = ?, updated_at = ? WHERE customer_order_id = ? AND batch_id IS NULL",
-            (batch_id, _now_str(), order_id),
-        )
-        row = db.execute("SELECT * FROM mes_customer_orders WHERE id = ?", (order_id,)).fetchone()
-        return {"batch_id": batch_id, "order": _enrich_order(db, row)}
+        if not _bound_batch(db, order["batch_id"]):
+            _link_orders(db, [order], _order_parts(db, order, strict=False))
+            order = db.execute("SELECT * FROM mes_customer_orders WHERE id=?", (order_id,)).fetchone()
+        return {"batch_id": order["batch_id"], "order": _enrich_order(db, order)}
 
 
 # ---------- Work Orders ----------
@@ -763,7 +922,8 @@ def list_work_orders(status: str | None = None):
             ).fetchall()
         else:
             rows = db.execute("SELECT * FROM mes_work_orders ORDER BY id DESC").fetchall()
-        return [_enrich_work_order(db, r) for r in rows]
+        slots = released_slots(db)
+        return [_enrich_work_order(db, r, slots) for r in rows]
 
 
 @router.get("/work-orders/{wo_id}")
@@ -849,9 +1009,13 @@ def patch_work_order(wo_id: int, payload: WorkOrderPatch):
 def push_work_order_to_nesting(wo_id: int):
     with database() as db:
         ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
         wo = db.execute("SELECT * FROM mes_work_orders WHERE id = ?", (wo_id,)).fetchone()
         if not wo:
             raise HTTPException(404, "找不到生产工单")
+        if _bound_batch(db, wo["batch_id"]):
+            return {"batch_id": wo["batch_id"], "work_order": _enrich_work_order(db, wo)}
         prod = db.execute("SELECT * FROM mes_products WHERE code = ?", (wo["product_code"],)).fetchone()
         if not prod or not prod["foam_material"]:
             raise HTTPException(422, f"产品 {wo['product_code']} 未配置海绵材质，无法推送排料")
@@ -872,11 +1036,7 @@ def push_work_order_to_nesting(wo_id: int):
             "quantity": int(wo["quantity"]),
         }]
 
-    batch = save_order_batch(st_lines)
-    batch_id = batch["id"]
-
-    with database() as db:
-        ensure_mes_schema(db)
+        batch_id = insert_batch(db, st_lines)["id"]
         db.execute(
             "UPDATE mes_work_orders SET batch_id = ?, updated_at = ? WHERE id = ?",
             (batch_id, _now_str(), wo_id),
@@ -1164,7 +1324,11 @@ def search_traceability(q: str = Query(default="", max_length=120)):
             o_row = db.execute("SELECT * FROM mes_customer_orders WHERE id = ?", (oid,)).fetchone()
             if not o_row:
                 continue
-            w_rows = db.execute("SELECT * FROM mes_work_orders WHERE customer_order_id = ? ORDER BY id DESC", (oid,)).fetchall()
+            w_rows = db.execute("""
+                SELECT * FROM mes_work_orders WHERE customer_order_id=? OR id IN (
+                    SELECT work_order_id FROM mes_customer_order_lines WHERE order_id=?
+                ) ORDER BY id DESC
+            """, (oid, oid)).fetchall()
             bid = o_row["batch_id"] or next((w["batch_id"] for w in w_rows if w["batch_id"]), None)
             for w in w_rows:
                 handled_wos.add(w["id"])
