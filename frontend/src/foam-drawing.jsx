@@ -254,7 +254,7 @@ export function FoamDrawing({ foam }) {
           setExpanded(true);
         }}>
           <Foam3D size={size} parts={parts} angle={angle} />
-          <span>放大查看 ↗</span>
+          <span>放大</span>
         </button>
       </figure>
       <div className="foam-orthographic">

@@ -121,7 +121,7 @@ export function Planning({ active, go, handoff }) {
       const work = plan.work_orders[0];
       return <ActionButton key={plan.id} type="button" onClick={() => go('nesting', {
         batchId: work.batch_id, workId: work.number, lineId: plan.line_id,
-      })}>{code(work.batch_id)} · 去排料</ActionButton>;
+      })}>{code(work.batch_id)} · 排料</ActionButton>;
     })}</div>}
     <form onSubmit={save}>
       <div className="planning-controls">
@@ -152,7 +152,7 @@ export function Planning({ active, go, handoff }) {
               <strong>{code(item.batch_id)}</strong>
               <span>{item.quantity} 件</span>
             </button>)}
-            {queueLoaded && !available.length && <p className="planning-empty">暂无可排订单。</p>}
+            {queueLoaded && !available.length && <p className="planning-empty">暂无待排订单</p>}
           </div>
         </aside>
         <div className="planning-section planning-drop-zone"
@@ -168,7 +168,7 @@ export function Planning({ active, go, handoff }) {
             if (item && cell) addOrder(item, cell.dataset.scheduleDate, Number(cell.closest('[data-draft-id]')?.dataset.draftId));
           }}>
           <div className="planning-stage-heading">
-            <h2>生产时间线</h2>
+            <h2>排产日程</h2>
             <span>{locked.length} 条已锁定 · {cannotFit
               ? <Tag color="orangered">产线日期重叠</Tag>
               : entries.length + ' 张待保存'}</span>
@@ -181,7 +181,7 @@ export function Planning({ active, go, handoff }) {
               }} onRemove={(id) => {
                 setSaved(null); setEntries((rows) => rows.filter((row) => row.batch_id !== id));
               }} />}
-          {!entries.length && <p className="planning-drop-empty">把上方订单拖到这里，或直接点击订单</p>}
+          {available.length > 0 && !entries.length && <p className="planning-drop-empty">点击待排订单，或拖至排产日期</p>}
         </div>
       </div>
     </form>

@@ -88,7 +88,7 @@ function LineConfiguration({ lines, refresh }) {
     {error && <p className="notice" role="alert">{error}</p>}
     {message && <p className="success" role="status">{message}</p>}
     {draft && <LineEditor draft={draft} busy={busy} onChange={setDraft} onSave={save} onCancel={() => edit(null)} />}
-    {!lines.length && !draft && <p className="production-empty">暂无产线，请先新增产线并配置工位。</p>}
+    {!lines.length && !draft && <p className="production-empty">暂无产线</p>}
     {lines.map((line) => <article key={line.id} className="production-line">
       <div className="foam-toolbar">
         <h3>{line.code} · {line.name}</h3>
@@ -145,24 +145,22 @@ function SimulationPanel({ go }) {
     {error && <p role="alert">{error}</p>}
     {config && <>
       <div className="shop-queue-heading">
-        <strong>模拟产线 · 工序自动执行　{config.enabled ? (config.task ? '运行中' : '等待任务') : '已暂停'}</strong>
-        <span>累计合格 {config.good} 件　坏件 {config.defective} 件</span>
+        <strong>模拟产线 · {config.enabled ? (config.task ? '运行中' : '等待任务') : '已暂停'}</strong>
+        <span>合格 {config.good} 件　坏件 {config.defective} 件</span>
       </div>
       <form className="shop-toolbar" onSubmit={toggle}>
-        <label>每道任务（秒）<input name="seconds" type="number" required min="1" max="3600"
+        <label>单道用时（秒）<input name="seconds" type="number" required min="1" max="3600"
           readOnly={Boolean(config.enabled)} defaultValue={config.seconds} /></label>
         <label>坏件概率（%）<input name="rate" type="number" required min="0" max="100" step="0.01"
           readOnly={Boolean(config.enabled)} defaultValue={config.defect_rate} /></label>
         <ActionButton loading={busy} disabled={busy}>
           {config.enabled ? '暂停自动执行' : '开启自动执行'}
         </ActionButton>
-        {!config.task && <ActionButton type="button" className="secondary" onClick={() => go('schedule', { lineId: config.line_id })}>去排产</ActionButton>}
+        {!config.task && <ActionButton type="button" className="secondary" onClick={() => go('schedule', { lineId: config.line_id })}>订单排产</ActionButton>}
       </form>
-      <p>{config.task
-        ? config.task.workpiece + ' · 任务 #' + config.task.id + ' · ' + config.task.action +
-          (config.remaining == null ? '' : ' · 剩余 ' + Math.ceil(config.remaining) + ' 秒')
-        : '请在订单排产中选择模拟生产线，再将已保存的工序下发到该线。'}</p>
-      <small>模拟报工会更新对应订单的合格件数，坏件进入补排。</small>
+      {config.task && <p>{config.task.workpiece + ' · 任务 #' + config.task.id + ' · ' + config.task.action +
+          (config.remaining == null ? '' : ' · 剩余 ' + Math.ceil(config.remaining) + ' 秒')}</p>}
+      <p className="simulation-note">模拟报工会更新订单合格数，坏件进入补排。</p>
       {config.error && <p className="notice">{config.error}</p>}
     </>}
   </section>;
@@ -171,14 +169,13 @@ function SimulationPanel({ go }) {
 export function Lines({ active, go }) {
   const [manual, setManual] = useState(false);
   const [lines, error, refresh] = useRecords('/production/lines', active);
+  if (manual) return <Production active={active} manual onBack={() => setManual(false)} />;
   return <section className="report-section shop-page">
-    <SectionHeader title="产线">
-      <ActionButton type="button" onClick={() => setManual(!manual)}>{manual ? '返回产线配置' : '人工开工与报工'}</ActionButton>
+    <SectionHeader title="产线管理">
+      <ActionButton type="button" className="secondary" onClick={() => setManual(true)}>人工开工与报工</ActionButton>
     </SectionHeader>
     {error && <p role="alert" className="notice">{error}</p>}
-    {manual ? <Production active={active} manual /> : <>
     {active && <SimulationPanel go={go} />}
     <LineConfiguration lines={lines} refresh={refresh} />
-    </>}
   </section>;
 }

@@ -38,7 +38,6 @@ export function Messages({ error, message }) {
 }
 
 export function NumericField({ name, label, value, min = 1, max = 100000 }) {
-  // 使用原生数字属性，现有表单可以继续通过 FormData 读取字段并校验范围。
   return <label>{label}<Input required type="number" name={name}
     defaultValue={value == null ? undefined : String(value)} min={min} max={max} step="1" /></label>;
 }

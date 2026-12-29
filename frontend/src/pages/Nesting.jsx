@@ -90,7 +90,6 @@ export function Nesting({ active, go, handoff }) {
     setError('');
     try {
       const result = await api('/nesting/jobs', json('POST', {
-        // 由后端按订单或工单明细分材质计算。
         ...data, mode, batch_id: batch.id,
         schedule_id: work?.scheduleId ?? null,
         allow_split: data.allow_split === 'on',
@@ -132,7 +131,6 @@ export function Nesting({ active, go, handoff }) {
         </ActionButton>
       </div>
       </div>
-      {/* 折叠时保留输入值，提交时一并读取。 */}
       <div className="grid-form nest-options" hidden={!expanded}>
       <NumericField name="min_cut" label="最低切割高度 (mm)" value={1} />
       <NumericField name="min_group" label="最低分组下料高度 (mm)" value={1} />
@@ -144,7 +142,7 @@ export function Nesting({ active, go, handoff }) {
         <option value="volume">成品体积优先</option>
         <option value="pieces">排入件数优先</option>
       </select></label>
-      {mode === 'B.1' && <label className="check"><input type="checkbox" name="allow_split" />允许立刀断泡＋人工分料</label>}
+      {mode === 'B.1' && <label className="check"><input type="checkbox" name="allow_split" />允许立刀断泡和人工分料</label>}
       </div>
       <div className="nest-demand">
         <span>{materials.length} 种材质</span>
@@ -152,7 +150,7 @@ export function Nesting({ active, go, handoff }) {
         <strong>合计 {count(batch.lines.reduce((sum, line) => sum + line.quantity, 0))} 件</strong>
         {unplaced != null && <span>未排 {count(unplaced)} 件</span>}
       </div>
-    </form> : <p>请先保存订单批次并登记对应材质的物料。</p>}
+    </form> : <p>请先录入订单和物料</p>}
     <section className="nest-panel nest-results">
       <div className="nest-heading">
       <h2>排料结果</h2>
@@ -169,7 +167,7 @@ export function Nesting({ active, go, handoff }) {
         </ActionButton>}
       {job?.checked_at && job.id === selectedJob && <ActionButton type="button" onClick={() => go('routing', {
         batchId: job.batch_id, jobId: job.id, foamIndex: 0,
-      })}>去工序</ActionButton>}
+      })}>编排工序</ActionButton>}
       </div>
       {!selectedJob && <Empty description="暂无排料任务" />}
       {job && job.id === selectedJob && <JobResults key={job.id} job={job} />}
@@ -181,7 +179,8 @@ function JobResults({ job }) {
   const [material, setMaterial] = useState('');
   const selected = job.result.find((item) => item.material === material) ?? job.result[0];
   return <>
-    <Messages error={job.error} message={['queued', 'running'].includes(job.status) ? statuses[job.status] : ''} />
+    <Messages error={job.error} />
+    {['queued', 'running'].includes(job.status) && <p role="status" className="production-empty">{statuses[job.status]}</p>}
     {job.status === 'done' && <NestingReport results={job.result} />}
     {job.result.length > 1 && <div className="nest-materials">
       {job.result.map((item) => <button type="button" key={item.material}
@@ -259,6 +258,6 @@ function MaterialResult({ result }) {
     {foam ? <>
       <FoamDrawing key={selected} foam={foam} />
     </> : <p>暂无排图</p>}
-    {result.remaining.length ? <><h3>未排明细</h3><OrderTable lines={result.remaining} /></> : <p>已排完</p>}
+    {result.remaining.length ? <><h3>未排明细</h3><OrderTable lines={result.remaining} /></> : null}
   </div>;
 }

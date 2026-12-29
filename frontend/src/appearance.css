@@ -1,66 +1,55 @@
-.workspace {
-  --page-background: #f4f5f7;
+body {
+  --page-background: #f4f6f9;
   --surface: #fff;
-  --field-background: #f7f8fa;
-  --table-heading: #e9edf2;
-  --stripe: #f2f4f7;
+  --table-heading: #f1f4f8;
+  --stripe: #f8f9fb;
+  --line: #dfe4eb;
+  --field-border: #cbd3df;
+  --navy: #172437;
+  --muted: #546378;
+  --teal: #145ac1;
+  --mint: #eaf2ff;
+  --color-text-1: var(--navy);
+  --color-text-2: var(--muted);
+  --color-border: var(--line);
+  --primary-1: 234, 242, 255;
+  --primary-2: 210, 228, 255;
+  --primary-3: 161, 197, 252;
+  --primary-4: 106, 164, 245;
+  --primary-5: 49, 114, 215;
+  --primary-6: 23, 94, 199;
+  --primary-7: 16, 74, 164;
+  --primary-8: 12, 56, 126;
+  --primary-9: 10, 42, 96;
+  --primary-10: 8, 30, 70;
+  --border-radius-small: 4px;
+  --border-radius-medium: 5px;
+  --field-background: var(--surface);
+  background: var(--page-background);
+  color: var(--navy);
+  accent-color: rgb(var(--primary-6));
 }
 
-.workspace.arco-layout, .workspace .module-area { background: var(--page-background); }
-.workspace .topbar, .workspace .grid-form, .workspace .mes-table,
-.workspace .mes-table .arco-table-td { background: var(--surface); }
-.workspace .mes-table .arco-table-th { background: var(--table-heading); }
-.workspace .mes-table .arco-table-tr:nth-child(even) .arco-table-td { background: var(--stripe); }
-.workspace .theme-toggle { margin-inline-start: auto; color: var(--teal); }
-.workspace .theme-toggle .arco-btn-icon { font-size: 22px; line-height: 1; }
-.workspace .theme-toggle:hover { background: var(--stripe); }
-.workspace .grid-form .arco-input, .workspace .grid-form select { background: var(--field-background); }
-
-body[arco-theme='dark'] { color-scheme: dark; }
-body[arco-theme='dark'] .workspace {
-  --page-background: #171c22;
-  --surface: #202730;
-  --field-background: #252e38;
-  --table-heading: #2b3541;
-  --stripe: #252e38;
-  --navy: #102e40;
-  --teal: #5dcbbb;
-  --mint: #234039;
-  --muted: #a3b4c1;
-  --line: #3b4856;
-  --color-text-1: #e8eef3;
-  --color-text-2: #a3b4c1;
-  --color-border: #3b4856;
-  color: var(--color-text-1);
-}
-body[arco-theme='dark'] .workspace :is(.brand span, .arco-table-th, .routing-flow-track button) {
-  color: var(--color-text-1);
-}
-body[arco-theme='dark'] .workspace :is(input:not([type='range'], [type='checkbox'], [type='radio']), select, textarea) {
-  background: var(--field-background);
-  color: var(--color-text-1);
-  border-color: var(--line);
-}
-body[arco-theme='dark'] .workspace :is(dialog, .routing-flow-piece, .routing-visuals-shell:fullscreen, .routing-visuals-shell[data-overlay='true']) {
-  background: var(--surface);
-  color: var(--color-text-1);
-}
-body[arco-theme='dark'] .workspace .navigation .arco-menu-item.arco-menu-selected {
-  background: #00786d;
+body[arco-theme='dark'] {
+  color-scheme: dark;
+  --page-background: #12161d;
+  --surface: #1b212b;
+  --table-heading: #262f3c;
+  --stripe: #202834;
+  --line: #333e4d;
+  --field-border: #465264;
+  --navy: #e5ebf4;
+  --muted: #acb9cc;
+  --teal: #88baff;
+  --mint: #223958;
+  --primary-5: 62, 128, 226;
+  --primary-6: 37, 104, 207;
+  --primary-7: 27, 86, 180;
 }
 
-/* 禁用状态优先于各页面的主色、悬停和选中样式。 */
-.workspace {
-  --disabled-button-bg: #e5e6eb;
-  --disabled-button-text: #737780;
-}
-body[arco-theme='dark'] .workspace {
-  --disabled-button-bg: #383b40;
-  --disabled-button-text: #a4a7ae;
-}
-.workspace :is(button, .arco-btn):is(:disabled, [aria-disabled='true'], .arco-btn-disabled) {
-  background: var(--disabled-button-bg) !important;
-  color: var(--disabled-button-text) !important;
+.workspace button:is(:disabled, [aria-disabled='true'], .arco-btn-disabled) {
+  background: var(--table-heading) !important;
+  color: var(--color-text-3) !important;
   border-color: transparent !important;
   box-shadow: none !important;
   opacity: 1;

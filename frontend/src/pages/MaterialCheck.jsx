@@ -97,7 +97,7 @@ export function MaterialCheck({ active }) {
         </div>
         <span>{report.rows.length - issues} 项通过 · {issues} 项待处理</span>
       </div>
-      <p className="material-report-note">结论按单件适配尺寸和同材质库存总体积计算，实际可加工数量以排料结果为准。</p>
+      <p className="material-report-note">初筛仅核对尺寸和总体积，加工数量以排料为准。</p>
       <div className="material-findings">{report.rows.map((row) => <MaterialFinding key={row.material} row={row} />)}</div>
     </div>}
   </section>;

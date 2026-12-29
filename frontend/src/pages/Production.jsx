@@ -132,8 +132,8 @@ function CurrentTasks({ manual, tasks, allTasks, orders, onOpen }) {
           <td>{task.mypx_name ? <a className="production-file" title={task.mypx_name}
             href={'/api/production/tasks/' + task.id + '/mypx'} download={task.mypx_name}>MYPX</a> : '—'}</td>
           <td><div className="shop-actions">
-            <ActionButton type="button" onClick={() => onOpen(task.id)}>
-              {!manual || task.auto_managed ? '查看详情' : running ? '生产报工' : failed ? '处理异常' : '查看并开工'}
+            <ActionButton className={!manual || task.auto_managed ? "secondary" : ""} type="button" onClick={() => onOpen(task.id)}>
+              {!manual || task.auto_managed ? '详情' : running ? '生产报工' : failed ? '处理异常' : '查看并开工'}
             </ActionButton>
           </div></td>
         </tr>;
@@ -142,7 +142,7 @@ function CurrentTasks({ manual, tasks, allTasks, orders, onOpen }) {
   </div>;
 }
 
-export function Production({ active, handoff, manual = false }) {
+export function Production({ active, handoff, manual = false, onBack }) {
   const [lineFilter, setLineFilter] = useState('');
   const [taskId, setTaskId] = useState(null);
   const [readyOnly, setReadyOnly] = useState(true);
@@ -178,8 +178,11 @@ export function Production({ active, handoff, manual = false }) {
   }
 
   return <section className="report-section shop-page">
-    <SectionHeader title={manual ? '人工开工与报工' : '生产'}>
-      <ActionButton type="button" className="secondary" onClick={() => { refreshTasks(); refreshOrders(); }}>刷新</ActionButton>
+    <SectionHeader title={manual ? '人工开工与报工' : '生产任务'}>
+      <div className="actions">
+        {onBack && <ActionButton type="button" className="secondary" onClick={onBack}>返回产线</ActionButton>}
+        <ActionButton type="button" className="secondary" onClick={() => { refreshTasks(); refreshOrders(); }}>刷新</ActionButton>
+      </div>
     </SectionHeader>
     {lineError && <p className="notice" role="alert">{lineError}</p>}
     <nav className="production-lines" aria-label="选择生产线">
@@ -204,8 +207,8 @@ export function Production({ active, handoff, manual = false }) {
       {orderError && <p className="notice" role="alert">{orderError}</p>}
       <div className="shop-queue-heading">
         <div className="layer-controls">
-          <button type="button" aria-pressed={readyOnly} onClick={() => setReadyOnly(true)}>当前订单任务</button>
-          <button type="button" aria-pressed={!readyOnly} onClick={() => setReadyOnly(false)}>产线全部任务</button>
+          <button type="button" aria-pressed={readyOnly} onClick={() => setReadyOnly(true)}>当前订单</button>
+          <button type="button" aria-pressed={!readyOnly} onClick={() => setReadyOnly(false)}>全部任务</button>
         </div>
       </div>
       {taskError && <p className="notice" role="alert">{taskError}</p>}

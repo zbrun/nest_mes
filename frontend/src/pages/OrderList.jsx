@@ -56,7 +56,7 @@ function OrderProgress({ order, go, onClose, refresh }) {
       <ActionButton type="button" onClick={() => {
         onClose();
         go('nesting', { batchId: order.batch_id, ...schedule });
-      }}>排剩余需求</ActionButton>}
+      }}>补排</ActionButton>}
     <Messages error={error} />
     {order.conflicts.map((item, index) => <p className="notice" key={index}>{item.part} 超排 {item.quantity} 件</p>)}
     {conflicts.map((id) => <ActionButton key={id} type="button" disabled={busy}
@@ -64,7 +64,7 @@ function OrderProgress({ order, go, onClose, refresh }) {
     {order.foams.map((foam) => {
       const context = { batchId: order.batch_id, ...schedule, ...foam };
       const page = foam.runId ? 'production' : 'routing';
-      const action = foam.runId ? '查看任务' : foam.planId ? '去下发' : '生成工序';
+      const action = foam.runId ? '查看任务' : foam.planId ? '下发工序' : '生成工序';
       return <div className="foam-toolbar" key={foam.jobId + '/' + foam.foamIndex}>
         <span>排料 #{foam.jobId} · 第 {foam.foamIndex + 1} 块 · {foam.material} · {foam.stock}</span>
         <span>{foam.task ? '#' + foam.task.id + ' ' + foam.task.action : foam.runId ? '已报工' : foam.planId ? '待下发' : '待生成工序'}</span>
@@ -79,7 +79,7 @@ function OrderProgress({ order, go, onClose, refresh }) {
 
 function OrderActions({ order, go, showProgress }) {
   if (order.excess_quantity) return <button className="routing-step" onClick={() => showProgress(order)}>
-    超排 {order.excess_quantity} 件 · 处理
+    处理超排 {order.excess_quantity} 件
   </button>;
   if (order.isPart || order.stage === '生产完成') return null;
   const context = { batchId: order.batch_id, ...order.schedule };
@@ -87,15 +87,15 @@ function OrderActions({ order, go, showProgress }) {
   const producing = order.foams.some((foam) => foam.task);
   const needsSchedule = order.stage === '未排产';
   return <div className="actions">
-    {needsSchedule && <button className="routing-step" onClick={() => go('schedule', context)}>去排产</button>}
+    {needsSchedule && <button className="routing-step" onClick={() => go('schedule', context)}>排产</button>}
     {!needsSchedule && order.unplaced_quantity !== 0 &&
       <button className="routing-step" onClick={() => go('nesting', context)}>
-        {order.unplaced_quantity ? '排剩余需求' : '去排料'}
+        {order.unplaced_quantity ? '补排' : '排料'}
       </button>}
     {foam && <button className="routing-step" onClick={() => go(foam.runId ? 'production' : 'routing', { ...context, ...foam })}>
       {foam.planId ? '下发' : '工序'} {foam.planId ? order.dispatched_count : order.routed_count}/{order.foam_count}
     </button>}
-    {producing && <button className="routing-step" onClick={() => go('production', context)}>查任务</button>}
+    {producing && <button className="routing-step" onClick={() => go('production', context)}>任务</button>}
   </div>;
 }
 
@@ -156,10 +156,14 @@ export function OrderList({ active, go }) {
 
   return <section className="report-section order-list-page">
     <SectionHeader title="订单管理">
+      <div className="order-grid-toolbar">
+        <Input aria-label="筛选订单编号" placeholder="搜索订单编号、零件或材质" prefix={<IconSearch />}
+          allowClear value={query} onChange={(value) => { setQuery(value); setPage(1); }} />
+      </div>
       <div className="actions">
         <ActionButton type="button" className="button secondary" href="./order-template.csv" download
           icon={<IconDownload />}>下载模板</ActionButton>
-        <ActionButton type="button" disabled={busy} icon={<IconUpload />}
+        <ActionButton type="button" loading={busy && !preview} disabled={busy} icon={<IconUpload />}
           onClick={() => fileInput.current.click()}>导入 CSV</ActionButton>
           <input ref={fileInput} type="file" hidden accept=".csv,text/csv" onChange={(event) => {
             const [file] = event.target.files;
@@ -171,26 +175,21 @@ export function OrderList({ active, go }) {
           }} />
       </div>
     </SectionHeader>
-    <Messages error={error || loadError} message={busy ? '正在处理…' : message} />
+    <Messages error={error || loadError} message={busy ? '' : message} />
     {preview && <>
       <div className="subheading"><h3>导入预览 · {preview.file.name}</h3>
-        <ActionButton className="button" disabled={busy} onClick={() => upload(preview.file, 'import')}>确认保存</ActionButton>
+        <ActionButton className="button" loading={busy} disabled={busy} onClick={() => upload(preview.file, 'import')}>确认保存</ActionButton>
       </div>
       <OrderTable lines={preview.lines} />
     </>}
     <div className="order-grid">
-    <div className="order-grid-toolbar">
-      <Input aria-label="筛选订单编号" placeholder="搜索订单编号、零件或材质" prefix={<IconSearch />}
-        allowClear value={query} onChange={(value) => { setQuery(value); setPage(1); }} />
-      <span className="order-grid-count" aria-live="polite">{count.format(visibleOrders.length)} 个批次</span>
-    </div>
     <Table className="order-list-table" rowKey="key" data={tableRows} loading={!loaded && !loadError}
-      size="small" tableLayoutFixed indentSize={16} bordered={false} scroll={{ x: 1260 }}
+      size="small" tableLayoutFixed indentSize={16} bordered={false} scroll={{ x: 1320 }}
       pagination={false}
       rowClassName={(row) => row.isPart ? 'order-part-row' : 'order-batch-row'}
       expandProps={{ strictTreeData: false }}
       columns={[
-        { title: '订单编号', dataIndex: 'order_code', width: 168,
+        { title: '订单编号', dataIndex: 'order_code', width: 184,
           render: (code, row) => row.isPart ? <span className="order-part-number">{row.partNumber}</span>
             : <button type="button" className="routing-step" title="查看订单进度" onClick={() => setProgress(row)}>{code}</button> },
         { title: '订单状态', dataIndex: 'stage', width: 108,
@@ -198,7 +197,7 @@ export function OrderList({ active, go }) {
         { title: '创建日期', dataIndex: 'created', width: 112, render: (value, row) => row.isPart ? null : dateLabel(value) },
         { title: '完成日期', dataIndex: 'completed_at', width: 112, render: (value, row) => row.isPart ? null : dateLabel(value) },
         { title: '材质', dataIndex: 'material', width: 104 },
-        { title: '尺寸 (mm)', width: 124, render: (_, row) => row.isPart ? stockSize(row) : null },
+        { title: '尺寸 (mm)', width: 154, render: (_, row) => row.isPart ? stockSize(row) : null },
         { title: '需求件数', dataIndex: 'quantity', align: 'right', width: 88, render: (value) => count.format(value) },
         { title: '未排入', dataIndex: 'unplaced_quantity', align: 'right', width: 78,
           render: (value, row) => value == null ? '—' : count.format(value - row.rework_quantity) },
@@ -206,7 +205,7 @@ export function OrderList({ active, go }) {
           render: (value) => value ? <strong style={{ color: 'rgb(var(--orange-6))' }}>{count.format(value)}</strong> : '—' },
         { title: '合格件数', dataIndex: 'completed_quantity', align: 'right', width: 88,
           render: (value) => value == null ? '—' : count.format(value) },
-        { title: '下一步', width: 192, render: (_, row) => <OrderActions order={row} go={go} showProgress={setProgress} /> },
+        { title: '下一步', width: 208, render: (_, row) => <OrderActions order={row} go={go} showProgress={setProgress} /> },
       ]} />
     <footer className="order-grid-footer" aria-label="订单列表分页">
       <Pagination total={visibleOrders.length} pageSize={pageSize} current={currentPage}

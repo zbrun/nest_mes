@@ -81,29 +81,28 @@ export function Materials({ active }) {
 
   return <section className="report-section order-list-page">
     <SectionHeader title="物料管理">
+      <div className="order-grid-toolbar">
+        <Input aria-label="筛选物料" placeholder="搜索物料编号、材质或尺寸" prefix={<IconSearch />}
+          allowClear value={query} onChange={(value) => { setQuery(value); setPage(1); }} />
+      </div>
       <ActionButton type="button" icon={<IconPlus />} onClick={() => openEditor()}>新增物料</ActionButton>
     </SectionHeader>
     <Messages error={loadError || (!editorOpen && error)} message={message} />
     <div className="order-grid">
-      <div className="order-grid-toolbar">
-        <Input aria-label="筛选物料" placeholder="搜索物料编号、材质或尺寸" prefix={<IconSearch />}
-          allowClear value={query} onChange={(value) => { setQuery(value); setPage(1); }} />
-        <span className="order-grid-count" aria-live="polite">{count.format(filtered.length)} 条物料</span>
-      </div>
       <Table className="order-list-table" rowKey="code"
         data={filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-        loading={!loaded && !loadError} pagination={false} size="small" bordered={false} scroll={{ x: 690 }}
+        loading={!loaded && !loadError} pagination={false} size="small" bordered={false} scroll={{ x: 760 }}
         rowClassName={() => 'order-batch-row'}
         columns={[
           { title: '物料编号', dataIndex: 'code', width: 150, render: (value) => <strong className="order-batch-label">{value}</strong> },
           { title: '材质', dataIndex: 'material', width: 115 },
           { title: '类型', dataIndex: 'kind', width: 100, render: (value) => stockTypes[value] },
-          { title: '长 × 宽 × 高 (mm)', width: 145, render: (_, item) => stockSize(item) },
-          { title: '可用块数', dataIndex: 'quantity', align: 'right', width: 80, render: (value) => count.format(value) },
-          { title: '操作', width: 100, render: (_, item) => <div className="actions">
+          { title: '长 × 宽 × 高 (mm)', width: 175, render: (_, item) => stockSize(item) },
+          { title: '可用块数', dataIndex: 'quantity', align: 'right', width: 96, render: (value) => count.format(value) },
+          { title: '操作', width: 122, render: (_, item) => <div className="actions">
             <ActionButton type="button" className="button secondary" size="mini" disabled={busy}
               onClick={() => openEditor(item)}>编辑</ActionButton>
-            <ActionButton type="button" className="button secondary" size="mini" disabled={busy}
+            <ActionButton type="button" className="button secondary" size="mini" status="danger" disabled={busy}
               onClick={() => remove(item)}>删除</ActionButton>
           </div> },
         ]} />
