@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 
 from equipment import bind_equipment, dispatch_stations, validate_graph, station_path
 from workspace import Name, RoutingDevice, RoutingMypxRequest, RoutingStep, build_routing_mypx, database, vertical_cut_groups
-from workspace import allocation_excess, foam_counts
+from execution import TASK_TRANSITIONS, machine_states, task_availability, task_machines, write_task, change_machine
+from workspace import allocation_excess, foam_counts, mypx_paths
 
 
 router = APIRouter(prefix="/api/production")
@@ -44,15 +45,23 @@ class ProductionRun(BaseModel):
     # 下发只接收工序版本，禁止客户端覆盖排产和工位。
     model_config = {"extra": "forbid"}
     plan_id: int = Field(gt=0)
+    mode: Literal["program", "manual"] = "program"
 
 
 class TaskEvent(BaseModel):
     version: int = Field(ge=0)
-    status: Literal["running", "completed", "failed"]
+    status: Literal["running", "completed", "failed", "paused"]
     operator: Name
     quantity: int | None = Field(default=None, ge=0)
     note: str = Field(default="", max_length=1000)
     part_quantities: list[int] | None = None
+
+
+class MachineEvent(BaseModel):
+    version: int = Field(ge=0)
+    status: Literal["idle", "maintenance", "down"]
+    operator: Name
+    note: Name
 
 
 def as_line(row):
@@ -105,6 +114,11 @@ def save_line(line, line_id=None):
                     (line.code, line.name, stations),
                 ).lastrowid
             else:
+                if db.execute("""
+                    SELECT 1 FROM production_runs r JOIN production_tasks t ON t.run_id=r.id
+                    WHERE r.line_id=? AND t.status!='completed' LIMIT 1
+                """, (line_id,)).fetchone():
+                    raise HTTPException(409, "产线仍有未完成任务，暂不能修改产线配置")
                 result = db.execute(
                     """UPDATE production_lines SET code = ?, name = ?, stations = ?, revision = revision + 1
                        WHERE id = ? AND revision = ?""",
@@ -199,7 +213,7 @@ def create_run(request: ProductionRun):
     tasks = []
     for station, action, target, instructions, export in specifications:
         filename, data = None, None
-        if export and not line.get("simulation"):
+        if export and request.mode == "program" and not line.get("simulation"):
             try:
                 filename, data = build_routing_mypx(snapshot["foam"], export)
             except HTTPException as issue:
@@ -215,9 +229,9 @@ def create_run(request: ProductionRun):
         if current["revision"] != line["revision"] or current["stations"] != line["stations"]:
             raise HTTPException(409, "产线配置已更新，请重新下发")
         run_id = db.execute(
-            """INSERT INTO production_runs(line_id, plan_id, workpiece, line_code, line_name)
-               VALUES (?, ?, ?, ?, ?)""",
-            (line["id"], request.plan_id, workpiece, line["code"], line["name"]),
+            """INSERT INTO production_runs(line_id, plan_id, workpiece, line_code, line_name, execution_mode)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (line["id"], request.plan_id, workpiece, line["code"], line["name"], request.mode),
         ).lastrowid
         predecessor = None
         for sequence, task in enumerate(tasks, 1):
@@ -227,13 +241,13 @@ def create_run(request: ProductionRun):
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (run_id, sequence, predecessor, *task),
             ).lastrowid
-    return {"id": run_id, "task_count": len(tasks)}
+    return {"id": run_id, "task_count": len(tasks), "mode": request.mode}
 
 
 TASK_SELECT = """
 SELECT EXISTS(SELECT 1 FROM simulation_line s WHERE s.line_id=r.line_id AND s.enabled=1) AS auto_managed,
        t.id, t.run_id, j.batch_id, t.sequence, t.predecessor_id, t.station, t.action, t.target, t.instructions,
-       t.status, t.version, t.mypx_name, r.workpiece, r.plan_id, r.line_id, r.line_code, r.line_name,
+       t.status, t.version, t.mypx_name, r.workpiece, r.plan_id, r.line_id, r.line_code, r.line_name, r.execution_mode,
        p.status AS predecessor_status, e.status AS receipt_status, e.operator AS receipt_operator,
        e.created AS receipt_created, e.quantity AS receipt_quantity, e.note AS receipt_note
 FROM production_tasks t
@@ -241,7 +255,7 @@ JOIN production_runs r ON r.id = t.run_id
 JOIN routing_plans route ON route.id=r.plan_id JOIN jobs j ON j.id=route.job_id
 LEFT JOIN production_tasks p ON p.id = t.predecessor_id
 LEFT JOIN production_task_events e ON e.id = (
-    SELECT id FROM production_task_events WHERE task_id = t.id AND status IN ('completed', 'failed')
+    SELECT id FROM production_task_events WHERE task_id = t.id
     ORDER BY id DESC LIMIT 1
 )
 """
@@ -275,14 +289,16 @@ def line_queue(db):
     return queues
 
 
-def as_task(row, queues):
+def as_task(row, queues, machines):
     task = dict(row)
     task["station"] = json.loads(task["station"])
-    position = queues.get(task["line_id"], {}).get(task["batch_id"])
-    task["queue_position"] = position
-    task["ready"] = task["status"] == "completed" or (
-        position == 1 and (task["predecessor_id"] is None or task["predecessor_status"] == "completed")
-    )
+    machine = machines.get(task["station"].get("machine_code"))
+    if machine:
+        task["station"]["machine_status"] = machine["status"]
+    task["queue_position"] = queues.get(task["line_id"], {}).get(task["batch_id"])
+    task["blocked_reason"], task["device_issue"] = task_availability(task, machines)
+    task["ready"] = not task["blocked_reason"]
+    task["transitions"] = TASK_TRANSITIONS[task["status"]] if task["ready"] and not task["auto_managed"] else ()
     return task
 
 
@@ -295,21 +311,80 @@ def final_task_parts(db, task):
     return [{"key": key, "planned": quantity} for key, quantity in sorted(totals.items())]
 
 
+def unissued_plans(db):
+    # 同一工件可另存多个工序版本。执行任一版本后，其他版本也不能再次下发。
+    for row in db.execute("""
+        SELECT p.id, p.job_id, j.batch_id, json_extract(p.data,'$.foam_index') AS idx,
+               json_extract(p.data,'$.static_plan') AS plan
+        FROM routing_plans p JOIN jobs j ON j.id=p.job_id
+        JOIN nesting_checks c ON c.job_id=p.job_id
+        WHERE json_type(p.data,'$.static_plan')='object' AND NOT EXISTS (
+            SELECT 1 FROM production_runs r JOIN routing_plans used ON r.plan_id=used.id
+            WHERE used.job_id=p.job_id AND json_extract(used.data,'$.foam_index')=json_extract(p.data,'$.foam_index')
+        ) ORDER BY p.id DESC
+    """):
+        plan = json.loads(row["plan"])
+        yield {"id": row["id"], "job_id": row["job_id"], "foam_index": row["idx"], "batch_id": row["batch_id"],
+               "workpiece": f"N-{row['job_id']}-{row['idx'] + 1}", "line_id": plan["line_id"],
+               "revision": plan["revision"], "tasks": plan["tasks"]}
+
+
+@router.get("/execution")
+def execution_board():
+    exporter, library = mypx_paths()
+    with database() as db:
+        db.execute("BEGIN")
+        lines = [as_line(row) for row in db.execute("""
+            SELECT * FROM production_lines WHERE id NOT IN (SELECT line_id FROM simulation_line)
+            ORDER BY code
+        """)]
+        machines = machine_states(db)
+        queues = line_queue(db)
+        rows = db.execute(TASK_SELECT + """
+            WHERE r.line_id NOT IN (SELECT line_id FROM simulation_line) ORDER BY r.id DESC, t.sequence
+        """)
+        return {"lines": lines, "machines": machines, "plans": list(unissued_plans(db)),
+                "tasks": [as_task(row, queues, machines) for row in rows],
+                "mypx_available": exporter.is_file() and library.is_dir()}
+
+
+@router.get("/machines/{code:path}/events")
+def machine_events(code: str):
+    with database() as db:
+        db.execute("BEGIN")
+        machine = machine_states(db).get(code)
+        if not machine:
+            raise HTTPException(404, "设备不存在")
+        return [dict(row) for row in db.execute("""
+            SELECT * FROM production_machine_events WHERE machine_id=? ORDER BY id DESC LIMIT 100
+        """, (machine["id"],))]
+
+
+@router.post("/machines/{code:path}/events")
+def record_machine_event(code: str, event: MachineEvent):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        change_machine(db, code, event.status, event.operator, event.note, event.version)
+        return machine_states(db)[code]
+
+
 @router.get("/tasks")
 def list_tasks(line_id: int | None = None):
     with database() as db:
         db.execute("BEGIN")
         queues = line_queue(db)
+        machines = machine_states(db)
         rows = db.execute(
             TASK_SELECT + " WHERE (? IS NULL OR r.line_id = ?) ORDER BY r.id DESC, t.sequence",
             (line_id, line_id),
         )
-        return [as_task(row, queues) for row in rows]
+        return [as_task(row, queues, machines) for row in rows]
 
 
 @router.get("/tasks/{task_id}")
 def read_task(task_id: int):
     with database() as db:
+        db.execute("BEGIN")
         row = db.execute(TASK_SELECT + " WHERE t.id = ?", (task_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "找不到产线任务")
@@ -317,7 +392,7 @@ def read_task(task_id: int):
             "SELECT id, status, operator, quantity, note, created FROM production_task_events WHERE task_id = ? ORDER BY id",
             (task_id,),
         )]
-        task = as_task(row, line_queue(db))
+        task = as_task(row, line_queue(db), machine_states(db))
         from mes_ext import offcuts_for_run
         run_offcuts, run_collected = offcuts_for_run(db, task["run_id"])
         return {**task, "events": events, "receipt_parts": final_task_parts(db, task),
@@ -342,9 +417,7 @@ def record_task_event(task_id: int, event: TaskEvent):
                          JOIN simulation_line s ON s.line_id=r.line_id
                          WHERE t.id=? AND s.enabled=1""", (task_id,)).fetchone():
             raise HTTPException(409, "请先暂停模拟产线再手动报工")
-        apply_event.collected_offcuts = None
-        apply_event(db, task_id, event)
-        collected = apply_event.collected_offcuts
+        collected = apply_event(db, task_id, event)
     task = read_task(task_id)
     task["collected_offcuts"] = collected
     return task
@@ -353,19 +426,21 @@ def record_task_event(task_id: int, event: TaskEvent):
 def apply_event(db, task_id, event):
     # 模拟和人工共用前置工序校验、乐观锁和末工序报工逻辑。
     note = event.note.strip()
-    if event.status == "failed" and not note:
-        raise HTTPException(422, "请填写异常原因")
+    if event.status != "completed" and (event.quantity is not None or event.part_quantities is not None):
+        raise HTTPException(422, "仅完工时可填写合格数量")
     row = db.execute(TASK_SELECT + " WHERE t.id = ?", (task_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "找不到产线任务")
-    task = as_task(row, line_queue(db))
-    if task["queue_position"] and task["queue_position"] > 1:
-        raise HTTPException(409, "该订单正在排队，请先完成产线当前订单")
+    machines = machine_states(db)
+    task = as_task(row, line_queue(db), machines)
     if task["version"] != event.version:
         raise HTTPException(409, "任务状态已更新，请刷新任务详情")
-    allowed = {"pending": {"running"}, "running": {"completed", "failed"}, "failed": {"running"}}
-    if not task["ready"] or event.status not in allowed.get(task["status"], set()):
-        raise HTTPException(409, "当前任务状态或前置任务不允许执行该操作")
+    if not task["ready"] or event.status not in TASK_TRANSITIONS[task["status"]]:
+        raise HTTPException(409, task["blocked_reason"] or "当前任务状态不允许执行该操作")
+    if event.status == "failed" and not note:
+        raise HTTPException(422, "请填写异常原因")
+    if event.status == "paused" and not note:
+        raise HTTPException(422, "请填写异常处理结果" if task["status"] == "failed" else "请填写暂停原因")
     parts = final_task_parts(db, task) if event.status == "completed" else []
     if parts and event.part_quantities is None:
         raise HTTPException(422, "泡体最后一道工序需要按零件填写实际合格件数")
@@ -377,7 +452,8 @@ def apply_event(db, task_id, event):
             raise HTTPException(422, "请按泡体最后一道工序的零件明细填写实际合格件数")
         receipts = [{"key": part["key"], "quantity": actual} for part, actual in zip(parts, event.part_quantities)]
     quantity = sum(part["quantity"] for part in receipts) if receipts is not None else event.quantity
-    db.execute("UPDATE production_tasks SET status = ?, version = version + 1 WHERE id = ?", (event.status, task_id))
+    task_machines(db, task, machines, event.status, event.operator, note)
+    event_id = write_task(db, task, event.status, event.operator, note, quantity)
     # 和开工、回执同事务更新。一个泡体做完时，同单其他泡体仍可能占用产线。
     if event.status == "running":
         db.execute("INSERT OR IGNORE INTO active_line_orders(line_id,batch_id) VALUES(?,?)",
@@ -391,15 +467,11 @@ def apply_event(db, task_id, event):
                   AND t.status!='completed'
             )
         """, (task["line_id"], task["batch_id"]))
-    saved = db.execute(
-        "INSERT INTO production_task_events(task_id, status, operator, quantity, note) VALUES (?, ?, ?, ?, ?)",
-        (task_id, event.status, event.operator, quantity if event.status == "completed" else None, note),
-    )
     # 工序回执和逐件合格数量一起保存，事务失败时不会留下半条完工记录。
     if receipts is not None:
         db.execute("INSERT INTO production_part_receipts(event_id, data) VALUES(?,?)",
-                   (saved.lastrowid, json.dumps(receipts, ensure_ascii=False)))
+                   (event_id, json.dumps(receipts, ensure_ascii=False)))
     if event.status == "completed":
         # 泡体最后一道工序完工：自动把切割剩余的可用余料收入余料管理。
         from mes_ext import collect_offcuts_after_final_task
-        apply_event.collected_offcuts = collect_offcuts_after_final_task(db, task_id)
+        return collect_offcuts_after_final_task(db, task_id)

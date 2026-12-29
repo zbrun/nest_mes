@@ -67,14 +67,14 @@ function OrderProgress({ order, go, onClose, refresh }) {
       onClick={() => release(id)}>撤回排料 #{id} 的核对</ActionButton>)}
     {(order.foams || []).map((foam) => {
       const context = { batchId: order.batch_id, ...schedule, ...foam };
-      const page = foam.runId ? 'production' : 'routing';
-      const action = foam.runId ? '查看任务' : foam.planId ? '下发工序' : '生成工序';
+      const page = foam.runId || foam.planId ? 'production' : 'routing';
+      const action = page === 'production' ? '生产执行' : '生成静态任务';
       return <div className="foam-toolbar" key={foam.jobId + '/' + foam.foamIndex}>
         <span>排料 #{foam.jobId} · 第 {foam.foamIndex + 1} 块 · {foam.material} · {foam.stock}</span>
         <span>{foam.task ? '#' + foam.task.id + ' ' + foam.task.action : foam.runId ? '已报工' : foam.planId ? '待下发' : '待生成工序'}</span>
         <ActionButton type="button" className="secondary" disabled={Boolean(order.excess_quantity && !foam.runId)} onClick={() => {
           onClose();
-          go(page, context);
+          go(page, { ...context, lineView: true });
         }}>{action}</ActionButton>
       </div>;
     })}
@@ -109,10 +109,10 @@ function OrderActions({ order, go, showProgress }) {
       <button className="routing-step" onClick={() => go('nesting', context)}>
         {order.unplaced_quantity ? '补排' : '排料'}
       </button>}
-    {foam && <button className="routing-step" onClick={() => go(foam.runId ? 'production' : 'routing', { ...context, ...foam })}>
-      {foam.planId ? '下发' : '工序'} {foam.planId ? order.dispatched_count : order.routed_count}/{order.foam_count}
+    {foam && <button className="routing-step" onClick={() => go(foam.runId || foam.planId ? 'production' : 'routing', { ...context, ...foam, lineView: true })}>
+      {foam.planId ? '执行' : '工序'} {foam.planId ? order.dispatched_count : order.routed_count}/{order.foam_count}
     </button>}
-    {producing && <button className="routing-step" onClick={() => go('production', context)}>任务</button>}
+    {producing && !foam?.planId && <button className="routing-step" onClick={() => go('production', context)}>执行</button>}
   </div>;
 }
 

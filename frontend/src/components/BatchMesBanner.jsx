@@ -70,8 +70,7 @@ export function BatchMesBanner({
   if (!batchId || !links) return null;
   const hasLinks = (links.customer_orders?.length || 0) > 0 || (links.work_orders?.length || 0) > 0;
   const missing = links.progress?.missing_materials || [];
-  const tasks = links.progress?.tasks || { total: 0, completed: 0 };
-  const allDone = tasks.total > 0 && tasks.completed === tasks.total;
+  const allDone = links.progress?.production_complete;
 
   if (!hasLinks && !(showMissingStockAction && missing.length > 0)) return null;
 

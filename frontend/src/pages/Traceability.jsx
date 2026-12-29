@@ -87,7 +87,7 @@ export function Traceability({ active, go, handoff }) {
                   {chain.batch_id && (
                     <>
                       <Button type="secondary" size="mini" onClick={() => go('nesting', { batchId: chain.batch_id })}>3D 排料</Button>
-                      <Button type="secondary" size="mini" onClick={() => go('production', { batchId: chain.batch_id })}>生产报工</Button>
+                      <Button type="secondary" size="mini" onClick={() => go('production', { batchId: chain.batch_id })}>生产执行</Button>
                     </>
                   )}
                 </div>

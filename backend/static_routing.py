@@ -289,6 +289,9 @@ def static_specs(snapshot, line):
     stations = {s["code"]: s for s in line["stations"]}
     for task in saved["tasks"]:
         station = stations[task["station_code"]]
+        if destination := task.get("destination"):
+            station = {**station, "destination": destination,
+                       "destination_machine": stations[destination]["machine_code"]}
         export = None
         if "preview_index" in task:
             i = task["step_index"]

@@ -52,7 +52,7 @@ export function Dashboard({ active, go }) {
           <span className="mes-kpi-sub">{nesting.batches} 个批次</span>
         </button>
         <button type="button" className="mes-kpi-card" onClick={() => go('production')}>
-          <span className="mes-kpi-label">切割任务进度</span>
+          <span className="mes-kpi-label">生产执行进度</span>
           <span className="mes-kpi-value">{loaded ? prod.completed_tasks + ' / ' + prod.total_tasks : '-'}</span>
           <Progress percent={taskPct} size="small" showText={false} />
           <span className="mes-kpi-sub">进行中 {prod.running_tasks} 项</span>

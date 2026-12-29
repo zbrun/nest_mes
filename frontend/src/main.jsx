@@ -8,6 +8,7 @@ import {
   IconSettings, IconStorage, IconSun,
 } from '@arco-design/web-react/icon';
 import zhCN from '@arco-design/web-react/es/locale/zh-CN';
+import { version } from '../package.json';
 import { Dashboard } from './pages/Dashboard.jsx';
 import { OrderList } from './pages/OrderList.jsx';
 import { Products } from './pages/Products.jsx';
@@ -49,7 +50,7 @@ const modules = [
   ['workorders', '生产工单', IconSchedule],
   ['nesting', '3D 排料', IconCodeSandbox],
   ['routing', '加工工序', IconMindMapping],
-  ['production', '生产任务', IconDesktop],
+  ['production', '生产执行', IconDesktop],
   ['lines', '产线设备', IconSettings],
   ['quality', '质量管控', IconCheckSquare],
   ['traceability', '生产追溯', IconHistory],
@@ -119,12 +120,16 @@ function App() {
           <div hidden={active !== 'schedule'}><Planning active={active === 'schedule'} go={go} handoff={handoff} /></div>
           <div hidden={active !== 'workorders'}><WorkOrders active={active === 'workorders'} go={go} handoff={handoff} /></div>
           <div hidden={active !== 'nesting'}><Nesting active={active === 'nesting'} go={go} handoff={handoff} /></div>
-          <div hidden={active !== 'routing'}><Routing active={active === 'routing'} go={go} handoff={handoff} /></div>
-          <div hidden={active !== 'production'}><Production active={active === 'production'} go={go} handoff={handoff} /></div>
-          <div hidden={active !== 'lines'}><Lines active={active === 'lines'} go={go} /></div>
+          <div className="viewport-slot" hidden={active !== 'routing'}><Routing active={active === 'routing'} go={go} handoff={handoff} /></div>
+          <div className="viewport-slot" hidden={active !== 'production'}><Production active={active === 'production'} go={go} handoff={handoff} /></div>
+          <div className="viewport-slot" hidden={active !== 'lines'}><Lines active={active === 'lines'} go={go} /></div>
           <div hidden={active !== 'quality'}><Quality active={active === 'quality'} go={go} handoff={handoff} /></div>
           <div hidden={active !== 'traceability'}><Traceability active={active === 'traceability'} go={go} handoff={handoff} /></div>
         </main>
+        <footer className="app-footer">
+          <span>© {new Date().getFullYear()} NEST MES</span>
+          <span>v{version}</span>
+        </footer>
       </div>
     </ConfigProvider>
   );

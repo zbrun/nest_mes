@@ -112,7 +112,7 @@ export function RoutingCanvas({ graph, expanded, children, label = "流程图画
       <ActionButton className="button secondary" type="button" onClick={fit}>适应窗口</ActionButton>
     </div>
     <div className="routing-flow-track" ref={viewport} tabIndex={0} role="region" aria-label={label}
-      data-dragging={dragging}
+      data-dragging={dragging} data-overview={view.scale < 0.55}
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return;
         suppressClick.current = false;

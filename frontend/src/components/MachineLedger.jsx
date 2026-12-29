@@ -4,8 +4,8 @@ import { Button, Modal, Popconfirm, Tag } from '@arco-design/web-react';
 import { api, json } from '../api.js';
 import { DataTable, Messages } from '../ui.jsx';
 
-const statuses = { running: '运行中', idle: '空闲', maintenance: '维护中', down: '故障停机' };
-const colors = { running: 'green', idle: 'gray', maintenance: 'orange', down: 'red' };
+export const statuses = { running: '运行中', idle: '空闲', maintenance: '维护中', down: '故障停机' };
+export const colors = { running: 'green', idle: 'gray', maintenance: 'orange', down: 'red' };
 export const kinds = { GHH: '水平片切', GHL: '立环刀', CK: '立切断泡', VK: '振动横刀',
   HV: '横立刀', GROUP: '多刀切片', XIE: '斜切', WCS: '仓库存储', manual: '人工工位' };
 

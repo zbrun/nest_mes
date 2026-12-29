@@ -86,7 +86,10 @@ export function Routing({ active, go, handoff }) {
   const completed = jobs.filter((item) => item.status === 'done' && item.checked_at);
   useEffect(() => {
     if (handoff?.page !== 'routing') return;
-    if (handoff.jobId) {
+    if (handoff.lineView) setTab('line');
+    if (handoff.planId) {
+      loadPlan(String(handoff.planId));
+    } else if (handoff.jobId) {
       setJobId(String(handoff.jobId));
       setFoamIndex(String(handoff.foamIndex ?? 0));
       resetPlan();
@@ -186,22 +189,6 @@ export function Routing({ active, go, handoff }) {
     setActionError('');
   }
 
-  // 只下发当前打开且已通过自检的工序版本。
-  async function dispatchPlan() {
-    setBusy(true);
-    setActionError('');
-    setMessage('');
-    try {
-      const run = await api('/production/runs', json('POST', { plan_id: Number(savedId) }));
-      refreshOrders();
-      go('production', { batchId: job.batch_id, runId: run.id });
-    } catch (issue) {
-      setActionError(issue.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function generatePlan() {
     if (!passed || !payload) return;
     setBusy(true);
@@ -287,12 +274,12 @@ export function Routing({ active, go, handoff }) {
           {lineView && !historical && (order?.excess_quantity > 0
             ? <ActionButton type="button" onClick={() => go('orders')}>处理超排 · {order.excess_quantity} 件</ActionButton>
             : <>
-              {!current?.runId && (!savedId || !plan?.static_plan || changed) && <ActionButton type="button" disabled={busy || !passed || !current}
-                onClick={generatePlan}>生成工序</ActionButton>}
-              {current?.runId
-                ? <ActionButton type="button" onClick={() => go('production', { ...current, batchId: job.batch_id })}>查看任务</ActionButton>
-                : current && savedId && plan?.static_plan && !changed && <ActionButton type="button" disabled={busy || !passed || !!wrongSchedule || !order?.schedule}
-                    onClick={dispatchPlan}>按排产下发</ActionButton>}
+              {!current?.runId && (!savedId || !plan?.static_plan || changed) && <ActionButton type="button" disabled={busy || !passed || !current || !!wrongSchedule}
+                onClick={generatePlan}>生成静态任务</ActionButton>}
+              {(current?.runId || (savedId ? plan?.static_plan && !changed : current?.planId)) &&
+                <ActionButton type="button" disabled={busy} onClick={() => go('production', {
+                  ...current, batchId: job.batch_id, planId: Number(savedId) || current?.planId,
+                })}>生产执行</ActionButton>}
             </>)}
         </div>
       </div>
@@ -311,7 +298,7 @@ export function Routing({ active, go, handoff }) {
       </div>}
     </div>
     <Messages error={orderError || (lineView && lineError)} />
-    {wrongSchedule && <Messages error={'当前排产已指定 ' + order.schedule.lineName + '，下发前需选择一致的产线。'} />}
+    {wrongSchedule && <Messages error={'当前排产已指定 ' + order.schedule.lineName + '，请选择对应产线。'} />}
     {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
     {jobsError && <ActionButton type="button" className="button secondary" onClick={refreshJobs}>重试</ActionButton>}
     {!jobsError && !jobsLoaded && <p className="production-empty" role="status">正在读取排料任务…</p>}
@@ -331,7 +318,7 @@ export function Routing({ active, go, handoff }) {
         <button type="button" onClick={() => taskDialog.current.close()}>关闭</button>
       </div>
       {stepIndex !== null && <RoutingTask key={`${stepIndex}:${taskPreview}:${taskGroup}`} route={plan} stepIndex={stepIndex}
-        report={lineView ? report : null} line={lineView ? line : null} historical={historical} initialPreview={taskPreview} initialGroup={taskGroup} />}
+        report={lineView ? report : null} line={lineView ? line : null} initialPreview={taskPreview} initialGroup={taskGroup} />}
     </dialog>;
 
   return <section className="report-section shop-page routing-page" data-line-view={lineView}>

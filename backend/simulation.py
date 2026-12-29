@@ -107,7 +107,7 @@ def tick():
             if config["task_id"] is not None:
                 db.execute("UPDATE simulation_line SET task_id=NULL, deadline=NULL, remaining=NULL")
             return
-        if task["status"] == "failed":
+        if task["status"] in ("failed", "blocked", "paused"):
             db.execute("UPDATE simulation_line SET enabled=0,error='请先处理异常任务'")
             return
         if task["status"] == "pending" or config["task_id"] != task["id"]:

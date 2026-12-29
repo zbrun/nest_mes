@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS simulation_line (
 CREATE TABLE IF NOT EXISTS production_runs (
     id INTEGER PRIMARY KEY, line_id INTEGER NOT NULL REFERENCES production_lines(id),
     plan_id INTEGER NOT NULL REFERENCES routing_plans(id),
+    execution_mode TEXT NOT NULL DEFAULT 'program' CHECK(execution_mode IN ('program','manual')),
     workpiece TEXT NOT NULL COLLATE NOCASE UNIQUE, line_code TEXT NOT NULL, line_name TEXT NOT NULL,
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -97,6 +98,14 @@ CREATE TABLE IF NOT EXISTS production_task_events (
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS production_task_events_by_task ON production_task_events(task_id, id);
+CREATE TABLE IF NOT EXISTS production_machine_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, machine_id INTEGER NOT NULL, machine_code TEXT NOT NULL,
+    task_id INTEGER REFERENCES production_tasks(id) ON DELETE SET NULL,
+    previous TEXT NOT NULL, status TEXT NOT NULL, operator TEXT NOT NULL, note TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS production_machine_history ON production_machine_events(machine_id, id);
+CREATE INDEX IF NOT EXISTS production_tasks_by_status ON production_tasks(status);
 CREATE TABLE IF NOT EXISTS production_part_receipts (
     event_id INTEGER PRIMARY KEY REFERENCES production_task_events(id),
     data TEXT NOT NULL
@@ -114,6 +123,11 @@ def database():
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(SCHEMA)
+        if not any(row["name"] == "execution_mode" for row in connection.execute("PRAGMA table_info(production_runs)")):
+            with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                if not any(row["name"] == "execution_mode" for row in connection.execute("PRAGMA table_info(production_runs)")):
+                    connection.execute("ALTER TABLE production_runs ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'program'")
         with connection:
             yield connection
     finally:
@@ -715,10 +729,15 @@ def export_routing_mypx(request: RoutingMypxRequest):
     return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
-def build_routing_mypx(foam, request):
-    mode, geometry = mypx_geometry(foam, request)
+def mypx_paths():
     exporter = Path(os.environ.get("NEST_MES_MYPX_EXPORTER", Path(__file__).parent / "data/mypx-native/mypx_export.exe")).resolve()
     library_dir = Path(os.environ.get("NEST_MES_MYPX_DLL_DIR", r"C:\ASPACE\app\PintMuye"))
+    return exporter, library_dir
+
+
+def build_routing_mypx(foam, request):
+    mode, geometry = mypx_geometry(foam, request)
+    exporter, library_dir = mypx_paths()
     if not exporter.is_file() or not library_dir.is_dir():
         raise HTTPException(503, "未安装牧野 MYPX 导出工具或运行库")
     environment = {**os.environ, "PATH": f"{library_dir}{os.pathsep}{os.environ.get('PATH', '')}"}

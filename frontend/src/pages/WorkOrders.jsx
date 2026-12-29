@@ -19,6 +19,8 @@ export function WorkOrders({ active, go, handoff }) {
   const [workOrders, loadError, refresh] = useRecords('/mes/work-orders', active);
   const [products] = useRecords('/mes/products', active);
   const [viewMode, setViewMode] = useState('kanban');
+  const [batchFilter, setBatchFilter] = useState(null);
+  const visibleOrders = batchFilter ? workOrders.filter(wo => wo.batch_id === batchFilter) : workOrders;
   const [selectedId, setSelectedId] = useState(null);
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [editMeta, setEditMeta] = useState({ technician: '', workstation: '', due_date: '' });
@@ -49,6 +51,13 @@ export function WorkOrders({ active, go, handoff }) {
   }
 
   useEffect(() => {
+    if (handoff?.page === 'workorders') {
+      setBatchFilter(handoff.batchId || null);
+      if (handoff.batchId) {
+        setSelectedId(null);
+        setSelectedDetail(null);
+      }
+    }
     if (handoff?.page === 'workorders' && handoff.workOrderId) {
       setSelectedId(handoff.workOrderId);
       loadDetail(handoff.workOrderId);
@@ -178,9 +187,9 @@ export function WorkOrders({ active, go, handoff }) {
     const missing = prog?.missing_materials || [];
     const job = prog?.latest_job;
     const nestDone = Boolean(job?.checked);
-    const routeDone = (prog?.dispatched_runs || 0) > 0;
+    const routeDone = (prog?.routing_plan_count || 0) > 0;
     const tasks = prog?.tasks || { total: 0, completed: 0, running: 0 };
-    const prodDone = tasks.total > 0 && tasks.completed === tasks.total;
+    const prodDone = prog?.production_complete;
     const qaDone = wo.status === 'complete';
 
     const created = { title: '创建工单', desc: wo.number, done: true };
@@ -215,16 +224,17 @@ export function WorkOrders({ active, go, handoff }) {
       },
       {
         num: 4,
-        title: '工序派发',
-        desc: routeDone ? '已派发 ' + prog.dispatched_runs + ' 批' : '待下发',
+        title: '静态任务',
+        desc: routeDone ? '工序版本 ' + prog.routing_plan_count : '待编排',
         done: routeDone,
         active: nestDone && !routeDone,
-        onClick: hasBatch ? () => go('routing', { batchId: wo.batch_id, jobId: job?.job_id, foamIndex: 0 }) : null,
+        onClick: hasBatch ? () => go('routing', { batchId: wo.batch_id, jobId: job?.job_id, foamIndex: 0, lineView: true }) : null,
       },
       {
         num: 5,
-        title: '切割生产',
-        desc: tasks.total > 0 ? '已完成 ' + tasks.completed + '/' + tasks.total : '待生产',
+        title: '生产执行',
+        desc: !tasks.total ? '待下发' : tasks.pending === tasks.total ? '已下达 · 待开工' :
+          '合格 ' + tasks.good_qty + '/' + prog.total_demand_qty + ' 件',
         done: prodDone,
         active: routeDone && !prodDone,
         onClick: hasBatch ? () => go('production', { batchId: wo.batch_id }) : null,
@@ -264,14 +274,14 @@ export function WorkOrders({ active, go, handoff }) {
       );
     } else if (!routeDone) {
       primaryBtn = (
-        <Button type="primary" onClick={() => go('routing', { batchId: wo.batch_id, jobId: job?.job_id, foamIndex: 0 })}>
-          编排与下发
+        <Button type="primary" onClick={() => go('routing', { batchId: wo.batch_id, jobId: job?.job_id, foamIndex: 0, lineView: true })}>
+          生成静态任务
         </Button>
       );
     } else if (!prodDone) {
       primaryBtn = (
         <Button type="primary" onClick={() => go('production', { batchId: wo.batch_id })}>
-          查看生产任务
+          生产执行
         </Button>
       );
     } else if (!qaDone) {
@@ -335,6 +345,7 @@ export function WorkOrders({ active, go, handoff }) {
     <section className="report-section">
       <SectionHeader title="生产工单">
         <div className="mes-toolbar-group">
+          {batchFilter && <Button size="small" onClick={() => setBatchFilter(null)}>批次 #{batchFilter} · 查看全部</Button>}
           <Button type={viewMode === 'kanban' ? 'primary' : 'secondary'} size="small" onClick={() => setViewMode('kanban')}>
             看板
           </Button>
@@ -464,7 +475,7 @@ export function WorkOrders({ active, go, handoff }) {
       {viewMode === 'kanban' ? (
         <div className="mes-kanban">
           {COLUMNS.map((col) => {
-            const list = workOrders.filter((w) => w.status === col.key);
+            const list = visibleOrders.filter((w) => w.status === col.key);
             return (
               <div key={col.key} className="mes-kanban-col">
                 <div className="mes-kanban-col-head">
@@ -513,7 +524,7 @@ export function WorkOrders({ active, go, handoff }) {
       ) : (
         <DataTable
           headers={['工单号', '关联客户订单', '产品与规格', '数量', '工期', '状态', '排料批次', '负责人', '交期', '操作']}
-          rows={workOrders.map((wo) => {
+          rows={visibleOrders.map((wo) => {
             const st = STATUS_MAP[wo.status] || { label: wo.status, color: 'gray' };
             return [
               wo.number,

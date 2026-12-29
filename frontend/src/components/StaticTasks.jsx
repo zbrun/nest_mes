@@ -3,7 +3,7 @@ import { Tag } from '@arco-design/web-react';
 import { api, json, useRecords } from '../api.js';
 import { ActionButton, Messages } from '../ui.jsx';
 import { RoutingCanvas } from '../routing-canvas.jsx';
-import { MachineImage, kinds } from './MachineLedger.jsx';
+import { MachineImage, kinds, statuses } from './MachineLedger.jsx';
 import { connections, routeEdges, W, H } from './line-edges.js';
 import { topologyDraft } from './line-stations.js';
 import './line-topology.css';
@@ -38,10 +38,10 @@ function mapLayout(line) {
   return { nodes, edges, width, height };
 }
 
-function TaskTopology({ line, tasks, selected, onSelect, active }) {
+export function TaskTopology({ line, tasks, selected, onSelect, active, liveMachines }) {
   const [models, modelError] = useRecords('/mes/machine-models', active);
-  const [machines, machineError] = useRecords('/mes/machines', active);
-  const graph = useMemo(() => mapLayout(line), [line]);
+  const [machines, machineError] = useRecords('/mes/machines', active && !liveMachines);
+  const graph = useMemo(() => mapLayout(line), [line.id, line.revision]);
   const { nodes, edges, width, height } = graph;
   const arrow = useId();
   const used = new Set(tasks.map(t => t.station_code));
@@ -49,7 +49,7 @@ function TaskTopology({ line, tasks, selected, onSelect, active }) {
   const linked = (a, b) => moves.has(JSON.stringify([nodes[a].code, nodes[b].code]));
   return <section className="shop-panel task-topology">
     <div className="shop-toolbar">
-      <strong>产线拓扑</strong>
+      <strong>{liveMachines ? '设备状态' : '产线拓扑'}</strong>
       <span>{line.code} · V{line.revision}</span>
     </div>
     <RoutingCanvas graph={graph} label="产线拓扑画布" fitOnResize>
@@ -71,17 +71,22 @@ function TaskTopology({ line, tasks, selected, onSelect, active }) {
         </svg>
         {nodes.map(node => {
           const model = models.find(m => m.model === node.model);
-          const machine = machines.find(m => m.code === node.machine_code);
+          const machine = liveMachines?.[node.machine_code] || machines.find(m => m.code === node.machine_code);
           const status = !node.enabled ? '停用' : { down: '故障停机', maintenance: '维护中' }[machine?.status];
+          const live = liveMachines && (machine?.status === 'idle' && machine.task_id
+            ? { paused: '任务暂停', failed: '任务异常', blocked: '任务阻塞' }[machine.task_status]
+            : statuses[machine?.status]);
           const caption = node.kind === 'manual' ? model?.name || kinds.manual : node.model || kinds[node.kind];
           return <button key={node.code} type="button" className="line-node"
             aria-pressed={selected === node.code} data-off={!!status} data-linked={used.has(node.code)}
+            data-state={liveMachines && machine?.status} data-code={node.code}
+            aria-label={[node.code, node.name, status || live || caption].join(' · ')}
             style={{ left: node.x, top: node.y, width: W, height: H }}
             title={[node.code, node.name, node.machine_code].filter(Boolean).join(' · ')}
             onClick={() => onSelect(node.code)}>
             <strong>{node.code} · {node.name}</strong>
             <MachineImage spec={model} kind={node.kind} />
-            <span>{status || caption}</span>
+            <span>{status || live || caption}</span>
           </button>;
         })}
       </div>
@@ -124,14 +129,14 @@ export function StaticTasks({ report, line, plan, recheck, onOpen, go, busy, his
         {!station && <div className="static-path">{path.join(' → ')}</div>}
         {!visible.length ? <p>该工位没有静态任务。</p> : <div className="static-task-table current-tasks">
           <table aria-label="静态任务"><thead><tr>
-            {['序号', '前置', '工位 / 设备', '动作', '对象 / 任务指示', '程序'].map(label => <th key={label}>{label}</th>)}
+            {['序号', '前置', '工位 / 设备', '动作', '对象 / 任务指示', '刀位'].map(label => <th key={label}>{label}</th>)}
           </tr></thead><tbody>
             {visible.map(t => <tr key={t.sequence}>
               <td>{t.sequence}</td><td>{t.predecessor ?? '—'}</td>
               <td>{t.station_code} · {t.station_name}<small>{t.machine_code}</small></td>
               <td>{t.action}</td><td>{t.target}<small>{t.instructions}</small></td>
               <td>{t.preview_index == null || historical ? '—' :
-                <button type="button" className="routing-step" onClick={() => onOpen(t.step_index, t.preview_index, t.group_index)}>MYPX</button>}</td>
+                <button type="button" className="routing-step" onClick={() => onOpen(t.step_index, t.preview_index, t.group_index)}>查看</button>}</td>
             </tr>)}
           </tbody></table>
         </div>}

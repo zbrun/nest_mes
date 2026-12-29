@@ -82,6 +82,128 @@ class StaticTest(unittest.TestCase):
             self.assertEqual(response.status_code, 201, response.text)
             self.assertEqual(response.json()["task_count"], len(tasks))
             self.assertEqual([call.args[1].device.code for call in exporter.call_args_list], ["A", "B"])
+        board = self.board()
+        self.assertEqual(board["plans"], [])
+        programs = [task for task in board["tasks"] if task["mypx_name"]]
+        self.assertEqual(len(programs), 2)
+        self.assertEqual(self.client.get(f"/api/production/tasks/{programs[0]['id']}/mypx").content, b"test")
+
+    def board(self):
+        return self.client.get("/api/production/execution").json()
+
+    def start_manual(self):
+        self.setup_line()
+        report = self.check()
+        payload = dict(**self.payload, check_signature=report["signature"])
+        plan_id = self.client.post("/api/routing/plans", json=payload).json()["id"]
+        self.assertEqual(self.board()["plans"][0]["tasks"], report["tasks"])
+        self.assertFalse(self.board()["tasks"])
+        body = dict(plan_id=plan_id, mode="manual")
+        self.assertEqual(self.client.post("/api/production/runs", json=body).status_code, 409)
+        with database() as db:
+            schedule = dict(line_id=self.line["id"], work_orders=[dict(batch_id=1, lines=[])])
+            db.execute("INSERT INTO schedules(state,data) VALUES('released',?)", (json.dumps(schedule),))
+        with patch("production.build_routing_mypx") as exporter:
+            r = self.client.post("/api/production/runs", json=body)
+            self.assertEqual(r.status_code, 201, r.text)
+            exporter.assert_not_called()
+        self.assertEqual(self.client.post("/api/production/runs", json=body).status_code, 409)
+        board = self.board()
+        self.assertFalse(board["plans"])
+        self.assertTrue(all(t["status"] == "pending" and not t["mypx_name"] for t in board["tasks"]))
+        self.assertEqual(board["tasks"][0]["transitions"], ["running"])
+        self.assertEqual(board["tasks"][1]["transitions"], [])
+        return board["tasks"]
+
+    def task_event(self, task, status, note="", expected=200, **fields):
+        event = dict(version=task["version"], status=status, note=note, operator="操作员", **fields)
+        r = self.client.post(f"/api/production/tasks/{task['id']}/events", json=event)
+        self.assertEqual(r.status_code, expected, r.text)
+        return r.json()
+
+    def machine_event(self, code, status, version=None, expected=200):
+        if version is None:
+            version = self.board()["machines"][code]["version"]
+        event = dict(version=version, status=status, note="故障检查", operator="维修员")
+        r = self.client.post(f"/api/production/machines/{code}/events", json=event)
+        self.assertEqual(r.status_code, expected, r.text)
+        return r.json()
+
+    def test_execution_transitions_and_recovery(self):
+        first, second, *_ = self.start_manual()
+        self.task_event(second, "running", expected=409)
+        self.task_event(first, "completed", expected=409)
+        started = self.task_event(first, "running")
+        self.task_event(first, "running", expected=409)
+        self.task_event(started, "paused", expected=422)
+        self.task_event(started, "failed", expected=422)
+        self.task_event(started, "failed", "物料异常", expected=422, quantity=12)
+        failed = self.task_event(started, "failed", "物料异常")
+        self.task_event(failed, "running", expected=409)
+        self.task_event(failed, "paused", expected=422)
+        fixed = self.task_event(failed, "paused", "已换料")
+        resumed = self.task_event(fixed, "running")
+        paused = self.task_event(resumed, "paused", "交班")
+        self.task_event(paused, "completed", expected=409)
+        done = self.task_event(self.task_event(paused, "running"), "completed")
+        self.assertEqual(done["transitions"], [])
+        self.assertEqual([e["status"] for e in done["events"]],
+                         ["running", "failed", "paused", "running", "paused", "running", "completed"])
+        self.task_event(done, "running", expected=409)
+        self.assertEqual(self.board()["tasks"][1]["transitions"], ["running"])
+        from mes_ext import get_batch_progress
+        with database() as db:
+            progress = get_batch_progress(db, 1)
+            self.assertEqual(progress["tasks"]["defect_qty"], 0)
+            self.assertFalse(progress["production_complete"])
+
+    def test_device_fault_transfer_and_ledger(self):
+        first, transfer, *_ = self.start_manual()
+        self.task_event(self.task_event(first, "running"), "completed")
+        self.machine_event("L-A", "maintenance")
+        self.task_event(transfer, "running", expected=409)
+        self.machine_event("L-A", "idle")
+        running = self.task_event(transfer, "running")
+        self.assertEqual(running["station"]["destination_machine"], "L-A")
+        machines = self.board()["machines"]
+        self.assertTrue(all(machines[code]["status"] == "running" for code in ("L-W", "L-A")))
+        self.machine_event("L-W", "idle", expected=409)
+        self.machine_event("L-A", "down", version=0, expected=409)
+        ledger = next(m for m in self.client.get("/api/mes/machines").json() if m["code"] == "L-A")
+        update = {**ledger, "status": "down", "note": "故障"}
+        self.assertEqual(self.client.put("/api/mes/machines/L-A", json=update).status_code, 200)
+        self.assertEqual(self.client.put("/api/mes/machines/L-A", json=ledger).status_code, 409)
+        blocked = self.board()["tasks"][1]
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertEqual(blocked["transitions"], [])
+        self.task_event(blocked, "completed", expected=409)
+        self.machine_event("L-W", "maintenance")
+        self.machine_event("L-A", "idle")
+        self.assertEqual(self.board()["tasks"][1]["status"], "blocked")
+        self.machine_event("L-W", "idle")
+        paused = self.board()["tasks"][1]
+        self.assertEqual(paused["status"], "paused")
+        self.task_event(paused, "running")
+        events = self.client.get("/api/production/machines/L-A/events").json()
+        self.assertEqual([e["status"] for e in events[:3]], ["running", "idle", "down"])
+        self.assertEqual(events[2]["task_id"], transfer["id"])
+
+    def test_final_receipt_and_offcut_collection_are_atomic(self):
+        tasks = self.start_manual()
+        for task in tasks[:-1]:
+            self.task_event(self.task_event(task, "running"), "completed")
+        final = self.task_event(tasks[-1], "running")
+        quantities = [part["planned"] for part in final["receipt_parts"]]
+        self.task_event(final, "completed", expected=422)
+        with patch("mes_ext._foam_collection_plan", side_effect=ValueError("余料异常")):
+            with self.assertRaisesRegex(ValueError, "余料异常"):
+                self.task_event(final, "completed", part_quantities=quantities)
+        self.assertEqual(self.board()["tasks"][-1]["status"], "running")
+        with database() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM production_part_receipts").fetchone()[0], 0)
+        done = self.task_event(final, "completed", part_quantities=quantities)
+        self.assertEqual(done["receipt_quantity"], sum(quantities))
+        self.assertTrue(done["run_offcuts_collected"])
 
     def test_one_way_cannot_be_reversed(self):
         self.nodes[2]["outputs"] = []

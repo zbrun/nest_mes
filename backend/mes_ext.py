@@ -8,8 +8,9 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from equipment import MODELS, assignments, ensure_machine_schema, machine_record, settings
+from execution import change_machine, machine_states
 from orders import released_slots
-from workspace import database, foam_counts, insert_batch
+from workspace import database, foam_counts, insert_batch, remaining_lines
 
 router = APIRouter(prefix="/api/mes", tags=["mes"])
 
@@ -247,7 +248,8 @@ def get_batch_progress(db: sqlite3.Connection, batch_id: int | None) -> dict[str
         (batch_id,),
     ).fetchall()
 
-    counts = {"total": len(task_rows), "pending": 0, "running": 0, "completed": 0, "failed": 0}
+    counts = {"total": len(task_rows), "pending": 0, "running": 0, "completed": 0,
+              "failed": 0, "paused": 0, "blocked": 0}
     task_ids = [r["id"] for r in task_rows]
     for r in task_rows:
         st = r["status"]
@@ -256,6 +258,7 @@ def get_batch_progress(db: sqlite3.Connection, batch_id: int | None) -> dict[str
 
     good_qty = 0
     defect_qty = 0
+    received = Counter()
     if task_ids:
         placeholders = ",".join("?" for _ in task_ids)
         # Check part receipts for completed final tasks
@@ -273,6 +276,8 @@ def get_batch_progress(db: sqlite3.Connection, batch_id: int | None) -> dict[str
         for rr in receipt_rows:
             receipt_task_ids.add(rr["task_id"])
             receipts = json.loads(rr["receipt_data"] or "[]")
+            for item in receipts:
+                received[tuple(item["key"])] += item["quantity"]
             actual = sum(int(item.get("quantity", 0)) for item in receipts)
             plan_foam = json.loads(rr["plan_data"]).get("foam")
             planned = sum(foam_counts(plan_foam).values()) if plan_foam else actual
@@ -283,14 +288,21 @@ def get_batch_progress(db: sqlite3.Connection, batch_id: int | None) -> dict[str
         fallback_rows = db.execute(
             f"""SELECT e.task_id, e.status, e.quantity
                 FROM production_task_events e
-                WHERE e.task_id IN ({placeholders}) AND e.status IN ('completed', 'failed')""",
+                WHERE e.task_id IN ({placeholders}) AND e.status='completed'
+                  AND NOT EXISTS (SELECT 1 FROM production_tasks next WHERE next.predecessor_id=e.task_id)""",
             task_ids,
         ).fetchall()
         for fr in fallback_rows:
             if fr["status"] == "completed" and fr["task_id"] not in receipt_task_ids and fr["quantity"]:
                 good_qty += int(fr["quantity"])
-            elif fr["status"] == "failed":
-                defect_qty += 1
+
+    # 任务按泡体分次下发。已下发的任务全部结束后，还要按订单和零件核对实际合格数。
+    production_complete = bool(task_rows) and counts["completed"] == counts["total"]
+    if production_complete and (received or db.execute("""
+        SELECT 1 FROM jobs j JOIN nesting_checks c ON c.job_id=j.id
+        WHERE j.batch_id=? AND json_array_length(c.packed)>0 LIMIT 1
+    """, (batch_id,)).fetchone()):
+        production_complete = not any(item["quantity"] for item in remaining_lines(lines, received))
 
     return {
         "batch_id": batch_id,
@@ -301,6 +313,7 @@ def get_batch_progress(db: sqlite3.Connection, batch_id: int | None) -> dict[str
         "latest_job": latest_job,
         "routing_plan_count": routing_plan_count,
         "dispatched_runs": dispatched_runs,
+        "production_complete": production_complete,
         "tasks": {
             **counts,
             "good_qty": good_qty,
@@ -320,10 +333,10 @@ def sync_work_orders_from_st(db: sqlite3.Connection) -> None:
             continue
         tasks = progress["tasks"]
         new_status = row["status"]
-        if tasks["total"] > 0 and tasks["completed"] == tasks["total"]:
+        if progress["production_complete"]:
             if row["status"] in ("entered", "allocated", "issued", "in_progress"):
                 new_status = "qa"
-        elif progress["dispatched_runs"] > 0 or tasks["running"] > 0 or tasks["completed"] > 0:
+        elif tasks["total"] > tasks["pending"]:
             if row["status"] in ("entered", "allocated", "issued"):
                 new_status = "in_progress"
         if new_status != row["status"]:
@@ -472,6 +485,7 @@ class QualityRecordCreate(BaseModel):
 
 
 class MachineUpdatePayload(BaseModel):
+    version: int | None = Field(default=None, ge=0)
     model: str = ""
     parameters: dict[str, float] = Field(default_factory=dict)
     options: list[str] = Field(default_factory=list)
@@ -988,8 +1002,7 @@ def patch_work_order(wo_id: int, payload: WorkOrderPatch):
             is_foam = bool(prod and prod["foam_material"])
             if is_foam and payload.status in ("qa", "complete") and not payload.force_skip_foam:
                 progress = get_batch_progress(db, row["batch_id"]) if row["batch_id"] else None
-                tasks = progress["tasks"] if progress else {"total": 0, "completed": 0}
-                if not progress or tasks["total"] == 0 or tasks["completed"] < tasks["total"]:
+                if not progress or not progress["production_complete"]:
                     raise HTTPException(
                         409,
                         "海绵工单尚未完成全部切割生产任务，请先完成 3D 排料、工序派发和生产报工（或在应急时选择强制跳过校验）",
@@ -1125,9 +1138,6 @@ def list_quality():
                 defect = max(0, planned - actual)
                 st_good += actual
                 st_defect += defect
-            elif er["status"] == "failed":
-                defect = 1
-                st_defect += 1
             elif er["status"] == "completed" and actual:
                 st_good += int(actual)
 
@@ -1362,9 +1372,13 @@ def machine_models():
 def list_machines():
     with database() as db:
         ensure_mes_schema(db)
+        if not db.in_transaction:
+            db.execute("BEGIN")
         rows = db.execute("SELECT * FROM mes_machines ORDER BY code").fetchall()
         bound = assignments(db)
-        return [{**machine_record(r), "station_code": bound[r["code"]][2]["code"] if r["code"] in bound else ""}
+        machines = machine_states(db)
+        return [{**machine_record(r), "version": machines[r["code"]]["version"],
+                 "station_code": bound[r["code"]][2]["code"] if r["code"] in bound else ""}
                 for r in rows]
 
 
@@ -1393,24 +1407,25 @@ def create_machine(payload: MachinePayload):
 def update_machine(code: str, payload: MachineUpdatePayload):
     with database() as db:
         ensure_mes_schema(db)
-        db.execute("BEGIN IMMEDIATE")
+        if not db.in_transaction:
+            db.execute("BEGIN IMMEDIATE")
         binding = assignments(db).get(code)
         if binding:
             _, line_code, station = binding
             if (line_code != payload.line_code or station["kind"] != payload.station_kind
                     or station.get("model", "") != payload.model):
                 raise HTTPException(409, "设备已绑定工位，请先在产线拓扑解除绑定")
-        if not db.execute("SELECT 1 FROM mes_machines WHERE code = ?", (code,)).fetchone():
-            raise HTTPException(404, f"找不到设备 {code}")
+        change_machine(db, code, payload.status, "设备台账", payload.note.strip() or "台账变更",
+                       payload.version, ledger=True)
         db.execute(
             """UPDATE mes_machines
-               SET name = ?, station_kind = ?, line_code = ?, status = ?, last_maintenance = ?, note = ?, updated_at = ?, settings = ?
+               SET name = ?, station_kind = ?, line_code = ?, last_maintenance = ?, note = ?, updated_at = ?, settings = ?
                WHERE code = ?""",
             (payload.name.strip(), payload.station_kind.strip(), payload.line_code.strip(),
-             payload.status, payload.last_maintenance.strip(), payload.note.strip(), _now_str(), settings(payload), code),
+             payload.last_maintenance.strip(), payload.note.strip(), _now_str(), settings(payload), code),
         )
         row = db.execute("SELECT * FROM mes_machines WHERE code = ?", (code,)).fetchone()
-        return machine_record(row)
+        return {**machine_record(row), "version": machine_states(db)[code]["version"]}
 
 
 @router.delete("/machines/{code:path}", status_code=204)
@@ -1473,7 +1488,10 @@ OFFCUT_KINDS = {"tail": "长度尾料", "top": "顶部余料", "side": "宽度�
 
 
 def ensure_offcut_schema(db: sqlite3.Connection) -> None:
-    db.executescript(OFFCUT_SCHEMA)
+    # executescript 会提前提交末工序的任务、设备及零件回执。
+    for statement in OFFCUT_SCHEMA.split(";"):
+        if statement.strip():
+            db.execute(statement)
     if db.execute("SELECT COUNT(*) FROM mes_offcuts").fetchone()[0] == 0:
         seed_demo_offcuts(db)
 
@@ -1700,7 +1718,7 @@ def collect_offcuts_for_job(db, job_id, foam_index=None, run_id=None, min_dim=15
 
 def offcuts_for_run(db, run_id):
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mes_offcuts'").fetchone():
-        return []
+        return [], False
     rows = [dict(row) for row in db.execute("SELECT * FROM mes_offcuts WHERE source_run_id=? ORDER BY id", (run_id,))]
     collected = db.execute(
         "SELECT 1 FROM mes_offcut_collections WHERE run_id=? LIMIT 1", (run_id,)

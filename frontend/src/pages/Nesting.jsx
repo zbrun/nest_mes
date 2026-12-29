@@ -216,7 +216,7 @@ export function Nesting({ active, go, handoff }) {
           {job.checked_at ? '已核对' : '核对'}
         </ActionButton>}
       {job?.checked_at && job.id === selectedJob && <ActionButton type="button" onClick={() => go('routing', {
-        batchId: job.batch_id, jobId: job.id, foamIndex: 0,
+        batchId: job.batch_id, jobId: job.id, foamIndex: 0, lineView: true,
       })}>编排工序</ActionButton>}
       </div>
       {!selectedJob && <Empty description="暂无排料任务" />}

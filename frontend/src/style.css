@@ -15,16 +15,18 @@ h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
 .workspace {
-  --page-gutter: clamp(12px, 1.5vw, 24px);
+  --page-gutter: 6px;
   --header-height: 60px;
   --rail: 184px;
   display: grid;
   grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
 }
 .sidebar {
+  grid-row: 1 / -1;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -73,6 +75,20 @@ h1, h2, h3, p { margin: 0; }
 .workspace[data-compact='true'] .sidebar span { display: none; }
 .workspace[data-compact='true'] .sidebar :is(.brand, button) { justify-content: center; padding: 0; }
 .module-area { overflow: auto; min-width: 0; min-height: 0; scroll-padding-top: var(--header-height); }
+.viewport-slot { height: 100%; }
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px var(--page-gutter) calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.app-footer span + span { padding-left: 12px; border-left: 1px solid var(--line); }
 .report-section { padding: 0 var(--page-gutter) var(--page-gutter); }
 .section-header {
   display: flex;
@@ -84,8 +100,8 @@ h1, h2, h3, p { margin: 0; }
   align-items: center;
   gap: 8px;
   min-height: var(--header-height);
-  margin: 0 calc(-1 * var(--page-gutter)) 16px;
-  padding: 10px var(--page-gutter);
+  margin: 0 calc(-1 * var(--page-gutter)) var(--page-gutter);
+  padding: 10px calc(var(--page-gutter) + 12px);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
@@ -110,9 +126,9 @@ h1, h2, h3, p { margin: 0; }
   .nesting-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .workspace, .workspace[data-compact='true'] { --rail: 50px; --page-gutter: 8px; }
+  .workspace, .workspace[data-compact='true'] { --rail: 50px; --page-gutter: 4px; }
   .navigation, .sidebar-tools { padding-inline: 4px; }
-  .section-header { margin-bottom: 8px; }
+  .section-header { padding-inline: 8px; }
   .section-header h1.arco-typography { font-size: 18px; }
 }
 

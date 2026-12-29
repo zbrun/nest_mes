@@ -32,7 +32,7 @@ def foam_progress(db):
     """):
         routes[row["job_id"], row["idx"]] = row
     current = {}
-    for task in db.execute("SELECT id, run_id, action, status FROM production_tasks WHERE status!='completed' ORDER BY sequence"):
+    for task in db.execute("SELECT id, run_id, action, status, sequence FROM production_tasks WHERE status!='completed' ORDER BY sequence"):
         current.setdefault(task["run_id"], dict(task))
     progress = {}
     for row in db.execute("""
@@ -168,7 +168,7 @@ def list_orders():
         stage = "未排产"
         if all_completed:
             stage = "生产完成"
-        elif any(task["status"] == "running" for task in unfinished):
+        elif any(task["status"] != "pending" or task["sequence"] > 1 for task in unfinished):
             stage = "生产中"
         elif unfinished:
             stage = "等待生产"
