@@ -1,0 +1,137 @@
+[
+  {
+    "id": "GHL8",
+    "title": "高效水平轮廓裁切流水线",
+    "tool": "水平环刀",
+    "mode": "wave",
+    "detail": "长泡沿输送带进给，压架贴近泡块，水平环刀随轮廓升降。",
+    "path": "1-7-horizontal-cnc-contour-cutting-line.html",
+    "kind": "HC"
+  },
+  {
+    "id": "GHH8",
+    "title": "高效切片机",
+    "tool": "水平环刀",
+    "mode": "slice",
+    "detail": "双面刃水平环刀在端部换高，往返三刀切出四层等厚片材。",
+    "path": "1-10-foam-cutter-horizontal-blade-cnc-foam-slicing-machine.html",
+    "kind": "GHH"
+  },
+  {
+    "id": "GV6-GHH8",
+    "title": "数控泡绵切割流水线",
+    "tool": "切片 + 立切",
+    "mode": "line",
+    "detail": "按安装图的进料方向，先在 GHH8 水平切片，经过渡平台送到 GV6 裁出平面轮廓。",
+    "path": "1-11-foam-cutter-cnc-foam-cutting-line.html",
+    "kind": "LINE"
+  },
+  {
+    "id": "GV8",
+    "title": "高效垂直轮廓裁切机",
+    "tool": "垂直环刀",
+    "mode": "vertical",
+    "detail": "泡块沿纵向进给，立刀在横梁上左右移动，沿弧线贯穿泡块。",
+    "path": "1-9-foam-cutter-vertical-continuous-blade-cnc-contour-cutting-machine.html",
+    "kind": "VC"
+  },
+  {
+    "id": "GV6",
+    "title": "高效垂直轮廓裁切机",
+    "tool": "垂直环刀",
+    "mode": "vertical",
+    "detail": "环形立刀与输送带联动，从泡块顶面沿曲线切出两件。",
+    "path": "1-4-vertical-cnc-contour-cutting-machine.html",
+    "kind": "CK"
+  },
+  {
+    "id": "V6",
+    "title": "数控垂直轮廓切割机",
+    "tool": "垂直振动刀",
+    "mode": "vertical",
+    "detail": "竖直刀片上下振动，刀座横移，随片材进给切出波形边缘。",
+    "path": "1-3-vertical-cnc-contour-cutting-machine.html",
+    "kind": "VC"
+  },
+  {
+    "id": "HV6",
+    "title": "水平垂直两用轮廓切割机",
+    "tool": "横立双刀",
+    "mode": "dual",
+    "detail": "本例先用立刀裁出平面轮廓，再用横刀沿高度方向分层。",
+    "path": "1-5-cnc-contour-cutting-machine.html",
+    "kind": "HV"
+  },
+  {
+    "id": "GH5",
+    "title": "高效水平轮廓裁切机",
+    "tool": "回转台 · 环刀",
+    "mode": "turn",
+    "detail": "工作台自动回转 90°，压架下降，水平环刀随工作台进给切出弧面。",
+    "path": "1-6-horizontal-cnc-contour-cutting-machine.html",
+    "kind": "HC"
+  },
+  {
+    "id": "H7S",
+    "title": "精密水平轮廓切割机",
+    "tool": "回转台 · 振动刀",
+    "mode": "turn",
+    "detail": "输送带式工作台自动回转 90°，刀架升降切出连续斜面。",
+    "path": "1-8-foam-cutter-horizontal-blade-cnc-contour-cutting-machine.html",
+    "kind": "VK"
+  },
+  {
+    "id": "H6S",
+    "title": "数控水平轮廓切割机",
+    "tool": "水平振动刀",
+    "mode": "wave",
+    "detail": "加长输送带送入泡块，水平振动刀沿高度方向切出起伏轮廓。",
+    "path": "1-1-horizontal-cnc-contour-cutting-machine.html",
+    "kind": "VK"
+  },
+  {
+    "id": "H5S",
+    "title": "数控水平轮廓切割机",
+    "tool": "手动回转 · 振动刀",
+    "mode": "turn",
+    "detail": "先模拟手动回转工作台 90°，再由工作台进给、横刀升降切割。",
+    "path": "1-2-horizontal-cnc-contour-cutting-machine.html",
+    "kind": "VK"
+  },
+  {
+    "id": "LHV4",
+    "title": "数控异形线刀切割机",
+    "tool": "输送带 · 线刀",
+    "mode": "wave",
+    "detail": "按产品页附图示意水平线刀，输送带与线刀升降配合，切出弯曲截面。",
+    "path": "2-1-lhv4-cnc-horizontal-hot-wire-foam-cutting-machine.html",
+    "kind": "WIRE"
+  },
+  {
+    "id": "LH5",
+    "title": "数控异形线刀切割机",
+    "tool": "回转台 · 线刀",
+    "mode": "turn",
+    "detail": "工作台回转定位后进给，环形线刀沿高度变化切出异形轮廓。",
+    "path": "2-2-lh5-cnc-horizontal-hot-wire-foam-cutting-machine.html",
+    "kind": "WIRE"
+  },
+  {
+    "id": "AGV",
+    "title": "海绵抱夹机器人",
+    "tool": "物料搬运",
+    "mode": "equipment",
+    "detail": "双侧夹抱海绵，额定负载 500 kg。",
+    "path": "3-2-automation-components.html",
+    "kind": "AGV"
+  },
+  {
+    "id": "STORE",
+    "title": "智能仓储流水线",
+    "tool": "仓储与输送",
+    "mode": "equipment",
+    "detail": "长泡存储、断泡、短泡仓储和输送工位的布局示意。",
+    "path": "3-intelligent-workshop-and-warehouse-system.html",
+    "kind": "WCS"
+  }
+]

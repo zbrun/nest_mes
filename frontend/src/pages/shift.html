@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>生产执行 · 岗位演练</title>
+<style>
+:root{--bg:#f3f5f8;--paper:#fff;--ink:#172a40;--sub:#617285;--line:#dfe6ec;--blue:#155eae;--primary:#175fba;--sky:#edf5ff;--soft:#f6f8fb;--green:#087760;--mint:#e8f7f1;--red:#b8392d;--rose:#fff0eb;--gold:#985908;--honey:#fff4dc;color-scheme:light}
+:root.dark{--bg:#12161d;--paper:#1b212b;--ink:#e5ebf4;--sub:#aabacc;--line:#343e4d;--blue:#8fbdf7;--primary:#235ea8;--sky:#203853;--soft:#222b36;--green:#67d9bd;--mint:#183833;--red:#ff998f;--rose:#402924;--gold:#ffca76;--honey:#3a3020;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,ul,ol,dd,dl{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,select,input,textarea{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:100%}button,select{cursor:pointer}button{font-weight:540;transition:background-color .15s,border-color .15s}button:hover{background:var(--soft);border-color:var(--sub)}button:disabled{cursor:default;opacity:.5}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #67a7ef;outline-offset:2px}a,button{-webkit-tap-highlight-color:transparent}
+button svg,.ico{width:17px;height:17px;vertical-align:-3px;flex-shrink:0}
+.link,.text,.nav button,.person,.rowbtn{background:none;border:0;border-radius:0;padding:0;text-align:left}
+.link,.text{color:var(--blue);font-weight:550}.link:hover,.text:hover{background:none;text-decoration:underline}
+.text{color:var(--sub)}.primary{color:#fff;background:var(--primary);border-color:var(--primary);font-weight:600}.primary:hover{background:#134884;border-color:#134884}.risk{color:var(--red)}.risk:hover{background:var(--rose);border-color:var(--red)}
+.flex,.split,.btns,.brand,.top,.nav,.tools,.tags,.current,.info,.next,.ava,.tabs{display:flex;align-items:center;gap:10px}
+.split,.top{justify-content:space-between}.btns,.tags,.tools,.split{flex-wrap:wrap}.btns button,.tools button,.current{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+h1{font-size:24px;line-height:1.4;letter-spacing:.3px}h2{font-size:17px;line-height:1.4}h3{font-size:15px}
+small,.small{font-size:12px}small,.muted,.small{color:var(--sub)}.mid{font-size:13px}.mono,time{font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-variant-numeric:tabular-nums;letter-spacing:-.18px}
+.wrap{width:min(1410px,95%);margin:0 auto}
+header{background:var(--paper);border-bottom:1px solid var(--line)}.top{min-height:62px;gap:24px}.brand{font-size:17px;font-weight:730;white-space:nowrap}.mark{width:29px;height:31px}.nav{gap:24px;align-self:stretch}.nav button{position:relative;color:var(--sub);font-weight:550;font-size:15px;white-space:nowrap}.nav button:hover{background:transparent;color:var(--blue)}.nav button.on{color:var(--blue);font-weight:650}.nav button.on:after{content:'';position:absolute;height:3px;bottom:0;left:0;right:0;background:var(--primary);border-radius:3px 3px 0 0}
+.tools{margin-left:auto;gap:14px}.tools .text{font-size:13px}.tools .time{display:flex;gap:7px;align-items:center;color:var(--sub);font-size:13px}.time time{font-size:15px;font-weight:600;color:var(--ink)}.tools button{padding:6px 10px;font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:5px;color:var(--sub);background:var(--soft);font-size:12px;font-weight:550;line-height:22px;border-radius:5px;padding:1px 8px;white-space:nowrap}
+.badge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.blue{color:var(--blue);background:var(--sky)}.green{color:var(--green);background:var(--mint)}.red{color:var(--red);background:var(--rose)}.gold{color:var(--gold);background:var(--honey)}
+main{padding:21px 0 14px}.heading{margin-bottom:16px}.heading .muted{margin-top:4px}.heading .flex{gap:12px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pad{padding:19px 21px}.summary{display:grid;grid-template-columns:1.8fr repeat(3,1fr) 1.12fr;align-items:center;padding:17px 22px;gap:16px}
+.summary>div+div{border-left:1px solid var(--line);padding-left:22px}
+.summary .label{color:var(--sub);font-size:13px;margin-bottom:5px}.summary .big{font-size:21px;font-weight:670;line-height:1.4}.summary .big small{font-weight:480;font-size:13px;margin-left:4px}.summary .name{font-size:17px;font-weight:640}.summary .label .mono{font-size:14px;color:var(--ink);font-weight:600}.summary .progress{display:block;height:5px;background:var(--line);border-radius:5px;margin:6px 0 2px;overflow:hidden}.progress i{height:100%;display:block;background:var(--green)}
+.cols{display:grid;grid-template-columns:minmax(0,1.77fr) minmax(345px,1fr);gap:14px;align-items:start}.sectionHead{padding:16px 19px 14px}.tabs{gap:17px}.tabs button{font-size:13px;font-weight:450;color:var(--sub);background:none;border:0;padding:2px}.tabs button.on{color:var(--blue);font-weight:670}
+table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:11px 8px;white-space:nowrap;border-bottom:1px solid var(--line);font-weight:450}th{background:var(--soft);color:var(--sub);font-size:13px;padding-block:9px}th:first-child,td:first-child{padding-left:19px}td:last-child,th:last-child{padding-right:19px;text-align:right}tr:last-child td{border:0}
+td .link{font-size:14px}td .mono{font-size:13px;color:var(--sub)}td .rowbtn{display:inline-flex;align-items:center;gap:7px}tbody tr[data-a]{cursor:pointer}tbody tr:hover,tbody tr.selected{background:var(--soft)}tbody tr.selected{box-shadow:inset 3px 0 0 var(--primary);background:var(--sky)}.rowbtn:hover{background:transparent;color:var(--blue)}
+.tableFoot{display:flex;justify-content:space-between;align-items:center;padding:11px 19px;color:var(--sub);border-top:1px solid var(--line);font-size:13px}.asideHead{margin-bottom:15px}.asideHead .muted{font-size:13px}.actTitle{font-size:20px;line-height:1.45;font-weight:670;margin-bottom:7px}.helper{color:var(--sub);line-height:1.7}.note{background:var(--soft);border-radius:7px;padding:12px 14px;margin:14px 0}.note.blue{background:var(--sky)}.note.red{background:var(--rose)}.note.gold{background:var(--honey)}.note p+p{margin-top:6px}.note h3{margin-bottom:5px}.note small{display:block;margin-top:6px}
+.next{margin-top:16px;border-top:1px solid var(--line);padding-top:13px;justify-content:space-between;color:var(--sub);font-size:13px}.actions{margin:14px 0 0;gap:8px}.actions .primary{flex:1}.actions button{min-height:40px}
+.ava{width:35px;height:35px;justify-content:center;background:var(--sky);font-weight:670;border-radius:50%;color:var(--blue);flex:none}.ava.a1{color:var(--green);background:var(--mint)}.ava.a2{color:var(--gold);background:var(--honey)}.ava.a3{color:#7657ac;background:#f1edff}
+.crew{display:grid;grid-template-columns:245px minmax(0,1fr);gap:16px;align-items:start}
+.roster{padding:8px}.person{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border-radius:6px}.person strong,.person small{display:block}.person strong{font-size:14px}.person.on{background:var(--sky);color:var(--blue)}.person .badge{margin-left:auto;font-size:11px}.idBar{padding:17px 20px;background:var(--paper);border-bottom:1px solid var(--line)}.idBar .ava{width:42px;height:42px;font-size:18px}.idBar .muted{margin-top:3px}.work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);gap:16px;align-items:start;margin-top:15px}.stack{display:grid;gap:15px;min-width:0}
+.fact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.fact:last-child{border:0;padding-bottom:0}.fact span:first-child{color:var(--sub)}.fact b{text-align:right;font-weight:580}
+.formrow{display:grid;gap:6px;margin:13px 0;font-size:14px}.formrow input,.formrow select{min-width:0;width:100%;padding:9px 10px}.formrow small{line-height:1.5}.formrow:has(input:invalid){color:var(--red)}
+.history{list-style:none;padding:0}.history li{padding:13px 0;display:grid;grid-template-columns:65px 100px 1fr;gap:12px;border-bottom:1px solid var(--line)}.history li:last-child{border:0}.history b{font-weight:600}.history time{color:var(--sub)}.history .muted{font-size:13px;display:block;margin-top:3px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);width:min(475px,94vw);padding:22px;box-shadow:0 18px 68px #0c233a26;max-height:91dvh}dialog::backdrop{background:#0d203c5e}dialog .close{padding:4px;border:0;background:none;line-height:1}dialog p{margin:10px 0}dialog .btns{justify-content:flex-end;margin-top:18px}.scenario{display:block;width:100%;text-align:left;margin-top:9px;padding:12px}.scenario small{display:block;font-weight:400;margin-top:3px}.scenario:hover{border-color:var(--blue);background:var(--sky)}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#142b42;color:#fff;box-shadow:0 5px 22px #142b4220;border-radius:8px;max-width:90%;width:max-content;z-index:4;padding:10px 18px;pointer-events:none}#toast:empty{display:none}
+footer{font-size:12px;color:var(--sub);padding:15px 0 8px}.compact-only{display:none}.dangerText{color:var(--red)}.okText{color:var(--green)}
+@media(max-width:1200px){.wrap{width:96%}.summary>div+div{padding-left:16px}.summary{gap:12px;padding:15px}.pad{padding:16px}.crew{grid-template-columns:206px minmax(0,1fr)}.work{grid-template-columns:minmax(0,1.25fr) minmax(245px,1fr)}.cols{grid-template-columns:minmax(0,1.8fr) minmax(327px,1fr)}.sectionHead{padding:14px}.top{gap:17px}.nav{gap:18px}.tools{gap:9px}.wide{display:none}}
+@media(max-width:990px){.summary{grid-template-columns:1.75fr repeat(3,1fr)}.summary>div:last-child{display:none}.cols,.work{grid-template-columns:1fr}.cols>aside{grid-row:1}.tools .time span,.tools .wide,.brandText{display:none}.crew{grid-template-columns:195px minmax(0,1fr)}.summary .name{font-size:16px}.idBar .helper{width:100%;font-size:13px}.top{gap:18px}.crew .tablebox th:nth-child(3),.crew .tablebox td:nth-child(3){display:none}}
+@media(max-width:720px){.wrap{width:94%}.top{flex-wrap:wrap;padding-top:9px;gap:4px 10px}.top .nav{order:3;width:100%;justify-content:space-around;gap:8px}.nav button{padding:10px 0;font-size:14px}.tools .time span{display:inline}.brandText{display:inline}.mark{width:23px}.brand{font-size:15px;gap:7px}main{padding:14px 0}.heading{margin-bottom:12px;gap:8px}h1{font-size:20px}h2{font-size:16px}.heading .muted{font-size:13px}.summary{grid-template-columns:1fr 1fr 1fr;gap:10px}.summary>div:first-child{grid-column:1/-1;border:0;padding:0;display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}.summary>div:nth-child(2){border:0;padding-left:0}.summary .label{margin:0;font-size:12px}.summary .big{font-size:18px}.summary .name{font-size:14px}.summary>div+div{padding-left:10px}.summary .label .mono{font-size:13px}.cols{gap:10px}.tools button{font-size:12px;padding:6px}.crew{grid-template-columns:1fr;gap:10px}.roster{display:none}.compact-only{display:block}.compact-only select{width:100%}.work,.stack{gap:10px}.work{margin-top:10px}.pad{padding:15px}.history li{grid-template-columns:42px 48px 1fr;gap:10px;font-size:13px}.history li time{font-size:12px}.actions button{font-size:13px}.actTitle{font-size:18px}.heading button{padding:7px 10px;font-size:13px}.tablebox{overflow-x:auto}.tablebox th:nth-child(3),.tablebox td:nth-child(3){display:none}td,th{padding:10px 6px;font-size:13px}td:first-child,th:first-child{padding-left:12px}td:last-child,th:last-child{padding-right:12px}.sectionHead{padding:13px}.tabs{gap:11px}.badge{font-size:11px}.tablebox td .link{font-size:13px}.rowbtn{font-size:13px}.tableFoot{padding:10px 12px}.idBar{padding:14px}.idBar .btns{width:100%}.tools .time{font-size:12px}.tools .time time{font-size:14px}}
+@media(max-width:390px){.brandText,.tools .time span,.rowbtn .mono{display:none}}
+
+.panel,button,select,input,.note{border-radius:4px}
+.badge{border-radius:3px;background:transparent;padding:0;font-size:13px}
+.top{min-height:54px}.nav button{border-radius:0}
+.wrap{max-width:1490px}.heading{margin-bottom:12px}
+h1{font-size:21px}.heading .btns{gap:8px}
+.summary{padding:12px 19px;grid-template-columns:1.85fr repeat(3,1fr) 1.05fr}
+.summary .name{font-size:15px}.summary .big{font-size:19px}
+.dispatch{margin-top:13px;grid-template-columns:minmax(0,1.85fr) minmax(345px,1fr);gap:13px}
+.sheet .sectionHead{padding:15px 18px}
+.sheet tr:hover{background:var(--soft)}
+.sheet tr.selected{background:var(--sky)}
+.sheet td,.sheet th{padding-block:11px}
+.sheet .tablebox{border:0;border-top:1px solid var(--line)}
+.sheet .tablebox .sectionHead{display:none}
+.stationNum{display:inline-block;color:var(--sub);width:32px;font:13px Consolas,monospace}
+.sheet td time{color:var(--sub);font-size:13px}
+.deviceHead{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:52px}.deviceHead h2{margin-bottom:4px}
+.photoBtn{padding:0;border:0;line-height:0;background:white;border-radius:3px}
+.thumb,.sidePhoto,.bigPhoto{display:block;object-fit:contain;background:white}
+.thumb{width:83px;height:50px}.sidePhoto{height:86px;width:133px}.bigPhoto{width:100%;max-height:228px;margin-block:10px}
+.deviceTable td{padding-block:6px}.deviceTable td:nth-child(2){font-weight:650}
+.opList{margin:12px 0 16px;border-top:1px solid var(--line)}
+.op{display:grid;width:100%;grid-template-columns:50px 1fr 47px 61px;gap:6px;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:9px 5px;font-size:13px;font-weight:450}
+.op .badge{justify-self:end;font-size:12px}.op.on{background:var(--sky);color:var(--blue)}.op time{font-size:12px}
+.dispatch .actTitle{font-size:17px}.dispatch .asideHead{margin-bottom:9px}.dispatch .helper{line-height:1.6}
+.dispatch .note{padding:8px 11px;font-size:13px;margin:10px 0}.dispatch .next{margin-top:12px;padding-top:11px}.dispatch .btns.actions{margin-top:10px}.dispatch .actions button{min-height:36px}
+.sheet td .rowbtn{font-weight:500}.sheet .rowbtn b{font-weight:580}
+.sheet .tableFoot{padding-block:11px}.sheet .tableFoot .link{font-size:13px}
+.sheet .badge{padding:0}.brand{gap:7px}.mark{width:24px}
+@media(max-width:1150px){.dispatch{grid-template-columns:minmax(0,1.85fr) minmax(314px,1fr)}.sheet td,.sheet th{font-size:13px;padding-inline:7px}.sheet td:first-child,.sheet th:first-child{padding-left:13px}.sheet td:last-child,.sheet th:last-child{padding-right:13px}.sheet .rowbtn{gap:2px}.stationNum{width:28px}.sheet td time{font-size:12px}.sidePhoto{width:108px;height:73px}.summary .name span{display:block}.top{gap:13px}.nav{gap:14px}.nav button{font-size:14px}.tools{gap:10px}}
+@media(max-width:990px){.dispatch{grid-template-columns:1fr}.dispatch>aside{grid-row:auto}.summary{grid-template-columns:1.7fr repeat(3,1fr)}.sheet td,.sheet th{padding-block:9px}.tools .time span,.brandText{display:none}.sheet{overflow:auto}.deviceTable td:nth-child(3),.deviceTable th:nth-child(3){display:none}}
+@media(max-width:720px){.summary{grid-template-columns:repeat(3,1fr);padding:11px 13px}.summary .name span{display:inline}.sheet td:nth-child(3),.sheet th:nth-child(3){display:none}.sheet .stationNum{display:none}.sheet td,.sheet th{padding:9px 4px;font-size:12px}.sheet td:first-child,.sheet th:first-child{padding-left:8px}.sheet td:last-child,.sheet th:last-child{padding-right:8px}.sheet td .link,.sheet td .badge{font-size:12px}.sheet .sectionHead{padding:11px 9px}.sheet .sectionHead .muted{display:none}.deviceTable td,.deviceTable th{padding:6px 4px;font-size:12px}.deviceTable .thumb{width:55px;height:42px}.deviceTable tr>:nth-child(4){display:none}.heading h1{font-size:17px}.heading .muted{display:none}.tools .time span,.brandText{display:inline}.top .nav{gap:8px}.nav button{font-size:13px}.heading .btns button{padding:6px 8px}.dispatch .pad{padding:12px}.dispatch .tableFoot{font-size:12px;padding:10px}.sheet .rowbtn{font-size:12px}.summary .name{font-size:14px}.summary .name .muted{font-size:12px}}
+
+
+/* The map follows the material flow, with processing on the top row and finishing below. */
+.flowLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(312px,30%);gap:12px;align-items:start;margin-top:12px}
+.flowLayout>div,.flowList{min-width:0}
+.graphTitle{padding:13px 16px;border-bottom:1px solid var(--line);gap:7px}
+.graphTitle h2{font-size:16px}.graphTitle .link{font-size:13px}
+.plant{--space:clamp(17px,2.1vw,33px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:34px var(--space);padding:23px 18px;position:relative;background:radial-gradient(var(--line) .85px,transparent .85px) 0 0/15px 15px,var(--soft)}
+.plant .cell{position:relative;min-width:0;display:grid}
+.node{padding:8px 7px 7px;text-align:left;display:grid;grid-template-rows:auto 69px auto auto;gap:4px;border:1px solid #bfcddb;background:var(--paper);border-radius:4px;font-size:13px;width:100%}
+.node:hover{background:var(--paper);border-color:var(--blue)}
+.node .split{gap:4px;flex-wrap:nowrap}.node .split small{font-size:11px}
+.node .split b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node .split .badge{font-size:11px;gap:3px}
+.node img,.node svg.art,.node .art svg{height:100%;width:100%;max-height:69px;object-fit:contain;display:block}
+.node .art{display:block;min-width:0;min-height:0;align-content:center}
+.dark .node .art:has(img){background:#fff;border-radius:2px}
+.node .nodeTask{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--sub);font-size:12px}
+.node.picked{border-color:var(--blue);box-shadow:inset 0 0 0 1.25px var(--blue)}
+.node.running{border-top:3px solid var(--primary);padding-top:6px}.node.faulted{border-color:var(--red);background:var(--rose)}
+.node.related{border-color:var(--blue);border-style:dashed;background:var(--sky)}
+.belt{position:absolute;color:#95a7b9;top:49%;left:100%;width:var(--space);height:9px;display:flex;align-items:center;pointer-events:none}
+.belt:before{content:"";height:2px;width:100%;background:currentColor}
+.belt:after{content:"";position:absolute;right:2px;border-left:6px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.belt.left{left:auto;right:100%;transform:rotate(180deg)}.belt.down{top:calc(100% + 12px);left:calc(50% - 17px);width:34px;transform:rotate(90deg)}
+.belt.lit{color:var(--blue)}.belt.lit:before{height:4px}.belt.finished{color:var(--green)}
+.flowList .steps{max-height:566px;overflow:auto;scrollbar-width:thin}
+.steps .op{grid-template-columns:44px minmax(0,1fr) 42px 58px;padding:10px 12px;gap:6px}
+.steps .op time{color:var(--sub)}.steps .op b{display:block;font-weight:570}.steps .op small{display:block;font-size:11px;color:var(--sub)}.steps .op.on{box-shadow:inset 3px 0 0 var(--primary)}
+.flowActions{padding:15px 17px;border-top:1px solid var(--line)}
+.flowActions .split h2{font-size:16px}.flowActions .helper{margin:8px 0;font-size:14px}
+.flowActions .btns{gap:7px}.flowActions button{font-size:13px}
+.flowActions .next{margin-top:12px;padding-top:12px;gap:8px;flex-wrap:wrap}.flowActions .next button{font-size:13px}
+.flowActions .next .link{font-weight:500}
+.flowActions .badge{font-size:12px}
+.flowList .empty{padding:14px}
+.graphTitle .muted{font-size:12px}.graphTitle .flex{flex-wrap:wrap;gap:8px}
+.flowHeader .flex{gap:10px}.flowHeader .flex small{font-weight:500}.flowHeader select{font-size:13px;padding:7px 10px}
+@media(min-width:1500px){.node{grid-template-rows:auto 86px auto auto;padding-inline:11px}.node .art img,.node .art svg{max-height:86px}.plant{padding:27px 20px}.flowList .steps{max-height:606px}}
+@media(max-width:1170px){.flowLayout{grid-template-columns:minmax(0,1fr) 295px}.plant{--space:17px;padding:17px 12px}.node{padding-inline:5px;font-size:12px;grid-template-rows:auto 55px auto auto}.node .split .badge{font-size:11px}.node .split .badge:before{display:none}.node .split b{font-size:12px}.steps .op{padding:9px 8px}.flowActions{padding:14px}.node .art img,.node .art svg{max-height:55px}.flowList .steps{max-height:543px}}
+@media(max-width:990px){.flowLayout{grid-template-columns:1fr}.flowList .steps{max-height:340px}.node{grid-template-rows:auto 63px auto auto;padding-inline:8px}.node .art img,.node .art svg{max-height:63px}.plant{--space:24px}.node .split .badge:before{display:block}.flowActions .btns{flex-wrap:wrap}}
+@media(max-width:720px){.flowLayout{gap:10px}.plant{--space:13px;gap:22px var(--space);padding:12px 7px}.node{grid-template-rows:auto 44px auto;padding:5px 2px;gap:2px}.node .split b{font-size:11px;text-align:center}.node .split,.node .split:last-child{justify-content:center;flex-wrap:wrap;gap:0;font-size:11px}.node .split small,.node .nodeTask,.node .split .badge{display:none}.node .art img,.node .art svg{max-height:44px}.node.running{padding-top:3px}.node .split:last-child{font-size:11px}.node.picked{background:var(--sky)}.belt.down{width:22px;left:calc(50% - 11px);top:calc(100% + 6px)}.belt:after{border-left-width:4px;border-top-width:3px;border-bottom-width:3px;right:1px}.flowActions{padding:12px}.flowActions .next{gap:5px;font-size:12px}.flowActions .next button{font-size:12px}.flowActions .split .btns{margin-top:4px}.flowHeader .flex small{display:none}.flowHeader .btns button{font-size:12px;padding:6px}.graphTitle{padding:10px 11px}.graphTitle h2{font-size:14px}.graphTitle .muted{display:none}.nav{overflow:auto}.nav button{font-size:13px}.top .nav{gap:4px;justify-content:space-between}}
+
+</style>
+</head>
+<body>
+<header><div id="top" class="wrap top"></div></header>
+<main class="wrap" id="app"></main>
+<dialog id="modal" aria-labelledby="dlgTitle"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+(() => {
+// 只读样例配置。现场操作全部留在当前页面，不连接生产库。
+const $ = id => document.getElementById(id);
+const stations = {
+  IN:['原泡出库','STORE','由仓管员核对原泡编码、材质和实测尺寸。'],
+  H1:['水平片切','GHH8','把原泡切成 10 层，按层号分好再交给立切。'],
+  V1:['立切分宽','GV6','核对进料方向，每层切成 2 件，机旁分宽。'],
+  T1:['翻转分料','人工工位','按图翻转，核对朝向和件数，避免混料。'],
+  S1:['分拣包装','人工分拣','分单清点，质检放行后才允许包装。'],
+  OUT:['成品入库','STORE','按包码、库位核收，只在这里登记合格产量。']
+};
+const people = {
+  PM:['赵明','生产经理','安排产线和备料，判断交期风险，决定补切，确认结单。'],
+  E01:['林岚','班组长','确认到岗和分工，处理临时换人，跟进设备停机。'],
+  E11:['王凯','排料工艺员','核对图纸、层数、刀位和可加工的机型，交付排料方案。'],
+  E02:['何川','仓管员','核料出库，交给片切工，最后按包码验收入库。'],
+  E03:['周宁','片切操作员','核对原泡和程序，片切分层，将片材交给立切工。'],
+  E04:['陈杰','立切操作员','核对朝向和首件，立切、分宽并交给辅工。'],
+  E05:['刘敏','辅工','接收半成品，按方向翻转，交给分拣员。'],
+  E06:['杨洁','分拣员','按单清点、送检，包装后移交仓库。'],
+  E07:['吴青','质检员','登记实际合格数量，隔离不合格件，复验补切件。'],
+  E08:['方圆','包装员','核实质检放行量，分包装箱并核对订单标签。'],
+  E09:['许工','维修员','接收报修、确认检修结果，把机台交还操作员。'],
+  E10:['孙悦','替班工','有 H1 片切和 V1 立切资格。班组长派工后接替原岗位。']
+};
+const operators={H1:['E03','E10'],V1:['E04','E10']};
+const plan=[
+ ['A01','确认订单与备料','', 'PM','07:40','核对 45D 海绵、加工路线和入库时间。','确认安排，交给工艺员'],
+ ['A02','核排料与刀位','', 'E11','07:45','一块料排 10 层，每层 2 件。核实 H1 片切、V1 立切的方向和刀位。','确认排图和加工顺序'],
+ ['A03','点名派工','', 'E01','07:55','对照到岗人员和设备分工。片切、立切可安排机动工顶班。','确认到岗，派发任务'],
+ ['T01','原泡出库','IN','E02','08:00','从 A-03 库位取出原泡 F-081，核对材质 45D、尺寸和标签。','核料出库'],
+ ['T02','AGV 送料','IN→H1','E02','08:05','核对 AGV 取料点 A-03，接收点为 GHH8 上料口。到位后交接原泡 F-081。','确认送达 H1'],
+ ['T03','片切上料','H1','E03','08:10','核对料号 F-081、进料方向和片切程序版本。','确认接料并上料'],
+ ['T04','水平片切','H1','E03','08:20','按排料图切出 10 层，每层厚 100 mm。确认首层厚度与层数后再分料。','完成片切'],
+ ['T05','分层清点','H1','E03','08:35','按层号分组，核对 10 层标识与叠放方向。','确认分层'],
+ ['T06','过渡台交接','H1→V1','E03','08:40','过渡台接收 10 层片材。确认 GV6 上料位空闲，再交给立切工。','确认送达 V1'],
+ ['T07','立切上料','V1','E04','08:45','检查来料层数及上料方向，核对 V1 工艺版本。','确认接料并上料'],
+ ['T08','立切','V1','E04','08:50','按图立切，首件宽度目标 750 mm。发现偏差先暂停。','完成立切'],
+ ['T09','机旁分宽','V1','E04','09:05','每层分为两件，清点 20 件并保留批次标记。','确认分宽完成'],
+ ['T10','送至翻转台','V1→T1','E04','09:10','将本单在制品交到翻转台，保持批次分隔。','确认送达 T1'],
+ ['T11','翻转复核','T1','E05','09:15','核对来料标签，按工艺图翻转并确认正反面。','确认朝向正确'],
+ ['T12','送至分拣','T1→S1','E05','09:20','将 20 件交到 S1，移交工件卡。','确认送达 S1'],
+ ['T13','按单分拣','S1','E06','09:25','按 SO-081 的规格和标识清点，待检件单独放置。','送交终检'],
+ ['Q01','成品终检','S1','E07','09:35','核对尺寸、外观和标签。未放行件单独隔离，通知经理处理。','提交检验结果'],
+ ['P01','包装贴标','S1','E08','09:45','只包装已放行件。每包 5 件，共 4 包，标签对应 SO-081。','确认包装 4 包'],
+ ['T14','移交成品','S1→OUT','E06','09:55','核对四个包码与放行数量，送至成品库。','移交仓管员'],
+ ['T15','成品入库','OUT','E02','10:00','核收包码 B081-01 至 04，登记合格品库位。只在此步计入成品。','入库 20 件'],
+ ['A04','核对交付','', 'PM','10:05','核对入库回执、订单数量和遗留异常。确认后关闭订单。','确认结单']
+];
+const minutes=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+const time=n=>[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
+const buildTask=([id,name,loc,owner,start,help,action],duration)=>({id,name,loc,owner,start,help,action,duration,station:loc.split('→')[0],done:false});
+let jobs,clock,tab,person,logs,hold,phase,inspected,isolate,received,filter,selected,roles,locationCode;
+const current=()=>jobs.find(j=>!j.done);
+const find=id=>jobs.find(t=>t.id===id);
+
+const production=t=>t.loc!=='' && !t.id.startsWith('R');
+const pName=id=>people[id][0];
+const isCut=t=>['T04','T08','B03','B04'].includes(t?.id);
+const activeOwner=()=>hold==='fault'||hold==='repair'?'E09':current()?.owner;
+const escapeHtml=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const log=(uid,desc,ref=current()?.id)=>logs.unshift({uid,desc,ref,when:time(clock)});
+function due(t) {
+  const prior=jobs[jobs.indexOf(t)-1];
+  const begin=prior?.ended ? minutes(prior.ended) : minutes(t.start);
+  return Math.max(begin,minutes(t.start))+t.duration+(t.downtime||0);
+}
+function until(){
+  if(received)return minutes(find('T15').ended);
+  const t=current();
+  return due(t)+jobs.slice(jobs.indexOf(t)+1).reduce((sum,j)=>sum+j.duration,0);
+}
+function init(scene='running'){
+  clearTimeout(toast.timer);$('toast').textContent='';
+  roles={H1:'E03',V1:'E04'};jobs=plan.map((v,i)=>buildTask(v,plan[i+1]?minutes(plan[i+1][4])-minutes(v[4]):0));
+  person='PM';logs=[];hold='';inspected=0;isolate=0;received=0;locationCode='';filter='all';phase='manager';tab='manager';
+  const start={new:'A01',running:'T04',fault:'T04',quality:'Q01',close:'T15'}[scene];
+  for(const j of jobs){
+    if(j.id===start)break;
+    j.done=true;j.ended=time(minutes(j.start)+j.duration);clock=minutes(j.ended);
+    if(j.id==='Q01')inspected=20;
+    log(j.owner,j.name+'完成'+(j.id==='Q01'?'，20 件合格':''),j.id);
+  }
+  clock=minutes(current().start)+(start==='T04'?5:0);selected=start;
+  if(start!=='A01')log(current().owner,'开始'+current().name);
+  if(scene==='fault')fault('设备报警，片切暂停');
+}
+function addMakeup(t,qty){
+  const changes=[
+   ['B01','安排补切','','PM', '隔离件不入库。预留的同材质余泡可补切本次缺口，确认补切数量和预计入库时间。','确认补切 '+qty+' 件',5],
+   ['B02','补领余泡','IN→H1','E02','核对预留余泡 REM-081 的材质、可用尺寸和补切单，送到 H1。','确认余泡已送达',5],
+   ['B03','补切片材','H1',roles.H1,'按补切单核对料号和厚度，完成后交 V1。','确认补切并交料',10],
+   ['B04','补切立切','V1',roles.V1,'按补切数量立切分宽，核对尺寸后送到翻转台。','完成补切立切',10],
+   ['B05','补件翻转','T1','E05','按原工艺核对朝向并翻转，交给分拣。','送至分拣',5],
+   ['B06','补件清点','S1','E06','补件单独贴标，送复检，不与隔离件混放。','提交复检',5],
+   ['Q02','补件复检','S1','E07','复验补切件尺寸和外观。全部合格才能包装。','复验合格 '+qty+' 件',5]
+  ];
+  let at=clock;
+  jobs.splice(jobs.indexOf(t)+1,0,...changes.map(([id,n,loc,o,h,a,d])=>{
+    const j=buildTask([id,n,loc,o,time(at),h,a],d);at+=d;return j;
+  }));
+  for(const j of jobs.slice(jobs.indexOf(find('Q02'))+1)){j.start=time(at);at+=j.duration}
+}
+function finish(){
+  const t=current();
+  if(!t||hold||person!==t.owner||(tab==='manager'&&t.owner!=='PM'))return;
+  const value=$('qty')?.value;
+  if($('qty')&&(!$('qty').reportValidity()||value===''))return;
+  if(t.id==='A01'&&!preflight())return;
+  if(t.id==='T15'&&inspected!==20)return;
+  if(t.id==='A04'&&received!==20)return;
+  clock=due(t);t.ended=time(clock);t.done=true;
+  let desc=t.name+'完成';
+  if(t.id==='A01')desc='安排 GV6-GHH8 和原泡 F-081，目标 10:30 前入库';
+  if(t.id==='A03')desc='确认到岗，片切交给'+pName(roles.H1)+'，立切交给'+pName(roles.V1);
+  if(t.id==='Q01'){
+    inspected=Number(value);isolate=20-inspected;
+    desc=`终检合格 ${inspected} 件`;
+    if(isolate){desc+=`，隔离 ${isolate} 件（${$('reason').value}），等待补切`;addMakeup(t,isolate)}
+  }
+  if(t.id==='Q02'){inspected+=isolate;desc=`补切的 ${isolate} 件复检合格，累计放行 20 件`}
+  if(t.id==='T15'){received=20;locationCode=$('bin').value;desc='实收 20 件，4 包入库至 '+locationCode}
+  if(value && t.id!=='Q01')desc+='，实点 '+value+($('qty').dataset.unit||'件');
+  log(t.owner,desc,t.id);
+  const next=current();selected=next?.id||t.id;
+  if(next&&next.owner!==person){
+    phase='handoff';toast('已完成，下一位是'+pName(next.owner));
+  }else{phase='working';toast(next?'已完成，继续'+next.name:'订单已完成，合格入库 20 件')}
+  if(!next){tab='manager';person='PM';filter='all'}
+  render(true);
+}
+function fault(reason){
+  if(hold||!isCut(current()))return;
+  current().pausedAt=clock;clock++;hold='fault';log(current().owner,current().station+' 报修，'+reason);
+}
+function handleHold(a){
+  const t=current();
+  if(!t||tab!=='staff')return;
+  if(a==='fault'&&t.owner===person&&!hold&&isCut(t))return modal('报修 '+t.station,
+    field('故障现象','problem',['设备报警','刀具异常','送料异常'])+'<p>暂停本工序，保留在制品，通知维修员许工。</p>',btn('report','提交报修','risk'));
+  if(a==='report'&&person===t.owner&&!hold&&isCut(t)){fault($('problem').value);closeModal()}
+  else if(a==='take'&&person==='E09'&&hold==='fault'){hold='repair';clock+=3;log(person,'接修 '+t.station+'，核查停机原因')}
+  else if(a==='fixed'&&person==='E09'&&hold==='repair'){hold='resume';clock+=12;log(person,'完成检修和试机，交回 '+t.station+'，等待操作员确认')}
+  else if(a==='pause'&&person===t.owner&&!hold&&isCut(t)){t.pausedAt=clock;hold='pause';clock++;log(person,'暂停加工，核对在制品')}
+  else if(a==='resume'&&person===t.owner&&['pause','resume'].includes(hold)){hold='';clock++;t.downtime=(t.downtime||0)+clock-t.pausedAt;log(person,'核对在制品及设备状态，确认复工')}
+  else return;
+  render(true);
+}
+function taskState(t){
+  if(t.done)return ['已完成','green'];
+  if(t!==current())return ['待前序',''];
+  if(hold)return [({fault:'待维修',repair:'维修中',resume:'待复工',pause:'暂停中'})[hold],'red'];
+  return t.loc?['进行中','blue']:['待确认','gold'];
+}
+function assign(){
+  const body=Object.keys(operators).map(s=>{
+    const work=jobs.filter(t=>!t.done&&t.station===s);
+    return work.length?field(s+' '+stations[s][0]+'　剩余 '+work.length+' 项','assign'+s,operators[s].map(id=>[id,pName(id)+'　'+people[id][1]]),roles[s]):'';
+  }).join('');
+  modal('调整机台分工',body?'<p class="muted">只列有相应操作资格的当班人员。已完成的任务保留原签名。</p>'+body+field('调整原因','why',['班前安排','临时替岗','交班','人员请假'])+'<p id="conflict" class="dangerText"></p>':'<p>本单片切和立切任务均已完成。</p>',body?btn('saveAssign','保存分工','primary'):'');
+}
+function saveAssign(){
+  const next={};
+  for(const s of Object.keys(operators))if($('assign'+s))next[s]=$('assign'+s).value;
+  const err=$('conflict');
+  if(next.H1&&next.H1===next.V1){err.textContent='本班同一人不能同时值守两台机，请保留一位原操作员。';return}
+  if(hold&&next[current().station]!==roles[current().station]){err.textContent='请先完成故障处理和复工确认，再调整这台设备的分工。';return}
+  for(const [s,id] of Object.entries(next)){
+    if(id===roles[s])continue;
+    const from=pName(roles[s]);roles[s]=id;
+    for(const t of jobs)if(!t.done&&t.station===s)t.owner=id;
+    log(person,`${s} 交班，${from} → ${pName(id)}（${$('why').value}）。已完成动作留在原人名下`,'排班');
+  }
+  closeModal();render();toast('机台分工已更新');
+}
+
+const paths={back:'M19 12H5m6-6-6 6 6 6',arrow:'M5 12h14m-6-6 6 6-6 6',down:'m6 9 6 6 6-6',close:'M6 6l12 12M18 6 6 18',switch:'M4 7h16l-4-4M20 17H4l4 4',crew:'M2 20v-2c0-3 2-5 5-5h4c3 0 5 2 5 5v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M16 4a4 4 0 0 1 0 7m2 3q4 1 4 6',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M12 6v6l4 2',reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',history:'M5 5h14v16H5zM8 3h8v5H8zM9 12h6M9 16h6'};
+const ico=k=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+const btn=(a,label,cls='',v='')=>`<button type="button" class="${cls}" data-a="${a}" data-id="${v}">${label}</button>`;
+const badge=(s,t='')=>`<span class="badge ${t}">${s}</span>`;
+const personLink=id=>btn('staff',pName(id),'link',id);
+const avatar=id=>`<span class="ava a${Object.keys(people).indexOf(id)%4}">${pName(id)[0]}</span>`;
+const jump=id=>btn('staff','查看'+pName(id)+'的任务 '+ico('arrow'),'primary',id);
+const optionList=(arr,val)=>arr.map(o=>{const [id,n]=Array.isArray(o)?o:[o,o];return `<option value="${id}" ${id===val?'selected':''}>${n}</option>`}).join('');
+const field=(label,id,options,val)=>`<label class="formrow">${label}<select id="${id}">${optionList(options,val)}</select></label>`;
+const fact=(label,v)=>`<div class="fact"><span>${label}</span><b>${v}</b></div>`;
+const box=(text,kind='')=>`<div class="note ${kind}">${text}</div>`;
+function toast(text){$('toast').textContent=text;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').textContent='',2600)}
+function modal(title,body,confirm=''){
+  $('modal').innerHTML=`<div class="split"><h2 id="dlgTitle">${title}</h2><button class="close" data-a="close" aria-label="关闭">${ico('close')}</button></div>${body}${confirm?'<div class="btns">'+btn('close','取消')+confirm+'</div>':''}`;
+  $('modal').showModal();
+}
+function closeModal(){$('modal').close();$('modal').innerHTML=''}
+function scenarios(){
+  const choices=[['new','从接单开始','07:40　选线、核料、排工，再送到车间'],['running','正常生产','08:25　周宁正在 H1 片切'],['fault','片切机停机','08:26　许工接修，操作员确认复工'],['quality','终检与补切','09:35　登记不合格件，按差额补切'],['close','入库与结单','10:00　仓管核收，再由经理结单']];
+  modal('选择样例','<p class="muted">切换样例会清除本次操作。</p>'+choices.map(([id,a,b])=>btn('scene',a+'<small>'+b+'</small>','scenario',id)).join(''));
+}
+function top(){
+  const logo='<svg class="mark" viewBox="0 0 34 34" aria-hidden="true"><path fill="#175fba" d="M2 9 17 1 32 9 17 17Z"/><path fill="#1b92b3" d="m2 13 15 8 15-8v6l-15 8-15-8z"/><path fill="#145293" d="m2 22 15 8 15-8v5l-15 7-15-7z"/></svg>';
+  $('top').innerHTML=`<div class="brand">${logo}<span class="brandText">生产执行</span></div><nav class="nav" aria-label="当班工作">${[['overview','产线总览'],['manager','派工单'],['staff','个人任务'],['devices','设备分工'],['log','交接记录']].map(([k,n])=>btn('tab',n,k===tab?'on':'',k)).join('')}</nav><div class="tools"><div class="time">${ico('clock')}<span>早班</span><time>${time(clock)}</time></div>${badge('演示','gold')}${btn('scenes','换样例 '+ico('down'))}</div>`;
+}
+function summary(){
+ const forecast=until(),gap=630-forecast,done=jobs.filter(t=>production(t)&&t.done).length,total=jobs.filter(production).length;
+ const stage=!current()?['已结单','green']:hold?['停机待处理','red']:received?['待结单','gold']:find('B01')&&!find('Q02').done?['补切中','gold']:!find('A03').done?['开工准备','gold']:['生产中','blue'];
+ return `<section class="panel summary" aria-label="订单与交期">
+ <div><div class="label flex"><span class="mono">SO-081</span>${badge(...stage)}</div><div class="name">45D 海绵垫 <span class="muted mid">2,000 × 750 × 100 mm</span></div></div>
+ <div><div class="label">已入库 / 订单量</div><div class="big">${received} <small>/ 20 件</small></div></div>
+ <div><div class="label">要求入库</div><div class="big">10:30</div></div>
+ <div><div class="label">${received?'实际入库':hold?'入库预估':gap<0?'预计迟交 '+(-gap)+' 分钟':'预计入库'}</div><div class="big ${gap<0||hold?'dangerText':'okText'}">${hold?'待复工':time(forecast)}</div></div>
+ <div><div class="label">工序进度　${done} / ${total}</div><span class="progress"><i style="width:${100*done/total}%"></i></span></div></section>`;
+}
+const devices=/*CATALOG*/[];
+const device=id=>devices.find(d=>d.id===id);
+const equipmentImage=(id,cls='thumb')=>device(id)?`<img class="${cls}" alt="${id}" src="${device(id).image}">`:'';
+const groupRows=[
+ ['IN','STORE','原泡库','F-081 出库 1 块','T01 B02'],
+ ['AGV','AGV','AGV 送料','送到 GHH8 上料口','T02'],
+ ['H1','GHH8','水平片切','切 10 层，厚 100 mm','T03 T04 T05 B03'],
+ ['BR','GV6-GHH8','过渡平台','片材交 GV6，核对层数','T06'],
+ ['V1','GV6','立切分宽','每层 2 件，宽 750 mm','T07 T08 T09 T10 B04'],
+ ['T1','','翻转台','翻转、核朝向，交分拣','T11 T12 B05'],
+ ['S1','','分拣台','按单清点、送检','T13 B06'],
+ ['QC','','终检','尺寸、外观、放行数量','Q01 Q02'],
+ ['PK','','包装','5 件一包，共 4 包','P01 T14'],
+ ['OUT','STORE','成品库','4 包入库，交单','T15']
+];
+const byGroup=g=>jobs.filter(j=>g[4].split(' ').includes(j.id));
+const groupOf=t=>groupRows.find(g=>g[4].split(' ').includes(t?.id));
+const labelStation=t=>groupOf(t)?.[1]||groupOf(t)?.[2]||'—';
+function stationArt(code) {
+  const colors = {
+    navy: ['#445f7b','#26415e','#1e334e'],
+    steel: ['#e5eff8','#c6dbea','#9cb5c9'],
+    zinc: ['#c1d8e5','#92aec2','#607f99'],
+    blue: ['#589cff','#3679dc','#2555b5'],
+    belt: ['#41c5ad','#179d8d','#197f79'],
+    foam: ['#fff3cd','#f8da9b','#e7b872'],
+    light: ['#fff8de','#f9e6bd','#e8c594'],
+    wrap: ['#fff9e1','#f2e2c1','#dcb989'],
+    wood: ['#dba264','#bb804a','#946039'],
+    amber: ['#ffd575','#f3ac49','#d9782d']
+  };
+  let details = '';
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const xy = ([x,y,z]) => {
+    const u=x+y*.84, v=x*.295-y*.365-z;
+    x0=Math.min(x0,u); x1=Math.max(x1,u);
+    y0=Math.min(y0,v); y1=Math.max(y1,v);
+    return [Math.round(u*100)/100,Math.round(v*100)/100];
+  };
+  function face(color, ...points) {
+    details += '<path d="M'+points.map(xy).join('L')+'Z" fill="'+color+'" stroke="'+color+'" stroke-width=".35"/>';
+  }
+  function line(color,w,...points) {
+    details += '<path d="M'+points.map(xy).join('L')+'" fill="none" stroke="'+color+'" stroke-width="'+w+'"/>';
+  }
+  function dot(p,r,color) {
+    const [x,y]=xy(p);
+    details += '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
+  }
+  function box(x,y,z,w,d,h,palette) {
+    const [top,front,right]=colors[palette] || palette, X=x+w,Y=y+d,Z=z+h;
+    face(front,[x,y,z],[X,y,z],[X,y,Z],[x,y,Z]);
+    face(right,[X,y,z],[X,Y,z],[X,Y,Z],[X,y,Z]);
+    face(top,[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]);
+  }
+  function pad(x,y,w,d,z,height,style='foam') {
+    box(x,y,z,w,d,height,style);
+    line('#fffae9',.63,[x,y,z+height],[x+w,y,z+height],[x+w,y+d,z+height]);
+  }
+  function lcd(x,y,z,s=1) {
+    box(x-3*s,y-1,z,7*s,4,1.2,'navy');
+    box(x,y,z,1.8,1.7,9*s,'zinc');
+    box(x-5*s,y-1,z+7*s,12*s,2,9*s,'navy');
+    face('#8cedd5',[x-3.6*s,y-1,z+8.8*s],[x+5*s,y-1,z+8.8*s],[x+5*s,y-1,z+14.5*s],[x-3.6*s,y-1,z+14.5*s]);
+    line('#2f8190',.9,[x-2*s,y-1,z+12.5*s],[x+3*s,y-1,z+12.5*s]);
+    line('#2f8190',.9,[x-2*s,y-1,z+10.5*s],[x+.6*s,y-1,z+10.5*s]);
+  }
+  function conveyor() {
+    for (const x of [2,39,77]) for (const y of [37,2]) {
+      box(x,y,0,6,6,5,'zinc'); box(x-1,y-1,0,8,8,1.5,'navy');
+    }
+    box(0,0,5,86,45,6,'navy');
+    box(0,0,10,86,45,3,'blue');
+    box(0,1.5,13,86,42,2,'belt');
+    for (const y of [0,43.5]) box(0,y,13,86,1.5,2,'steel');
+    for(let x=4;x<86;x+=8) line('#2cb29f',.72,[x,2,15],[x,43,15]);
+    for(let x=4;x<86;x+=9)dot([x,0,8],.65,'#98b8d0');
+    for(const y of [4,39])dot([86,y,10],1.2,'#829fb7');
+  }
+  if (code==='BR'){
+    conveyor();
+    for(let i=0;i<3;i++)pad(15,4,55,36,15+i*3.5,3.25,'light');
+  } else if(code==='QC'){
+    box(3,2,1,72,42,4,'navy');box(3,2,5,72,42,2,'steel');
+    pad(15,7,46,29,7,9,'foam');
+    box(9,35,6,4,4,26,'zinc');box(8,3,29,6,38,3,'blue');
+    box(9,4,15,3,3,14,'navy');lcd(53,38,6,1.5);
+    for(let i=0;i<14;i++)line('#112d46',.6,[7+4.5*i,2,7],[7+4.5*i,5,7]);
+  } else if(code==='PK'){
+    box(0,0,0,74,40,5,'wood');
+    for(let i=0;i<4;i++)pad(3,2,68,36,5+i*6,5.8,'wrap');
+    for(const x of [14,56]){box(x,1,5,4,1,25,'blue');box(x,1,29,4,38,1,'blue');}
+    box(26,1,11,15,1,12,'steel');for(let j=0;j<5;j++)line('#1a405d',1,[28+j*2,1,13],[28+j*2,1,20]);
+  } else if(code==='T1') {
+    conveyor();
+    const tilt=([x,y,z])=>[16+x*.906-z*.423,y,16+x*.423+z*.906];
+    function raised(a,b,z,w,d,h,p) {
+      const [top,f,r]=colors[p], q=(x,y,v)=>tilt([x,y,v]),X=a+w,Y=b+d,Z=z+h;
+      face(f,q(a,b,z),q(X,b,z),q(X,b,Z),q(a,b,Z));
+      face(r,q(X,b,z),q(X,Y,z),q(X,Y,Z),q(X,b,Z));
+      face(top,q(a,b,Z),q(X,b,Z),q(X,Y,Z),q(a,Y,Z));
+    }
+    line('#203e60',5,[66,39,15],[43,39,28.5]);
+    line('#b5cedb',2.8,[55,39,22],[43,39,28.5]);
+    raised(0,3,0,51,39,3,'blue');
+    for (let i=0;i<3;i++) raised(2,5,3.5+i*4,45,35,3.7,i===2?'light':'foam');
+    raised(0,3,2,2,39,16,'blue');
+    line('#294563',5,[67,6,15],[43,6,28.5]);
+    line('#c3dbe5',2.6,[55,6,22],[43,6,28.5]);
+    for(const x of [66,16]){
+      dot([x,4,16],4,'#395b77');dot([x,4,16],2.3,'#b3cede');dot([x,4,16],1.1,'#48657f');
+    }
+    box(70,1,14,10,4,4,'zinc');dot([73,1,16],1,'#ec6942');dot([77,1,16],1,'#05826d');
+  } else if(code==='S1') {
+    for (const x of [3,77]) for(const y of [2,37]){
+      box(x,y,1,4.5,4.5,18,'zinc');
+      box(x-.5,y-.5,0,5.5,5.5,2,'navy');
+    }
+    box(3,2,5,79,39,2.5,'blue');
+    box(0,0,17,85,44,4,'navy');
+    box(0,0,20,85,44,3,'blue');
+    box(0,0,23,85,44,1.6,'steel');
+    box(1,1,24.6,83,42,1,'belt');
+    lcd(12,39,25,1.3);
+    for(const y of [23,4])for(const x of [55,34,6]) {
+      if(x===6&&y===23)continue;
+      const count=(x===55?3:x===34?2:1)+(y===23?1:0), w=x===6?23:17;
+      for(let i=0;i<count;i++)pad(x,y,w,16,25.7+i*4.25,3.85,(i+1)%2?'light':'foam');
+    }
+    box(76,4,25.7,5,35,3,'navy');
+    box(76,5,28.7,5,15,1.5,'amber');
+    box(76,23,28.7,5,15,1.5,'blue');
+    for(const x of [10,38,59])box(x,-.6,17.5,11,1,3,'steel');
+  } else if (code==='OUT') {
+    for(const y of [2,20,38])box(0,y,0,85,7,2.4,'wood');
+    for(const x of [2,38,76])for(const y of [2,20,38])box(x,y,2.4,7,7,4.4,'wood');
+    for(let x=0;x<85;x+=12.5)box(x,0,6.8,10,47,2.4,'wood');
+    for(const x of [3,44])for(const z of [9.4,27.4]) {
+      pad(x,2,39,43,z,17.6,'wrap');
+      for(const dz of [5.8,11.6])line('#dbbb88',.62,[x,2,z+dz],[x+39,2,z+dz],[x+39,45,z+dz]);
+      for(const dx of [6,30]) {
+        face('#376f9f',[x+dx,1.9,z],[x+dx+2.7,1.9,z],[x+dx+2.7,1.9,z+17.7],[x+dx,1.9,z+17.7]);
+        face('#709fbf',[x+dx,2,z+17.7],[x+dx+2.7,2,z+17.7],[x+dx+2.7,45,z+17.7],[x+dx,45,z+17.7]);
+      }
+      face('#fcffff',[x+13,1.8,z+5],[x+25,1.8,z+5],[x+25,1.8,z+13],[x+13,1.8,z+13]);
+      for(let j=0;j<5;j++)line('#496477',j%2?.6:1.1,[x+15+j*1.9,1.7,z+7],[x+15+j*1.9,1.7,z+11]);
+      face('#305d88',[x+39,23,z],[x+39,26,z],[x+39,26,z+17.7],[x+39,23,z+17.7]);
+      face('#628bad',[x,23,z+17.7],[x+39,23,z+17.7],[x+39,26,z+17.7],[x,26,z+17.7]);
+    }
+  } else return '';
+  const scale=Math.min(129/(x1-x0),75/(y1-y0));
+  const tx=71-scale*(x1+x0)/2,ty=41-scale*(y1+y0)/2;
+  const shadow=[0,1,2,3].map(i=>'<ellipse cx="72" cy="64" rx="'+(61-3*i)+'" ry="'+(13-i)+'" fill="#2a4a67" opacity="'+(.022+.009*i)+'"/>').join('');
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 142 84" width="142" height="84" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">'+shadow+'<g transform="translate('+tx+' '+ty+') scale('+scale+')">'+details+'</g></svg>';
+}
+
+const graphLabels=['原泡库','AGV','GHH8','过渡台','GV6','翻转台','分拣台','终检','包装','成品库'];
+const transferPaths={
+  T02:['IN','AGV','H1'],T06:['H1','BR','V1'],T10:['V1','T1'],
+  T12:['T1','S1'],T14:['PK','OUT'],B02:['IN','AGV','H1'],B03:['H1','BR','V1']
+};
+let stationFilter='';
+function pathFor(task){
+  return transferPaths[task?.id]||[groupOf(task)?.[0]].filter(Boolean);
+}
+function overview(){
+  const live=current(),selectedTask=find(selected)||live||jobs.at(-1);
+  const rows=jobs.filter(production);
+  const visible=stationFilter?rows.filter(t=>pathFor(t).includes(stationFilter)):rows;
+  const picked=groupOf(selectedTask)?.[0],route=pathFor(selectedTask);
+  const graph=groupRows.map((g,i)=>{
+    const [key,model]=g,local=byGroup(g),active=local.includes(live);
+    const task=local.includes(selectedTask)?selectedTask:(local.find(r=>!r.done)||local.at(-1));
+    const allDone=local.every(t=>t.done);
+    const status=active?taskState(live):allDone?['完成','green']:['待做',''];
+    const lit=route.includes(key)&&route.includes(groupRows[i+1]?.[0]);
+    const direction=i===4?'down':i>4?'left':'right';
+    const cls=[active?'running':'',active&&hold?'faulted':'',picked===key?'picked':route.includes(key)?'related':''].join(' ');
+    const art=['BR','T1','S1','QC','PK','OUT'].includes(key)?stationArt(key):equipmentImage(model,'');
+    const step=key==='BR'?'片材交接':task.name;
+    return `<div class="cell" style="grid-column:${i<5?i+1:10-i};grid-row:${i<5?1:2}"><button class="node ${cls}" data-a="graph" data-id="${key}" aria-pressed="${picked===key}" aria-label="${key} ${graphLabels[i]} ${step} ${pName(task.owner)} ${status[0]}"><span class="split"><b>${graphLabels[i]}</b><small class="mono">${key==='AGV'?'':key}</small></span><span class="art">${art}</span><span class="nodeTask">${step}</span><span class="split"><span>${pName(task.owner)}</span>${badge(...status)}</span></button>${i<9?`<span class="belt ${direction} ${lit?'lit':allDone?'finished':''}"></span>`:''}</div>`;
+  }).join('');
+  const stepList=visible.map(t=>btn('step',`<time>${t.start}</time><span><b>${t.name}</b><small>${t.id}　${pathFor(t).join(' → ')}</small></span><span>${pName(t.owner)}</span>${badge(...taskState(t))}`,t===selectedTask?'op on':'op',t.id)).join('');
+  const j=selectedTask,ix=jobs.indexOf(j),prev=jobs[ix-1],next=jobs[ix+1];
+  const related=(n,label)=>n?btn('near',label+'　'+n.name+' · '+pName(n.owner),'link',n.id):'<span></span>';
+  const details=`<div class="split"><div class="flex"><h2>${j.id}　${j.name}</h2>${badge(...taskState(j))}</div><div class="btns">${groupOf(j)?.[1]?btn('model','设备图','text',groupOf(j)[1]):''}${personLink(j.owner)}</div></div>
+  <p class="helper">${j===live&&hold?holdMessage():j.help}</p>
+  <div class="split"><span class="muted mid">计划 ${j.start}–${time(minutes(j.start)+j.duration)}　${route.join(' → ')||people[j.owner][1]}</span><div class="btns">${btn('openOrder','派工单')}${jump(j===live?activeOwner():j.owner)}</div></div>
+  <div class="next">${related(prev,'上道')}${related(next,'下道')}</div>`;
+  return `<div class="split heading flowHeader"><div class="flex"><h1>产线总览</h1><small>早班　生产经理 赵明</small></div><div class="btns">${btn('assign',ico('crew')+' 调整分工')}</div></div>${summary()}
+  <div class="flowLayout"><div class="panel"><div class="split graphTitle"><div class="flex"><h2>GV6-GHH8 组合线</h2><span class="muted">工件 N-81-1</span></div>${btn('follow',live?'当前　'+live.id+' '+live.name:'已入库 20 件','link')}</div>
+  <div class="plant" aria-label="产线拓扑，按箭头方向送料">${graph}</div><div id="flowDetail" class="flowActions">${details}</div></div>
+  <aside class="panel flowList"><div class="split graphTitle"><h2>${stationFilter?stationFilter+' 相关工序':'工序顺序'}　<small>${visible.length} 项</small></h2>${stationFilter?btn('clearFilter','全部工序','link'):btn('follow','定位当前','link')}</div><div class="steps">${stepList}</div></aside></div>`;
+}
+function graphSelection(id,station=''){
+  selected=id;
+  stationFilter=station;
+  render();
+}
+function centerStep(){
+  const panel=document.querySelector('.steps'),row=panel?.querySelector('.on');
+  if(panel&&row){
+    const y=row.getBoundingClientRect().top-panel.getBoundingClientRect().top;
+    if(y<0||y+row.offsetHeight>panel.clientHeight)panel.scrollTop=y-panel.clientHeight/2+row.offsetHeight/2;
+  }
+}
+
+
+function dispatchSheet(){
+ const t=current();
+ return `<section class="panel sheet"><div class="split sectionHead"><div class="flex"><h2>机台派工表</h2><span class="muted mid">GV6-GHH8 组合线</span></div>${btn('all',filter==='order'?'返回机台表':'按工序展开','link mid')}</div>
+ ${filter==='order'?taskTable(jobs,'工序明细'):`<table><thead><tr><th>工位 / 设备</th><th>本单任务</th><th>计划时间</th><th>主责</th><th>状态</th></tr></thead><tbody>${groupRows.map(g=>{
+   const [key,id,label,job]=g;
+   const rows=byGroup(g),first=rows[0],last=rows.at(-1),j=rows.find(r=>!r.done)||last;
+   const active=rows.includes(t),sel=rows.includes(find(selected));
+   const state=active?taskState(t):rows.every(r=>r.done)?['完成','green']:['待做',''];
+   const end=time(minutes(last.start)+last.duration);
+   const period=rows.some(r=>r.id.startsWith('B')||r.id==='Q02')?j.start+'–'+time(minutes(j.start)+j.duration):first.start+'–'+end;
+   const labelText=key==='OUT'?'成品库':id&&key!=='BR'&&key!=='AGV'?id:label;
+   return `<tr data-a="spot" data-id="${key}" class="${sel?'selected':''}"><td><button class="rowbtn" data-a="spot" data-id="${key}"><span class="stationNum">${key==="AGV"?"":key}</span><b>${labelText}</b></button></td><td>${j.id.startsWith('B')||j.id==='Q02'?j.name+' '+isolate+' 件':job}</td><td><time>${period}</time></td><td>${personLink(j.owner)}</td><td>${badge(...state)}</td></tr>`;
+ }).join('')}</tbody></table>`}
+ <div class="tableFoot">${btn('locate','定位当前工序','link')}<span>班长　${personLink('E01')}　　维修　${personLink('E09')}</span></div></section>`;
+}
+function stationPanel(t){
+ const g=groupOf(t);
+ if(!g)return '';
+ const [key,id,title]=g;
+ const rows=byGroup(g);
+ return `<div class="deviceHead"><div><h2>${key}　${id&&key!=='BR'?id+' ':''}${title}</h2><span class="muted mid">${id?device(id)?.tool||'':'人工工位'}</span></div>${id?btn('model',equipmentImage(id,'sidePhoto'),'photoBtn',id):''}</div>
+ <div class="opList">${rows.map(r=>btn('task','<time>'+r.start+'</time><span>'+r.name+'</span><span>'+pName(r.owner)+'</span>'+badge(...taskState(r)),r===t?'op on':'op',r.id)).join('')}</div>`;
+}
+function manager(){
+ const t=current(),sel=find(selected);
+ const attention=!!t&&!t.loc;
+ return `<div class="split heading"><div class="flex"><h1>早班派工单</h1><span class="muted mid">赵明　生产经理</span></div><div class="btns">${btn('scenes','重新排单','', 'new')}${btn('assign',ico('crew')+' 调整分工','primary')}</div></div>${summary()}
+ <div class="cols dispatch">${dispatchSheet()}<aside class="panel pad" id="action">${stationPanel(sel)}${managerCard(sel,t)}</aside></div>
+ ${attention&&sel!==t?btn('locate','待办　'+t.name,'link'):''}`;
+}
+function pickStation(key){
+ const rows=byGroup(groupRows.find(g=>g[0]===key));
+ selected=(rows.find(j=>!j.done)||rows.at(-1)).id;
+ render();if(innerWidth<991)$('action').scrollIntoView({block:'nearest'});
+}
+const deviceJobs={
+  STORE:'原泡出库、成品入库',AGV:'抱夹原泡，送至上料口','GV6-GHH8':'先片切，过渡平台接料，再立切',
+  GHH8:'水平片切、分层',GV6:'垂直裁切、分宽',GV8:'垂直轮廓切割',V6:'振动刀立切',
+  GHL8:'长泡水平轮廓裁切',GH5:'回转定位、水平环刀裁切',HV6:'横立双刀加工',
+  H7S:'自动回转、精密横切',H6S:'长台进给、水平振动刀切割',H5S:'人工回转确认、水平裁切',
+  LHV4:'输送带进给、异形线切',LH5:'回转定位、异形线切'
+};
+function modelJobs(id){
+ return jobs.filter(t=>id==='GV6-GHH8'?['H1','BR','V1'].includes(groupOf(t)?.[0]):groupOf(t)?.[1]===id);
+}
+function deviceList(){
+ const order=['STORE','AGV','GV6-GHH8','GHH8','GV6'];
+ const models=[...devices].sort((a,b)=>(order.includes(a.id)?order.indexOf(a.id):9)-(order.includes(b.id)?order.indexOf(b.id):9));
+ return `<div class="split heading"><h1>设备分工</h1><span class="muted mid">SO-081　${devices.length} 个目录条目，组合线含两台单机</span></div>
+ <section class="panel tablebox deviceTable"><table><thead><tr><th>设备</th><th>型号</th><th>设备名称</th><th>加工内容</th><th>本单负责人</th><th>本单工序</th></tr></thead><tbody>${models.map(d=>{
+  const list=modelJobs(d.id),owners=[...new Set(list.map(t=>t.owner))];
+  return `<tr data-a="model" data-id="${d.id}"><td>${equipmentImage(d.id)}</td><td>${btn('model',d.id,'link',d.id)}</td><td>${d.title}</td><td>${deviceJobs[d.id]||d.tool}</td><td>${owners.map(personLink).join('　')||'—'}</td><td>${list.length?list.filter(t=>t.done).length+' / '+list.length:'未排'}</td></tr>`
+ }).join('')}</tbody></table></section>`;
+}
+function showModel(id){
+ const d=device(id);if(!d)return;
+ const list=modelJobs(id);
+ modal(id+'　'+d.title,equipmentImage(id,'bigPhoto')+fact('用途',deviceJobs[id]||d.tool)+fact('本单安排',list.length?list.length+' 项':'未使用')+
+  list.map(t=>fact(t.start+'　'+t.name,pName(t.owner)+'　'+taskState(t)[0])).join('')+
+  (['GV6','GV6-GHH8'].includes(id)?'<p class="muted mid">本单按组合线排班。GV6 立切程序尚未接入，不向设备下发。</p>':'')+
+  '<div class="btns">'+(list.length?btn('atMachine','查看本单任务','primary',id):'')+'</div>');
+}
+
+function taskTable(rows,title,controls='',staff=false){
+ const items=rows.map(t=>`<tr data-a="task" data-id="${t.id}" class="${selected===t.id?'selected':''}"><td><time class="mid">${t.start}</time></td><td>${btn('task','<span class="mono">'+t.id+'</span>'+t.name,'rowbtn',t.id)}</td><td><span class="mono">${labelStation(t)}</span></td><td>${staff?(t.ended||'—'):personLink(t.owner)}</td><td>${badge(...taskState(t))}</td></tr>`).join('');
+ return `<section class="panel tablebox"><div class="split sectionHead"><h2>${title}</h2>${controls}</div>${rows.length?`<table><thead><tr><th>计划</th><th>任务</th><th>工位</th><th>${staff?'完成时间':'负责人'}</th><th>状态</th></tr></thead><tbody>${items}</tbody></table>`:'<p class="pad muted">没有符合条件的任务。</p>'}${!staff?`<div class="tableFoot"><span>共 ${rows.length} 项</span>${btn('all','查看整单安排 '+ico('arrow'),'link')}</div>`:''}</section>`;
+}
+function managerCard(sel,t){
+ if(!t)return `<h2>订单已完成</h2>${box('SO-081 已入库 20 件，库位 '+locationCode+'。全部任务和交接已记录。','green')}${btn('tab','查看完整记录','primary','log')}`;
+ if(t.owner==='PM'&&(!sel||sel===t))return workCard(t);
+ if(!sel)return '<h2>当班安排</h2>'+box('选中任务可以查看责任人及交付要求。')+btn('locate','定位当前工序','primary');
+ const j=sel,next=jobs[jobs.indexOf(j)+1],prev=jobs[jobs.indexOf(j)-1],live=t===j;
+ const intro=live&&hold?holdMessage():j.done?'完成于 '+j.ended+'，由'+pName(j.owner)+'提交。':!live?`先等${pName(prev.owner)}完成「${prev.name}」。`:j.help;
+ const bottom=live?`<div class="btns actions">${jump(activeOwner())}${isCut(j)&&!hold?btn('handover','临时换人'):''}</div>`:`<div class="btns actions">${jump(j.owner)}${btn('locate','定位当前任务')}</div>`;
+ return `<div class="split asideHead"><h2>${live?'当前工序':'任务详情'}</h2>${badge(...taskState(j))}</div><div class="actTitle">${pName(j.owner)} · ${j.name}</div><p class="helper">${intro}</p>${!live&&!j.done?box(j.help):''}${live&&!hold?box(managerTip(t)):''}${!live&&j.done?box(j.help):''}${bottom}${next?`<div class="next"><span>下一步　${next.name}</span>${personLink(next.owner)}</div>`:''}`;
+}
+function managerTip(t){
+ if(t.id==='T04')return time(due(t))+' 清点 10 层。'+pName(roles.V1)+'在 GV6 接料，预计 '+time(due(t)+5)+'。';
+ if(t.id==='A03')return '开工前核实 H1 和 V1 的操作员是否到岗。有缺勤先安排替岗。';
+ if(t.id==='Q01')return '未放行的不能包装。出现缺件时，按实际差额安排补切。';
+ if(t.id==='T15')return '仓管核收后，由生产经理核对交付数量并结单。';
+ if(isolate)return '首检隔离 '+isolate+' 件。补件单放。';
+ return t.station?stations[t.station][2]:'确认工艺、材料和产线一致，再安排开工。';
+}
+function holdMessage(){
+ return ({fault:'设备报警，已暂停加工。许工需要接修，后道暂停接料。',repair:'许工正在检修。恢复后由操作员确认工件位置和剩余刀位。',resume:'设备已修好，原任务仍暂停。由当班操作员核对在制品后确认复工。',pause:'已暂停加工，先由操作员核对在制品，再确认复工。'})[hold];
+}
+function preflight(){
+ const reason=$('line').value!=='GV6-GHH8'?'GHL8 只有水平轮廓加工，本单还需立切。请选择组合线。':$('foam').value!=='F-081'?'备选料为 50D，本单需要 45D。请重新选料。':'';
+ $('checkMsg').textContent=reason;
+ $('release').disabled=!!reason;
+ return !reason;
+}
+function qtyField(label,n,min=n,unit='件'){
+ return `<label class="formrow">${label}<input type="number" id="qty" inputmode="numeric" min="${min}" max="${n}" step="1" value="${n}" required data-unit="${unit}"><small>${min===n?'应为 '+n+' '+unit+'，数量不符时先核对，不能交给下道工序。':'未放行数量会自动转到补切安排。'}</small></label>`;
+}
+function controls(t){
+ switch(t.id){
+ case 'A01':return field('选哪条线','line',[['GV6-GHH8','GV6-GHH8　片切＋立切'],['GHL8','GHL8　水平轮廓裁切线']])+field('领哪块料','foam',[['F-081','F-081　45D　2,000 × 1,500 × 1,000 mm'],['F-082','F-082　50D　同尺寸']])+'<p id="checkMsg" class="dangerText mid"></p>';
+ case 'A02':return box('GHH8 片切 → 过渡台 → GV6 立切。排图 N-81-1，10 层 × 2 件，计划 20 件。');
+ case 'A03':return fact('片切机 H1',pName(roles.H1))+fact('立切机 V1',pName(roles.V1))+fact('仓管 / 翻转 / 分拣','何川 / 刘敏 / 杨洁')+fact('质检 / 包装 / 维修','吴青 / 方圆 / 许工')+'<div class="btns actions">'+btn('assign','修改当班人选','link')+'</div>';
+ case 'T04':case 'T05':return qtyField('实际层数',10,10,'层');
+ case 'T09':case 'T13':return qtyField('实际清点件数',20);
+ case 'Q01':return qtyField('合格件数（共 20 件）',20,0)+'<div id="qaReason" hidden>'+field('不合格原因','reason',['尺寸偏差','表面破损','夹杂异物'])+'<p id="short" class="dangerText mid"></p></div>';
+ case 'B01':return box(`已放行 ${inspected} 件，需补切 ${isolate} 件。预计 ${time(until())} 入库，晚于目标 ${until()-630} 分钟。请同步交期。`,'gold');
+ case 'T15':return qtyField('实收入库件数',20)+field('成品库位','bin',['C-01','C-02','C-03']);
+ case 'A04':return fact('订单 / 入库','20 件 / '+received+' 件')+fact('库位 / 时间',locationCode+' / '+find('T15').ended)+fact('首检隔离 / 已补齐',isolate+' 件 / '+isolate+' 件');
+ default:return t.id.startsWith('B')||t.id==='Q02'?box('补切单　SO-081-B　'+isolate+' 件'):t.loc.includes('→')?box('交接路线　'+t.loc+'　　工件 N-81-1'):box('工件 N-81-1　　计划 20 件');
+ }
+}
+function workCard(t){
+ const next=jobs[jobs.indexOf(t)+1];
+ const lead=`<div class="split asideHead"><span class="muted mono">${t.id}　${t.loc?labelStation(t):'SO-081'}</span>${badge(...taskState(t))}</div><div class="actTitle">${t.name}</div>`;
+ if(hold){
+   const fix=person==='E09';
+   return lead+box(holdMessage(),'red')+'<div class="btns actions">'+(fix?hold==='fault'?btn('take','接修 '+t.station,'primary'):btn('fixed','检修完成，交还操作员','primary'):['fault','repair'].includes(hold)?jump('E09'):btn('resume','核对完成，确认复工','primary'))+'</div>';
+ }
+ const action=`<button type="button" id="release" class="primary" data-a="finish">${t.action} ${ico('arrow')}</button>`;
+ return lead+`<p class="helper">${t.help}</p>${controls(t)}<div class="btns actions">${action}${isCut(t)?btn('pause','暂停')+btn('fault','报修','risk'):''}</div>${next?`<div class="next"><span>下一步　${next.name}</span>${personLink(next.owner)}</div>`:''}`;
+}
+
+function personalWork(){
+ const t=current(),mine=jobs.filter(j=>j.owner===person),active=t&&activeOwner()===person;
+ const standby=mine.find(j=>!j.done),last=mine.filter(j=>j.done).at(-1);
+ const other=activeOwner();
+ const [name,role,desc]=people[person];
+ const options=Object.entries(people).map(([id,[name,role]])=>[id,name+'　'+role]);
+ const chooser=`<div class="compact-only"><select aria-label="查看员工" id="staffSelect">${optionList(options,person)}</select></div><aside class="panel roster" aria-label="当班人员">${options.map(([id])=>`<button class="person ${id===person?'on':''}" data-a="staff" data-id="${id}">${avatar(id)}<span><strong>${pName(id)}</strong><small>${people[id][1]}</small></span>${id===other?badge('当前','blue'):''}</button>`).join('')}</aside>`;
+ const profile=`<div class="split idBar"><div class="flex">${avatar(person)}<div><h2>${name}　${role}</h2><div class="muted mid">${desc}</div></div></div>${['PM','E01'].includes(person)?btn('assign',ico('crew')+' 调整分工'):''}</div>`;
+ let content='';
+ if(!t)content='<h2>本单已结清</h2>'+box('合格入库 20 件。可在交接记录中核对每次操作。','green')+btn('tab','交接记录','link','log');
+ else if(active||hold&&t.owner===person)content=workCard(t);
+ else{
+   const handed=phase==='handoff'&&last&&jobs[jobs.indexOf(last)+1]===t;
+   const label=handed?'已交给'+pName(other):standby?'待接料':person==='E09'?'当班待命':person==='E10'&&!last?'等待替岗安排':'已办完';
+   const info=standby?`<p>我的下一项　<b>${standby.name}</b></p><p>计划 ${standby.start}　${standby.loc||'SO-081'}</p><small>${standby.help}</small>`:person==='E09'?'设备报修后，这里会显示故障机台和接修操作。':last?'最近完成　'+last.name+'　'+last.ended:'没有分给我的任务。';
+   content=`<h2>${label}</h2>${box(info)}<p class="helper">现在由${pName(other)}${hold?['fault','repair'].includes(hold)?'处理停机':'确认复工':'负责「'+t.name+'」'}。</p><div class="btns actions">${jump(other)}</div>`;
+ }
+ const myLog=logs.filter(l=>l.uid===person).slice(0,4);
+ const history=myLog.length?`<div class="panel pad"><h3>操作记录</h3>${myLog.map(l=>fact(l.when,l.desc)).join('')}</div>`:'';
+ const list=mine.length?taskTable(mine,'我的任务',badge(mine.filter(j=>j.done).length+' / '+mine.length),true):'';
+ return `<div class="split heading"><h1>个人任务</h1><div class="tags mid muted">早班</div></div><div class="crew">${chooser}<div><section class="panel">${profile}<div class="pad split"><div class="flex"><b class="mono">SO-081</b> 45D 海绵垫　20 件</div><div class="muted mid">工件 N-81-1　要求 10:30 入库</div></div></section><div class="work"><div class="stack"><section class="panel pad" id="action">${content}</section>${history}</div><aside class="panel pad"><h2>订单进度</h2>${fact('当前任务',t?hold?holdMessage():t.name:'已结单')}${fact('合格 / 入库',inspected+' 件 / '+received+' 件')}${fact('首检隔离',isolate+' 件')}${fact('生产线','GV6-GHH8')}<div class="next">${btn('locate','返回派工单','link')}${btn('tab','交接记录','link','log')}</div></aside></div><div style="height:14px"></div>${list}</div></div>`;
+}
+function logPage(){
+ return `<div class="split heading"><h1>交接记录</h1>${btn('locate','查看当前安排 '+ico('arrow'),'link')}</div>${summary()}<section class="panel pad" style="margin-top:15px"><div class="split"><h2>SO-081 · 当班记录</h2><small>最新操作排在前面</small></div><ol class="history">${logs.map(l=>`<li><time>${l.when}</time>${personLink(l.uid)}<span>${escapeHtml(l.desc)}<span class="muted">${l.ref}　${people[l.uid][1]}</span></span></li>`).join('')||'<li>暂无记录</li>'}</ol></section>`;
+}
+function render(scroll=false){
+ top();
+ $('app').innerHTML=(tab==='overview'?overview():tab==='manager'?manager():tab==='staff'?personalWork():tab==='devices'?deviceList():logPage())+'<footer>独立岗位演练，产线和人员均为样例。GV6 立切程序未接入。本页不向设备发指令，刷新后复原。</footer>';
+ if(scroll)window.scrollTo(0,0);
+ if(tab==='overview')centerStep();
+ if(innerWidth<991 && tab==='manager' && current() && !current().loc && selected===current().id) {
+   $('action').style.gridRow='1';
+ }
+}
+function goStaff(id){
+ tab='staff';person=id;selected=current()?.id;render(true);
+}
+function locate(){
+ tab='manager';person='PM';filter='all';selected=current()?.id;render(true);
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-a]');if(!button)return;
+ const {a,id}=button.dataset;
+ switch(a){
+ case 'graph':{
+   const group=groupRows.find(g=>g[0]===id);
+   const list=byGroup(group);
+   const chosen=list.find(j=>!j.done)||list.at(-1);
+   return graphSelection(chosen.id,stationFilter===id?'':id);
+ }
+ case 'step':return graphSelection(id,stationFilter);
+ case 'near':return graphSelection(id);
+ case 'clearFilter':return graphSelection(selected);
+ case 'follow':return graphSelection(current()?.id||'T15');
+ case 'openOrder':tab='manager';person='PM';filter='all';return render(true);
+ case 'tab':
+   if(id==='overview'){tab='overview';person='PM';stationFilter='';selected=current()?.id||'T15';return render(true)}
+   if(id==='staff')return goStaff(activeOwner()||'PM');
+   if(id==='manager')return locate();
+   tab=id;return render(true);
+ case 'staff':return goStaff(id);
+ case 'locate':return locate();
+ case 'spot':return pickStation(id);
+ case 'all':filter=filter==='order'?'all':'order';selected=current()?.id;return render();
+ case 'task':{
+   const t=find(id);
+   if(tab==='staff')return modal(t.id+'　'+t.name,box(t.help)+fact('执行人',pName(t.owner))+fact('工位',labelStation(t))+fact('计划时间',t.start)+fact('状态',taskState(t)[0]));
+   selected=id;render();if(innerWidth<991)$('action').scrollIntoView({block:'nearest'});return;
+ }
+ case 'model':return showModel(id);
+ case 'atMachine':{
+   closeModal();locate();const list=modelJobs(id);
+   selected=(list.find(j=>!j.done)||list.at(-1)).id;render();
+   if(innerWidth<991)$('action').scrollIntoView({block:'nearest'});return;
+ }
+ case 'scenes':return id==='new'?modal('重新排单','<p>回到 07:40 重新选料、派工？本次操作将清除。</p>',btn('scene','确定','primary','new')):scenarios();
+ case 'scene':closeModal();init(id);stationFilter='';return render(true);
+ case 'close':return closeModal();
+ case 'assign':case 'handover':if(['E01','PM'].includes(person))assign();return;
+ case 'saveAssign':return saveAssign();
+ case 'finish':return finish();
+ default:return handleHold(a);
+ }
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='staffSelect')goStaff(e.target.value);
+ if(['line','foam'].includes(e.target.id))preflight();
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='qty'&&$('qaReason')){
+   $('qaReason').hidden=!e.target.validity.valid||Number(e.target.value)===20;
+   $('short').textContent='差 '+(20-Number(e.target.value))+' 件，隔离并通知赵明安排补切。';
+ }
+});
+init('running');
+tab='overview';
+render();
+})();
+</script>
+</body>
+</html>

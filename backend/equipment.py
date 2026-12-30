@@ -1,5 +1,7 @@
 """MuyePanel_V7: AdsID.h:61-71, Ads.h:640-820, DlgMachineEntry.cpp:758-818."""
 import json
+from pathlib import Path
+
 from fastapi import HTTPException
 
 MODELS = {}
@@ -79,6 +81,29 @@ add("XIE", "MC_EX_XIE", "XIE", "斜切机", "Slant", ["斜切"], ["刀壳伸缩�
      **speed("C1", 40, 3000, "A1"), **speed("C2", 40, 3000, "A2")})
 add("manual", "", "manual", "人工工位", "", ["人工分料", "翻转"], [], {})
 
+
+def model_catalog(legacy):
+    """3D 目录决定型号、显示顺序和图片，已验证的控制参数仍由 V7 定义。"""
+    path = Path(__file__).resolve().parents[1] / "frontend/src/components/muye/devices.json"
+    catalog = {}
+    for device in json.loads(path.read_text(encoding="utf-8")):
+        code, kind = device["id"], device["kind"]
+        if code in catalog:
+            raise ValueError(f"重复的 3D 设备型号 {code}")
+        spec = legacy.get(code)
+        if spec is None:
+            # GHH/GHL 驱动 MYPX 下发，CK 参与断泡路由。仅有外形资料不足以启用这些能力。
+            if kind in {"GHH", "GHL", "CK", "manual"}:
+                raise ValueError(f"缺少工位类型 {kind} 的设备定义 {code}")
+            spec = dict(model=code, family="", kind=kind, functions=[device["tool"]],
+                        options=[], parameters={})
+        elif kind != spec["kind"]:
+            raise ValueError(f"3D 设备 {code} 与原有工位类型不匹配")
+        catalog[code] = dict(spec, name=device["title"], image=f"/machines/muye/{code}.webp")
+    return catalog | {code: spec for code, spec in legacy.items() if code not in catalog}
+
+
+MODELS = model_catalog(MODELS)
 KINDS = {item["kind"] for item in MODELS.values()}
 
 
@@ -219,10 +244,10 @@ def validate_graph(stations):
     for station in stations:
         targets = station.outputs
         if targets is None or len(targets) != len(set(targets)):
-            raise HTTPException(422, "请检查工位连线是否完整或重复")
+            raise HTTPException(422, "请检查工位传送带是否完整或重复")
         for target in targets:
             if target == station.code or target not in neighbors:
-                raise HTTPException(422, f"工位 {station.code} 的连线无效")
+                raise HTTPException(422, f"工位 {station.code} 的传送带无效")
             neighbors[station.code].add(target)
             neighbors[target].add(station.code)
     found = {stations[0].code}
@@ -232,7 +257,7 @@ def validate_graph(stations):
         found.update(new)
         pending.extend(new)
     if len(found) != len(stations):
-        raise HTTPException(422, "存在未连接的工位，请补充连线")
+        raise HTTPException(422, "存在未连接的工位，请补充传送带")
 
 
 def station_path(stations, kinds):
@@ -267,6 +292,6 @@ def station_path(stations, kinds):
                 if dest not in following or following[dest][0] > total:
                     following[dest] = (total, path + [available[dest]])
         if not following:
-            raise HTTPException(422, f"第 {number} 道工序无法到达 {kind} 工位，请检查连线方向和设备状态")
+            raise HTTPException(422, f"第 {number} 道工序无法到达 {kind} 工位，请检查传送带方向和设备状态")
         paths = following
     return min(paths.values(), key=lambda p: p[0])[1]

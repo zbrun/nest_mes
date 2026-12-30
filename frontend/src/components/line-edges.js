@@ -1,5 +1,18 @@
 export const W = 174, H = 138;
 
+export function serializeStations(nodes) {
+  const codes = nodes.map(n => n.code.trim());
+  if (codes.includes('')) throw new Error('请填写每个工位的编号');
+  if (new Set(codes.map(code => code.toLowerCase())).size !== codes.length) {
+    throw new Error('同一产线内的工位编号必须唯一');
+  }
+  return nodes.map((node, index) => ({
+    ...node, code: codes[index],
+    outputs: node.outputs?.map(i => codes[i]) ?? null,
+    output_roles: node.output_roles?.map((role, i) => nodes[node.outputs[i]].outputs.includes(index) ? role : null),
+  }));
+}
+
 export function canConnect(nodes, from, to) {
   return from !== to && !!nodes[to] && !!nodes[from]?.outputs && !nodes[from].outputs.includes(to);
 }

@@ -224,7 +224,7 @@ export function WorkOrders({ active, go, handoff }) {
       },
       {
         num: 4,
-        title: '静态任务',
+        title: '待下发工序',
         desc: routeDone ? '工序版本 ' + prog.routing_plan_count : '待编排',
         done: routeDone,
         active: nestDone && !routeDone,
@@ -275,7 +275,7 @@ export function WorkOrders({ active, go, handoff }) {
     } else if (!routeDone) {
       primaryBtn = (
         <Button type="primary" onClick={() => go('routing', { batchId: wo.batch_id, jobId: job?.job_id, foamIndex: 0, lineView: true })}>
-          生成静态任务
+          生成工序
         </Button>
       );
     } else if (!prodDone) {

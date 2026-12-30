@@ -251,7 +251,7 @@
   background: var(--surface);
   opacity: 0;
 }
-.station-ports:hover b::before { opacity: 1; }
+.station-ports:hover b::before, .line-node[data-link=true] .station-ports b::before { opacity: 1; }
 .line-node[data-link=true] .station-ports b:hover::before {
   background: var(--teal);
   box-shadow: 0 0 0 4px var(--mint);
@@ -289,15 +289,10 @@
 .line-outputs > div { display: flex; gap: 6px; justify-content: space-between; align-items: center; overflow-wrap: anywhere; }
 .line-outputs button { text-align: left; }
 .line-edge { cursor: pointer; fill: none; }
-.edge-hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; vector-effect: non-scaling-stroke; }
-.edge-stroke { --tip: url(#line-arrow); stroke: var(--muted); stroke-width: 2; marker-end: var(--tip); pointer-events: none; }
-.edge-stroke[data-both=true] { marker-start: var(--tip); }
-.line-edge:is(:hover, :focus-visible, [aria-pressed=true]) .edge-stroke {
-  stroke: var(--teal);
-  stroke-width: 3;
-  --tip: url(#line-highlight);
-}
-.line-edge[aria-pressed=true] .edge-hit { stroke: color-mix(in srgb, var(--teal) 12%, transparent); }
+.edge-hit { stroke: transparent; stroke-width: 24; pointer-events: stroke; vector-effect: non-scaling-stroke; }
+.line-edge .conveyor-rail { pointer-events: stroke; }
+.line-edge[aria-pressed=true] .edge-hit { stroke: color-mix(in srgb, var(--teal) 16%, transparent); }
+.conveyor-hint { font-size: 13px; line-height: 1.65; color: var(--muted); margin: 8px 0; }
 .line-node[data-endpoint=true], .line-node[data-linked=true] { border-color: var(--teal); background: var(--mint); }
 .line-node[data-link=true] { cursor: crosshair; touch-action: auto; }
 .line-properties > label select { width: 100%; min-width: 0; }
@@ -345,3 +340,25 @@
   .model-library { grid-template-columns: minmax(0, 1fr); }
   .model-list { display: flex; overflow: auto; }
 }
+
+.ledger-demo, .shelf-label button {
+  padding: 0;
+  background: transparent;
+  color: var(--teal);
+  border: none;
+  text-align: left;
+  font-size: 13px;
+}
+.ledger-demo:is(:hover, :focus-visible) { outline: 1px solid var(--teal); border-radius: 4px; }
+.model-list button { position: relative; }
+.model-list button::after {
+  content: '3D';
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 600;
+}
+.model-library .model-list button { grid-template-rows: 90px auto 1fr; align-items: start; }
+.model-library .model-list button span { font-size: 13px; text-wrap: balance; }

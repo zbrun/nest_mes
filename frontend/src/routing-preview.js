@@ -3,15 +3,19 @@ import { placementGroups } from './material-appearance.js';
 const blankColor = '#91a2ae';
 const scrapColor = '#cfd5d9';
 
-function splitBlocks(blocks, { axis, position, min, max }, layer) {
+export function intersectsCut(block, { axis, position, min, max }, layer) {
+  if (block.kind === 'scrap' || position <= block.min[axis] || position >= block.max[axis]) return false;
+  const copy = layer ? Math.floor((block.min[2] - min[2]) / layer.thickness) : 0;
+  if (layer && (copy < 0 || copy >= layer.repeat)) return false;
+  const offset = layer ? copy * layer.thickness : 0;
+  return block.min[2] >= min[2] + offset && block.max[2] <= max[2] + offset &&
+    min[0] <= block.min[0] && block.max[0] <= max[0] && min[1] <= block.min[1] && block.max[1] <= max[1];
+}
+
+export function splitBlocks(blocks, cut, layer) {
+  const { axis, position } = cut;
   return blocks.flatMap((block) => {
-    if (position <= block.min[axis] || position >= block.max[axis]) return [block];
-    const copy = layer ? Math.floor((block.min[2] - min[2]) / layer.thickness) : 0;
-    if (layer && (copy < 0 || copy >= layer.repeat)) return [block];
-    const offset = layer ? copy * layer.thickness : 0;
-    const covered = block.min[2] >= min[2] + offset && block.max[2] <= max[2] + offset &&
-      min[0] <= block.min[0] && block.max[0] <= max[0] && min[1] <= block.min[1] && block.max[1] <= max[1];
-    if (!covered) return [block];
+    if (!intersectsCut(block, cut, layer)) return [block];
     const lowerMax = [...block.max];
     lowerMax[axis] = position;
     const upperMin = [...block.min];
@@ -20,7 +24,7 @@ function splitBlocks(blocks, { axis, position, min, max }, layer) {
   });
 }
 
-function repeatedLayer(foam, { region, cuts }) {
+export function repeatedLayer(foam, { region, cuts }) {
   if (!cuts?.length || cuts[0].axis === 2) return;
   const section = foam.sections.find(({ x, length }) => region.min[0] === x && region.max[0] === x + length);
   return section?.layers.find(({ z, thickness, repeat }) => (
@@ -28,7 +32,7 @@ function repeatedLayer(foam, { region, cuts }) {
   ));
 }
 
-function blockColor({ min, max }, groups) {
+export function blockAppearance({ min, max }, groups) {
   let containsParts = false;
   for (const { z, repeat, thickness, parts } of groups) {
     if (min[2] >= z + repeat * thickness || max[2] <= z) continue;
@@ -36,12 +40,12 @@ function blockColor({ min, max }, groups) {
     const exactLayer = Number.isInteger(layer) && layer >= 0 && layer < repeat && max[2] - min[2] === thickness;
     for (const { x, y, l, w, fill } of parts) {
       if (exactLayer && min[0] === x && min[1] === y && max[0] === x + l && max[1] === y + w) {
-        return fill;
+        return { fill, kind: 'finished' };
       }
       if (min[0] < x + l && x < max[0] && min[1] < y + w && y < max[1]) containsParts = true;
     }
   }
-  return containsParts ? blankColor : scrapColor;
+  return containsParts ? { fill: blankColor, kind: 'blank' } : { fill: scrapColor, kind: 'scrap' };
 }
 
 export function routingPicture(foam, plan, stepIndex, groups = placementGroups(foam)) {
@@ -63,7 +67,7 @@ export function routingPicture(foam, plan, stepIndex, groups = placementGroups(f
     return {
       x, y, z, l: max[0] - min[0], w: max[1] - min[1],
       top: z + max[2] - min[2],
-      fill: stepIndex < 0 ? blankColor : blockColor(block, groups),
+      fill: stepIndex < 0 ? blankColor : blockAppearance(block, groups).fill,
     };
   });
   return {

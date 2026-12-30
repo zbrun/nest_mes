@@ -1,0 +1,72 @@
+.muye-gallery {
+  display: grid;
+  gap: 24px;
+  padding: 2px 6px 16px;
+}
+.muye-model-group { min-width: 0; }
+.muye-model-group h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--navy);
+}
+.muye-model-group h2 span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.muye-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(216px, 100%), 1fr));
+  gap: 12px;
+}
+.muye-model-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--navy);
+}
+.muye-model-card:is(:hover, :focus-visible) {
+  border-color: var(--teal);
+  background: var(--mint);
+}
+.muye-model-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.8;
+  object-fit: contain;
+  background: var(--stripe);
+}
+.muye-card-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.muye-card-info strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--navy);
+}
+.muye-card-action {
+  display: flex;
+  grid-area: 1 / 2 / 3 / 3;
+  font-size: 23px;
+  color: var(--teal);
+}

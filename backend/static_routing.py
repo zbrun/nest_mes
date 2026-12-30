@@ -148,9 +148,9 @@ def static_plan(snapshot, line):
                   revision=line["revision"], issues=[], tasks=[])
     errors = result["issues"]
     if line.get("simulation"):
-        errors.append("模拟产线不能用于静态任务")
+        errors.append("系统模拟产线不能用于生产工序")
     if not nodes or any(n.get("outputs") is None for n in nodes.values()):
-        errors.append("产线尚未配置有向拓扑，请在产线设备中编辑并保存连线")
+        errors.append("产线尚未配置有向拓扑，请在产线设备中编辑并保存传送带")
     if errors:
         return result
     blocked = {c: station_issues(n) for c, n in nodes.items()}
@@ -220,7 +220,7 @@ def static_plan(snapshot, line):
         else:
             reached, reasons = paths_to(nodes, paths, viable, size, rules, blocked)
             if not reached:
-                errors.append(f"「{op}」从 {'、'.join(paths)} 到 {'、'.join(viable)} 无可用有向路径，请检查单向箭头与双向口")
+                errors.append(f"「{op}」从 {'、'.join(paths)} 到 {'、'.join(viable)} 无可用有向路径，请检查传送带方向与双向口")
                 errors.extend(dict.fromkeys([*reasons, *exclusions[pos-1], *exclusions[pos]]))
                 return result
             paths = reached

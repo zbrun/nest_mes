@@ -20,6 +20,7 @@ import { Nesting } from './pages/Nesting.jsx';
 import { Routing } from './pages/Routing.jsx';
 import { Production } from './pages/Production.jsx';
 import { Lines } from './pages/Lines.jsx';
+import { catalog } from './components/muye/catalog.mjs';
 import { Quality } from './pages/Quality.jsx';
 import { Traceability } from './pages/Traceability.jsx';
 import '@arco-design/web-react/es/Alert/style/css.js';
@@ -56,8 +57,13 @@ const modules = [
   ['traceability', '生产追溯', IconHistory],
 ];
 
+const requestedDemo = new URLSearchParams(location.search).get('demo');
+const initialModule = ['shift', 'production'].includes(requestedDemo) ? 'production'
+  : catalog.some(spec => spec.id === requestedDemo) ? 'lines' : 'dashboard';
+
 function App() {
-  const [active, setActive] = useViewState('module', 'dashboard', modules.map(([id]) => id));
+  const [active, setActive] = useViewState('module', initialModule, modules.map(([id]) => id));
+  const [lineId, setLineId] = useViewState('lineId', new URLSearchParams(location.search).get('line') || '');
   usePagePosition(active);
   const [handoff, setHandoff] = useState(null);
   function go(page, data = {}) {
@@ -121,8 +127,8 @@ function App() {
           <div hidden={active !== 'workorders'}><WorkOrders active={active === 'workorders'} go={go} handoff={handoff} /></div>
           <div hidden={active !== 'nesting'}><Nesting active={active === 'nesting'} go={go} handoff={handoff} /></div>
           <div className="viewport-slot" hidden={active !== 'routing'}><Routing active={active === 'routing'} go={go} handoff={handoff} /></div>
-          <div className="viewport-slot" hidden={active !== 'production'}><Production active={active === 'production'} go={go} handoff={handoff} /></div>
-          <div className="viewport-slot" hidden={active !== 'lines'}><Lines active={active === 'lines'} go={go} /></div>
+          <div className="viewport-slot" hidden={active !== 'production'}><Production lineId={lineId} setLineId={setLineId} active={active === 'production'} go={go} handoff={handoff} /></div>
+          <div className="viewport-slot" hidden={active !== 'lines'}><Lines lineId={lineId} setLineId={setLineId} active={active === 'lines'} go={go} /></div>
           <div hidden={active !== 'quality'}><Quality active={active === 'quality'} go={go} handoff={handoff} /></div>
           <div hidden={active !== 'traceability'}><Traceability active={active === 'traceability'} go={go} handoff={handoff} /></div>
         </main>

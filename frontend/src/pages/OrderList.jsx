@@ -68,7 +68,7 @@ function OrderProgress({ order, go, onClose, refresh }) {
     {(order.foams || []).map((foam) => {
       const context = { batchId: order.batch_id, ...schedule, ...foam };
       const page = foam.runId || foam.planId ? 'production' : 'routing';
-      const action = page === 'production' ? '生产执行' : '生成静态任务';
+      const action = page === 'production' ? '生产执行' : '生成工序';
       return <div className="foam-toolbar" key={foam.jobId + '/' + foam.foamIndex}>
         <span>排料 #{foam.jobId} · 第 {foam.foamIndex + 1} 块 · {foam.material} · {foam.stock}</span>
         <span>{foam.task ? '#' + foam.task.id + ' ' + foam.task.action : foam.runId ? '已报工' : foam.planId ? '待下发' : '待生成工序'}</span>

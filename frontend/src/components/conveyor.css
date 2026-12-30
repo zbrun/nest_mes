@@ -1,0 +1,23 @@
+.conveyor {
+  --rail: var(--muted);
+  --bed: color-mix(in srgb, var(--rail) 12%, var(--surface));
+  --roller: color-mix(in srgb, var(--rail) 33%, var(--surface));
+  fill: none;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.conveyor[data-muted=true] { opacity: .42; }
+.conveyor[data-active=true], .conveyor[data-running=true], .line-edge:is(:hover, :focus-visible) .conveyor {
+  --rail: var(--teal);
+  opacity: 1;
+}
+.conveyor-rail { stroke: var(--rail); stroke-width: 18; }
+.conveyor-bed { stroke: var(--bed); stroke-width: 14; }
+.conveyor-rollers { stroke: var(--roller); stroke-width: 12; stroke-dasharray: 3 4; }
+.conveyor-direction { fill: none; stroke: var(--rail); stroke-width: 2.6; stroke-linecap: round; }
+.conveyor[data-running=true] .conveyor-rollers { animation: conveyor-travel .38s linear infinite; }
+.conveyor[data-reverse=true] .conveyor-rollers { animation-direction: reverse; }
+@keyframes conveyor-travel { to { stroke-dashoffset: -7; } }
+@media (prefers-reduced-motion: reduce) {
+  .conveyor[data-running=true] .conveyor-rollers { animation: none; }
+}

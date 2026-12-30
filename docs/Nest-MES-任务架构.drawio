@@ -1,0 +1,427 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device" compressed="false">
+  <diagram id="nest-mes-1" name="01　分层架构">
+    <mxGraphModel dx="1720" dy="1140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1140" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="kicker" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;NEST MES      /      海绵切割生产管理      /      01  /  03&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#007B67;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="26" width="770" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="title" parent="1" vertex="1" value="&lt;span style=&quot;font-size:35px&quot;&gt;&lt;b&gt;海绵切割 MES 分层架构&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#133B55;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="62" width="1040" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;蓝色模块复用现有项目，绿色模块是建议新增能力。外部系统的接口、协议和现场接线需逐项确认。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="120" width="1622" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="leg0" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;已有基础&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="1112" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="leg1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;建议新增&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1302" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="leg2" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;外部待对接&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="1492" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="row0" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;01&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;访问入口" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=18;fontColor=#FFFFFF;fillColor=#183951;strokeColor=#183951;strokeWidth=1.5;">
+          <mxGeometry x="48" y="182" width="166" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="row1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;02&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;业务处理" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=18;fontColor=#FFFFFF;fillColor=#183951;strokeColor=#183951;strokeWidth=1.5;">
+          <mxGeometry x="48" y="347" width="166" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="row2" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;03&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;任务协调" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=18;fontColor=#FFFFFF;fillColor=#183951;strokeColor=#183951;strokeWidth=1.5;">
+          <mxGeometry x="48" y="512" width="166" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="row3" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;04&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;存储与集成" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=18;fontColor=#FFFFFF;fillColor=#183951;strokeColor=#183951;strokeWidth=1.5;">
+          <mxGeometry x="48" y="677" width="166" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="row4" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;05&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;现场边界" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=18;fontColor=#FFFFFF;fillColor=#183951;strokeColor=#183951;strokeWidth=1.5;">
+          <mxGeometry x="48" y="842" width="166" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="ui" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;React 业务工作台&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;客户订单、物料、排产&lt;br/&gt;「产线设备」保存工位与连接" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="252" y="182" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="team" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;工艺复核工作台&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;校验机台能力与刀具配置&lt;br/&gt;审批、冻结与撤回工艺版本" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="624" y="182" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="person" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;班组与个人任务终端&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;按机台和角色指派、改派&lt;br/&gt;扫码接单、开工、交接与报工" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="996" y="182" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="erp" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;ERP&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;订单、交期与主数据&lt;br/&gt;接收完工与入库结果" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="1368" y="182" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="orders" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;FastAPI 订单与排产&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;订单行、产品和物料清单&lt;br/&gt;工单、排产与放行" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="252" y="347" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="nest" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;排料与路径计算&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;按材质与泡体求解、核对&lt;br/&gt;工序拓扑校验与版本快照" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="624" y="347" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="exe" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;生产执行&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;读取「产线设备」已保存的产线&lt;br/&gt;按工位和设备执行、报工" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="996" y="347" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="bridge" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;业务接口适配&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;外部编号映射、重复请求去重&lt;br/&gt;结果回传与人工对账" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1368" y="347" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="rbac" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;身份与授权&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;人员、角色、班次与技能&lt;br/&gt;校验权限和数据范围" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="252" y="512" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="pool" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;派工与接替&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;班组候选池、主责与协助&lt;br/&gt;交接双签、超时升级" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="624" y="512" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="work" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;统一工作项&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;关联生产任务、质检与维修&lt;br/&gt;按设备、角色、个人查询" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="996" y="512" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="journal" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;消息收发记录&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;事务内记录待发消息&lt;br/&gt;收件去重、重试与对账" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1368" y="512" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="store" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;SQLite 及 WAL&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;production_lines 保存产线配置&lt;br/&gt;mes_machines 保存设备台账" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="252" y="677" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="data" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;同库扩展表&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;人员与派工、工作项与资源&lt;br/&gt;交接和审计历史" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="624" y="677" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="gw" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;车间边缘网关&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;校验机台、任务和程序版本&lt;br/&gt;缓存指令与回执，断线后对账" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="996" y="677" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="wcs" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;WCS 或 AGV 调度&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;搬运、库位和接料确认&lt;br/&gt;回传物流任务号及到位结果" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="1368" y="677" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="backup" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;备份与恢复&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;一致性备份、异机留存&lt;br/&gt;按恢复演练核对任务与回执" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="252" y="842" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="native" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;MYPX 导出接口&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;依赖 Windows 导出器与厂商库&lt;br/&gt;按现场环境验证生成与下载" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="624" y="842" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="machine" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;切割机上位机与 PLC&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;上位机核对程序并回传状态&lt;br/&gt;本地控制器执行动作与安全联锁" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="996" y="842" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="conveyor" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;仓储与输送设备&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;按源、目标和物料码执行转送&lt;br/&gt;扫码或设备信号核实交接" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="1368" y="842" width="304" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-ui-orders" parent="1" source="ui" target="orders" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-team-nest" parent="1" source="team" target="nest" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-person-exe" parent="1" source="person" target="exe" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-erp-bridge" parent="1" source="erp" target="bridge" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-nest" parent="1" source="orders" target="nest" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nest-exe" parent="1" source="nest" target="exe" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-exe-bridge" parent="1" source="exe" target="bridge" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-orders-rbac" parent="1" source="orders" target="rbac" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-rbac-store" parent="1" source="rbac" target="store" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nest-pool" parent="1" source="nest" target="pool" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-pool-work" parent="1" source="pool" target="work" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-rbac-pool" parent="1" source="rbac" target="pool" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-exe-work" parent="1" source="exe" target="work" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-work-journal" parent="1" source="work" target="journal" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-bridge-journal" parent="1" source="bridge" target="journal" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-pool-data" parent="1" source="pool" target="data" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-work-gw" parent="1" source="work" target="gw" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-gw-wcs" parent="1" source="gw" target="wcs" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-store-backup" parent="1" source="store" target="backup" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-native-machine" parent="1" source="native" target="machine" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-gw-machine" parent="1" source="gw" target="machine" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#0A8578;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-wcs-conveyor" parent="1" source="wcs" target="conveyor" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="notes" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;服务端统一校验业务动作。现场设备通过网关交换指令和回执，拒绝直接写库。MES 不承担急停、门禁或运动控制。&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="48" y="990" width="1624" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="foot" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;图 01　箭头表示主要业务联系。MYPX 文件可由人工受控导入，自动下发需先完成机型、程序和回执联调。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="1082" width="1624" height="34" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="nest-mes-2" name="02　组合线与当班分工">
+    <mxGraphModel dx="1720" dy="1140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1140" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="kicker" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;NEST MES      /      海绵切割生产管理      /      02  /  03&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#007B67;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="26" width="770" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="title" parent="1" vertex="1" value="&lt;span style=&quot;font-size:35px&quot;&gt;&lt;b&gt;生产执行示例　GV6-GHH8 组合线&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#133B55;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="62" width="1040" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;「生产执行」只读取「产线设备」中已保存的非模拟产线。下图是未联机的排班示例，工位和设备以所选产线的实际配置为准。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="120" width="1622" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="leg0" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;建议工位和岗位&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1112" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="leg1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;需联调验证&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="1302" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="leg2" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;原有配置参考&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="1492" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="nextIN" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;01    STORE 原泡出库&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;仓管员&lt;br/&gt;按工单从指定库位取料&lt;br/&gt;核对原泡码、材质和尺寸" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="48" y="182" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextAGV" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;02    AGV 送泡&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;仓管员派车，片切操作员接收&lt;br/&gt;核对取料点与 H1 接料位&lt;br/&gt;记录送达和接料确认" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="472" y="182" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextH1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;03    H1  GHH8 水平片切&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;片切操作员&lt;br/&gt;核对程序，检查首层厚度&lt;br/&gt;按层号清点并交出片材" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="896" y="182" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextBUF" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;04    过渡台转送&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;片切操作员发料，立切操作员接料&lt;br/&gt;核对层组、朝向和接料位&lt;br/&gt;双方确认交接完成" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1320" y="182" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextV1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;05    V1  GV6 立切&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;立切操作员&lt;br/&gt;核对进料方向、刀路和首件&lt;br/&gt;分宽后记下件数与批次" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1320" y="393" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextT1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;06    T1 人工翻转&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;辅工&lt;br/&gt;按工艺图翻转并分料&lt;br/&gt;核对正反面、件数和标签" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="896" y="393" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextS1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;07    S1 分拣包装&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;分拣员、质检员、包装员分别签收&lt;br/&gt;清点送检，放行后再包装&lt;br/&gt;记录合格数、隔离数和包码" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="472" y="393" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="nextOUT" parent="1" vertex="1" value="&lt;span style=&quot;font-size:21px&quot;&gt;&lt;b&gt;08    OUT 成品入库&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;仓管员&lt;br/&gt;按包码检查放行记录和库位&lt;br/&gt;确认入库并登记合格产量" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="48" y="393" width="352" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nextIN-nextAGV" parent="1" source="nextIN" target="nextAGV" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nextAGV-nextH1" parent="1" source="nextAGV" target="nextH1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nextH1-nextBUF" parent="1" source="nextH1" target="nextBUF" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nextBUF-nextV1" parent="1" source="nextBUF" target="nextV1" edge="1" value="接料" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="27" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-nextV1-nextT1" parent="1" source="nextV1" target="nextT1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nextT1-nextS1" parent="1" source="nextT1" target="nextS1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-nextS1-nextOUT" parent="1" source="nextS1" target="nextOUT" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="duty" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;班组长按工位派工&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;每项作业只设一名主责人。分拣、质检、包装分别派工。&lt;br/&gt;临时换人先核资质，再交接在制品和剩余数量。" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="48" y="563" width="800" height="107" as="geometry" />
+        </mxCell>
+        <mxCell id="gate" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;GV6 的立切程序仍需适配&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;GV6 属于 CK。现有立切规划只匹配 GHL。&lt;br/&gt;完成刀路校验、试切和回执测试前，不自动下发程序。" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#7C450E;fillColor=#FFF3E2;strokeColor=#D8A05B;strokeWidth=1.5;">
+          <mxGeometry x="872" y="563" width="800" height="107" as="geometry" />
+        </mxCell>
+        <mxCell id="oldTitle" parent="1" vertex="1" value="&lt;span style=&quot;font-size:25px&quot;&gt;&lt;b&gt;原有配置参考　TEST-01 海绵切割试产线&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#133B55;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="700" width="1610" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="oldIntro" parent="1" vertex="1" value="&lt;span style=&quot;font-size:18px&quot;&gt;以下为已保存的六个工位。选择 TEST-01 时，V1 仍绑定 GHL4。若要改用 GV6，须先在「产线设备」中核对并保存绑定。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="754" width="1624" height="37" as="geometry" />
+        </mxCell>
+        <mxCell id="IN" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;TEST-01-IN&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;WCS&lt;br/&gt;原泡上料库" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="48" y="817" width="234" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="H1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;TEST-01-H1&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;GHH8&lt;br/&gt;水平片切" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="326" y="817" width="234" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="V1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;TEST-01-V1&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;GHL4&lt;br/&gt;横切与竖切" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="604" y="817" width="234" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="T1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;TEST-01-T1&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;manual&lt;br/&gt;翻转分料" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="882" y="817" width="234" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="S1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;TEST-01-S1&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;manual-sort&lt;br/&gt;成品分拣" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="1160" y="817" width="234" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="OUT" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;TEST-01-OUT&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;WCS&lt;br/&gt;成品入库" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="1438" y="817" width="234" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-IN-H1" parent="1" source="IN" target="H1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-H1-V1" parent="1" source="H1" target="V1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;startArrow=block;startFill=1;startSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-V1-T1" parent="1" source="V1" target="T1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-T1-S1" parent="1" source="T1" target="S1" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-S1-OUT" parent="1" source="S1" target="OUT" edge="1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="original" parent="1" vertex="1" value="&lt;span style=&quot;font-size:18px&quot;&gt;&lt;b&gt;原线允许 H1 与 V1 双向转送，反向时由 V1 退料、H1 反向上料。&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;另一条试验线「测试01」配置为 M2 仓储 → M3 GHH8 → M4 GV6 → M1 人工分拣。两条原线的绑定均保持不变。" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="48" y="955" width="1624" height="89" as="geometry" />
+        </mxCell>
+        <mxCell id="foot" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;图 02　设备型号与组合线加工顺序取自牧野设备目录 devices.json。原有工位与连接取自本地 ost.sqlite3 的 production_lines 和 mes_machines。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="1082" width="1624" height="34" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="nest-mes-3" name="03　任务与人员模型">
+    <mxGraphModel dx="1720" dy="1140" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1140" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="kicker" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;NEST MES      /      海绵切割生产管理      /      03  /  03&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#007B67;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="26" width="770" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="title" parent="1" vertex="1" value="&lt;span style=&quot;font-size:35px&quot;&gt;&lt;b&gt;同一工作项的三种任务视图&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#133B55;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="62" width="1040" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;图中连线表示业务关联。每道生产任务最多绑定一个工作项，非生产业务可独立派工。工作项、角色与人员均保留稳定编号。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="120" width="1622" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="leg0" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;现有业务对象&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="1112" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="leg1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;拟新增对象&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1302" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="leg2" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;&lt;b&gt;规则与视图&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="1492" y="48" width="178" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="plan" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;routing_plans&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;工序方案与排料记录&lt;br/&gt;保留泡体、刀位与工序快照&lt;br/&gt;复核产线版本与设备参数" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="48" y="187" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="run" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;production_runs&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;按工件组织一次执行&lt;br/&gt;按产线 ID 关联已保存的配置&lt;br/&gt;保留工序方案与执行模式" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="481" y="187" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="prod" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;production_tasks&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;工序执行状态的权威记录&lt;br/&gt;任务序号、前置任务、工位快照&lt;br/&gt;状态版本与 MYPX 程序" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="914" y="187" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="event" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;production_task_events&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;开工、暂停、异常与完工&lt;br/&gt;关联末工序分件回执&lt;br/&gt;保留原流程的数量记录" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="1347" y="187" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="assets" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;mes_machines&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;台账 ID 与唯一设备编码&lt;br/&gt;机型、选件、参数与运行状态&lt;br/&gt;人工和仓储工位同样登记" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#153F62;fillColor=#E9F2FA;strokeColor=#8BAECF;strokeWidth=1.5;">
+          <mxGeometry x="48" y="407" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="res" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;task_resources&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;工作项与资源的关联&lt;br/&gt;标记主机、发料端或接料端&lt;br/&gt;区分计划占用和实际锁定" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="481" y="407" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="wi" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;work_items&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;统一编号、类型、期限与责任角色&lt;br/&gt;production_task_id 可空且唯一&lt;br/&gt;生产执行状态从原任务读取" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="914" y="407" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;task_events&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;工作项事件、操作者与时间&lt;br/&gt;签收、转派、交接与审批&lt;br/&gt;关联原任务事件，避免重复计产" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1347" y="407" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="emp" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;人员档案&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;员工编号、账号、所属班组&lt;br/&gt;人员与登录身份可追溯&lt;br/&gt;停用账号后保留历史" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="48" y="627" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="role" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;角色、排班与资质&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;角色权限和工厂、产线范围&lt;br/&gt;在岗时段与机型授权有效期&lt;br/&gt;接单和开工时分别校验" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="481" y="627" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ass" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;assignments&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;关联工作项、人员和角色&lt;br/&gt;主责、协助、指派人与起止时间&lt;br/&gt;执行期间仅一名有效主责" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="914" y="627" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="hand" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;交接记录&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;原主责与接替人分别签收&lt;br/&gt;记录剩余数量、物料位置与风险&lt;br/&gt;保留两段责任历史" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=16;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="1347" y="627" width="325" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-plan-run" parent="1" source="plan" target="run" edge="1" value="引用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-run-prod" parent="1" source="run" target="prod" edge="1" value="1 对多" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-prod-event" parent="1" source="prod" target="event" edge="1" value="1 对多" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-assets-res" parent="1" source="assets" target="res" edge="1" value="1 对多" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-wi-res" parent="1" source="wi" target="res" edge="1" value="0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-wi-audit" parent="1" source="wi" target="audit" edge="1" value="1 对多" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-emp-role" parent="1" source="emp" target="role" edge="1" value="任职" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-role-ass" parent="1" source="role" target="ass" edge="1" value="准入" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-ass-hand" parent="1" source="ass" target="hand" edge="1" value="交接" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-prod-wi" parent="1" source="prod" target="wi" edge="1" value="可选一对一" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="50" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-wi-ass" parent="1" source="wi" target="ass" edge="1" value="0..N 条派工" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="51" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-event-audit" parent="1" source="event" target="audit" edge="1" value="关联来源" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#537894;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="42" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-hand-audit" parent="1" source="hand" target="audit" edge="1" value="记录交接" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#08796B;strokeWidth=2;fontFamily=PingFang SC;fontSize=15;fontColor=#294961;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="42" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="views" parent="1" vertex="1" value="&lt;span style=&quot;font-size:24px&quot;&gt;&lt;b&gt;看板读取同一工作项，禁止按视图复制报工&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#133B55;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="803" width="1624" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="view0" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;按设备看队列&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;从资源关联查询当前任务、后续任务和主责人。&lt;br/&gt;转送在两端可见，按工作项编号去重。" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="48" y="862" width="524" height="109" as="geometry" />
+        </mxCell>
+        <mxCell id="view1" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;按角色看待办&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;按责任角色、站点和班次筛选候选工作项。&lt;br/&gt;无人符合资质时提醒班组长，不自动越权派工。" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="598" y="862" width="524" height="109" as="geometry" />
+        </mxCell>
+        <mxCell id="view2" parent="1" vertex="1" value="&lt;span style=&quot;font-size:20px&quot;&gt;&lt;b&gt;按个人看责任&lt;/b&gt;&lt;/span&gt;&lt;br/&gt;按员工编号查询待签收、在做和已交接记录。&lt;br/&gt;签收与交接变更责任，设备回执不替代个人确认。" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#223E54;fillColor=#F3F6F9;strokeColor=#D2DCE6;strokeWidth=1.5;">
+          <mxGeometry x="1148" y="862" width="524" height="109" as="geometry" />
+        </mxCell>
+        <mxCell id="commit" parent="1" vertex="1" value="&lt;span style=&quot;font-size:19px&quot;&gt;&lt;b&gt;开工事务需同时校验人员授权、任务版本、前置步骤和资源占用。转送同时锁定发料端与接料端，失败时整笔回滚。&lt;/b&gt;&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=center;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#085E55;fillColor=#E4F5F0;strokeColor=#73B9AA;strokeWidth=1.5;">
+          <mxGeometry x="48" y="993" width="1624" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="foot" parent="1" vertex="1" value="&lt;span style=&quot;font-size:16px&quot;&gt;图 03　关系为目标方案示意。已绑定生产任务的工作项沿用生产状态，独立质检、维修或审批工作项自行记录业务状态。&lt;/span&gt;" style="html=1;whiteSpace=wrap;rounded=1;arcSize=8;align=left;verticalAlign=middle;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=PingFang SC;fontSize=17;fontColor=#506B7D;fillColor=none;strokeColor=none;strokeWidth=1.5;">
+          <mxGeometry x="48" y="1082" width="1624" height="34" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

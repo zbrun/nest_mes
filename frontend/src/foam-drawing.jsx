@@ -5,7 +5,7 @@ import { layerParts, placedParts, placementGroups } from './material-appearance.
 
 const initialAngle = { yaw: Math.PI / 4, pitch: Math.PI / 6 };
 
-export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, orbit, frameScale = 1, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
+export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, plane, rotation = 0, orbit, frameScale = 1, showOutline = true, label = '泡体 3D 排料图', fallback = '当前浏览器无法使用 WebGL，可查看右侧三视图。' }) {
   const [l, w, h] = size;
   const host = useRef(null);
   const draw = useRef(null);
@@ -82,7 +82,8 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
       orbit.current = controls;
     }
     const geometry = new THREE.BoxGeometry(1, 1, 1);
-    const material = new THREE.MeshLambertMaterial();
+    // Keep the seams visible where freshly cut faces still touch.
+    const material = new THREE.MeshLambertMaterial({ polygonOffset: !showOutline, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const matrix = new THREE.Matrix4();
     const unitEdges = new THREE.EdgesGeometry(geometry);
     const corners = unitEdges.getAttribute('position');
@@ -95,7 +96,8 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
     const cutMaterial = new THREE.MeshBasicMaterial({ color: '#e58931', side: THREE.DoubleSide, transparent: true, opacity: 0.64, depthTest: false, depthWrite: false });
     const model = new THREE.Group();
     const shapes = new THREE.Group();
-    model.add(new THREE.LineSegments(edges, outline), shapes);
+    if (showOutline) model.add(new THREE.LineSegments(edges, outline));
+    model.add(shapes);
     scene.add(model);
 
     function clearShapes() {
@@ -180,13 +182,13 @@ export function Foam3D({ size, parts, angle = initialAngle, zoom = 1, pointer, p
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [l, w, h, orbit]);
+  }, [l, w, h, orbit, showOutline]);
   useEffect(() => {
     update.current?.(parts, plane);
-  }, [l, w, h, parts, plane, orbit]);
+  }, [l, w, h, parts, plane, orbit, showOutline]);
 
   return <div {...pointer} className="foam-model" role="img" aria-label={label} ref={host}>
-    {unavailable && <p>{fallback}</p>}
+    {unavailable && (typeof fallback === 'string' ? <p>{fallback}</p> : fallback)}
   </div>;
 }
 

@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -36,7 +37,11 @@ class EquipmentTest(unittest.TestCase):
         for item in models:
             if item['image']:
                 img = Path(__file__).resolve().parents[1] / 'frontend/public' / item['image'].lstrip('/')
-                self.assertEqual(img.read_bytes()[:2], b'BM')
+                header = img.read_bytes()[:12]
+                if img.suffix == '.webp':
+                    self.assertEqual((header[:4], header[8:]), (b'RIFF', b'WEBP'))
+                else:
+                    self.assertEqual(header[:2], b'BM')
             params = {key: field[1] for key, field in item['parameters'].items()}
             payload = dict(code='M-' + item['model'], model=item['model'], name=item['name'],
                            station_kind=item['kind'], parameters=params, options=item['options'])
@@ -46,6 +51,48 @@ class EquipmentTest(unittest.TestCase):
         self.assertEqual(MODELS['H6']['image'], '/machines/Machine4.bmp')
         self.assertEqual(MODELS['GHL3']['image'], '/machines/Machine3.1.bmp')
         self.assertNotIn('Range.Z.To', MODELS['HV-V']['parameters'])
+
+    def test_3d_models_match_the_line_and_ledger(self):
+        path = Path(__file__).resolve().parents[1] / 'frontend/src/components/muye/devices.json'
+        devices = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual(len(devices), 15)
+        models = self.client.get('/api/mes/machine-models').json()
+        self.assertEqual(len(models), len({item['model'] for item in models}))
+        self.assertEqual(
+            [(m['model'], m['name'], m['kind'], m['image']) for m in models[:len(devices)]],
+            [(d['id'], d['title'], d['kind'], f"/machines/muye/{d['id']}.webp") for d in devices],
+        )
+        stations = [dict(code=f'S{i}', name=d['title'], kind=d['kind'], model=d['id'],
+                         outputs=[f'S{i+1}'] if i + 1 < len(devices) else [])
+                    for i, d in enumerate(devices)]
+        saved = self.client.post(self.lines, json=dict(code='L', name='展示线', stations=stations))
+        self.assertEqual(saved.status_code, 201, saved.text)
+        reopened = self.client.get(self.lines).json()[0]
+        ledger = {row['code']: row for row in self.client.get(self.machines).json()}
+        self.assertEqual(len(reopened['stations']), len(devices))
+        for device, station in zip(devices, reopened['stations']):
+            machine = ledger[station['machine_code']]
+            self.assertEqual((station['model'], machine['model'], machine['station_kind'], machine['name']),
+                             (device['id'], device['id'], device['kind'], device['title']))
+
+    def test_3d_only_models_do_not_inherit_controller_settings(self):
+        self.assertEqual(MODELS['GHH8']['kind'], 'GHH')
+        self.assertEqual(MODELS['GHH8']['parameters']['Range.US.To'][1], 2500)
+        self.assertEqual(MODELS['GV6']['kind'], 'CK')
+        self.assertEqual(MODELS['GV6']['parameters']['Range.X'][1], 6000)
+        for spec in MODELS.values():
+            if not spec['image'].startswith('/machines/muye/') or spec['model'] in ('GHH8', 'GV6'):
+                continue
+            self.assertEqual((spec['options'], spec['parameters'], spec['family']), ([], {}, ''))
+            self.assertNotIn(spec['kind'], ('GHH', 'GHL', 'CK'))
+        for model, kind in [('GHL8', 'GHL'), ('V6', 'CK'), ('GV8', 'CK'), ('GV6-GHH8', 'GHH')]:
+            station = dict(code='X', name=model, kind=kind, model=model)
+            result = self.client.post(self.lines, json=dict(code='T', name='错误机型', stations=[station]))
+            self.assertEqual(result.status_code, 422, result.text)
+        machine = dict(code='H5S-1', name='回转台', station_kind='VK', model='H5S')
+        for extra in [dict(parameters={'Range.Z.To': 1150}), dict(options=['双挡板'])]:
+            result = self.client.post(self.machines, json={**machine, **extra})
+            self.assertEqual(result.status_code, 422, result.text)
 
     def test_warehouse_station(self):
         models = self.client.get('/api/mes/machine-models').json()

@@ -8,7 +8,7 @@ from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, Lock
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Response
@@ -113,11 +113,17 @@ CREATE TABLE IF NOT EXISTS production_part_receipts (
 """
 
 
+# macOS 上，SQLite 打开文件和关闭最后一个 WAL 连接可能以不同顺序获取文件锁。
+# 只串行化本进程的连接开关，读写和事务仍由 SQLite 协调。
+_connection_lifecycle = Lock()
+
+
 @contextmanager
 def database():
     path = Path(os.environ.get("NEST_MES_DATABASE", Path(__file__).parent / "data/mes.sqlite3"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path, timeout=10)
+    with _connection_lifecycle:
+        connection = sqlite3.connect(path, timeout=10)
     connection.row_factory = sqlite3.Row
     try:
         connection.execute("PRAGMA foreign_keys = ON")
@@ -131,7 +137,8 @@ def database():
         with connection:
             yield connection
     finally:
-        connection.close()
+        with _connection_lifecycle:
+            connection.close()
 
 
 def save_order_batch(lines):

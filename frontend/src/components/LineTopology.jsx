@@ -3,9 +3,11 @@ import { Button, Popconfirm } from '@arco-design/web-react';
 import { IconDelete, IconPlus } from '@arco-design/web-react/icon';
 import { api, json } from '../api.js';
 import { Messages } from '../ui.jsx';
+import { byModel } from './muye/catalog.mjs';
 import { MachineImage, MachineSpec, MachineStatus, kinds } from './MachineLedger.jsx';
 import { useViewState } from '../view-state.js';
-import { W, H, connections, editLink, hasLink, linkFor } from './line-edges.js';
+import { W, H, connections, editLink, hasLink, linkFor, serializeStations } from './line-edges.js';
+import { exampleLine } from './simulation-example.js';
 import { EdgeMap, EdgeInspector, LinkPanel, StationEdges, StationPorts, WirePreview } from './LineEdges.jsx';
 import { alignStation, draftHistory, removeStation } from './line-editor.js';
 import { useCanvasZoom } from './useCanvasZoom.js';
@@ -20,7 +22,7 @@ function PortRoles({ nodes, index, change, editable }) {
   const oneOut = node.outputs.some(i => !nodes[i].outputs.includes(index));
   const auto = oneIn === oneOut ? '待指定' : oneIn ? '出料端' : '进料端';
   return node.outputs.map((dest, i) => nodes[dest].outputs.includes(index) &&
-    <label key={dest}>与 {nodes[dest].code} 双向连接
+    <label key={dest}>与 {nodes[dest].code} 的双向传送带
       <select disabled={!editable} value={node.output_roles?.[i] || ''} onChange={event => {
         const roles = node.outputs.map((_, j) => j === i ? event.target.value || null : node.output_roles?.[j] || null);
         change(index, { output_roles: roles.some(Boolean) ? roles : null });
@@ -32,8 +34,7 @@ function PortRoles({ nodes, index, change, editable }) {
     </label>);
 }
 
-export function LineTopology({ lines, models, machines, refresh, edit }) {
-  const [id, setId] = useViewState('lineId', '');
+export function LineTopology({ lines, lineId, setLineId, models, machines, refresh, edit, onTrial, onSimulate, showDemo }) {
   const [station, setStation] = useViewState('station', '');
   const [{ draft, past }, dispatch] = useReducer(draftHistory, { draft: null, past: [] });
   const typing = useRef(null);
@@ -55,7 +56,7 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
   const [error, setError] = useState('');
   const viewport = useRef(null);
   const drag = useRef(null);
-  const line = lines.find(l => String(l.id) === id) || lines[0];
+  const line = lines.find(l => String(l.id) === lineId) || lines[0];
   const originalLine = draft?.id ? lines.find(l => l.id === draft.id) : null;
   const current = draft || (line && topologyDraft(line));
   const stations = current?.stations || [];
@@ -111,8 +112,8 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
   }, [panel]);
 
   useEffect(() => {
-    if (!id && line) setId(String(line.id));
-  }, [id, line?.id]);
+    if (!lineId && line) setLineId(String(line.id));
+  }, [lineId, line?.id, setLineId]);
 
   function select(index) {
     setWire(null);
@@ -137,6 +138,27 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
     setError('');
     setDraftIndex(0);
     setStation('');
+  }
+
+  function openExampleLayout() {
+    let code = exampleLine.code;
+    let suffix = 1;
+    while (lines.some(l => l.code.toLowerCase() === code.toLowerCase())) {
+      code = 'DEMO-' + String(++suffix).padStart(2, '0');
+    }
+    const stations = topologyDraft(exampleLine).stations.map(n => ({
+      reverse_feed: false, return_material: false, ...n, machine_code: '',
+    }));
+    reset({ code, name: exampleLine.name, stations });
+  }
+
+  function trial() {
+    try {
+      const stations = serializeStations(nodes);
+      setError('');
+      setWire(null);
+      onTrial({ ...current, stations });
+    } catch (err) { setError(err.message); }
   }
 
   function dragModel(code) {
@@ -330,20 +352,19 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
     setBusy(true);
     setError('');
     try {
-      const stations = nodes.map((n, index) => ({
-        ...n, outputs: n.outputs?.map(i => nodes[i].code) ?? null,
-        output_roles: n.output_roles?.map((role, i) => nodes[n.outputs[i]].outputs.includes(index) ? role : null),
-      }));
+      const stations = serializeStations(nodes);
       const saved = await api(draft.id ? '/production/lines/' + draft.id : '/production/lines',
         json(draft.id ? 'PUT' : 'POST', { ...draft, stations }));
       reset();
-      setId(String(saved.id));
+      setLineId(String(saved.id));
       refresh();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
 
   const zoomTools = <ZoomTools scale={scale} setZoom={zoomTo} />;
+  const trialButton = onTrial && current && <Button disabled={busy || !graph || !edges.length} onClick={trial}
+    title={graph && edges.length ? '仅模拟传送带输送，不保存或下发' : '请先铺设传送带'}>模拟输送</Button>;
   return <form onSubmit={save} className="line-config" onBlur={() => { typing.current = null; }}>
     <div className="mes-toolbar">
       {draft ? <>
@@ -352,15 +373,19 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
           <label>产线名称 <input required maxLength={100} value={draft.name} onChange={e => update({ name: e.target.value }, true)} /></label>
         </div>
         <div className="actions">
+          {trialButton}
           <Button disabled={busy} onClick={() => reset()}>取消</Button>
           <Button htmlType="submit" type="primary" loading={busy} disabled={!nodes.length}>保存产线</Button>
         </div>
       </> : <>
-        <select aria-label="产线" value={line?.id ?? ''} onChange={e => { reset(); setId(e.target.value); }}>
+        <select aria-label="产线" value={line?.id ?? ''} onChange={e => { reset(); setLineId(e.target.value); }}>
           {!lines.length && <option value="">暂无产线</option>}
           {lines.map(l => <option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
         </select>
         <div className="actions">
+          {trialButton}
+          {line && <Button onClick={() => onSimulate(line.id)}>工序模拟</Button>}
+          <Button onClick={openExampleLayout}>使用示例布局</Button>
           <Button disabled={!line} onClick={() => { setDraftIndex(selected); setDraftEdge(activeEdge); dispatch({ type: 'open', draft: topologyDraft(line) }); }}>编辑拓扑</Button>
           <Button type="primary" icon={<IconPlus />} onClick={() => reset({ name: '', code: '', stations: [] })}>新增产线</Button>
         </div>
@@ -438,7 +463,7 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
           setMode={setLink} edit={editConnection} /> : node && <aside className="line-properties" key={selected}>
         <div className="mes-card-header">
           <strong>{draft ? '工位设置' : node.name}</strong>
-          {draft && <Popconfirm title="移除工位及相关连线？" onOk={remove}>
+          {draft && <Popconfirm title="移除工位及相连的传送带？" onOk={remove}>
             <Button type="text" status="danger" size="small" icon={<IconDelete />}>移除</Button>
           </Popconfirm>}
           {!draft && equipment && <MachineStatus status={equipment.status} />}
@@ -466,6 +491,7 @@ export function LineTopology({ lines, models, machines, refresh, edit }) {
         <PortRoles nodes={nodes} index={selected} change={change} editable={!!draft} />
         {!spec && <p>{kinds[node.kind]}{node.kind !== 'manual' && ' · 型号待确认'}</p>}
         <MachineSpec spec={spec} values={equipment} />
+        {byModel.has(node.model) && <Button onClick={() => showDemo(byModel.get(node.model))}>查看 3D 演示</Button>}
         {equipment && <Button onClick={() => edit(equipment, draft ? m => change(selected, deviceFields(m, node)) : null)}>
           {equipment.code} · 编辑设备
         </Button>}

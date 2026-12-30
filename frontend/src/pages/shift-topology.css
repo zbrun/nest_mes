@@ -1,0 +1,29 @@
+.execution-list .shop-toolbar { gap: 6px 10px; }
+.execution-list .actions { margin-left: auto; }
+.execution-list-summary, .execution-list-focus, .execution-list-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 0 12px 10px;
+}
+.execution-list-summary {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.execution-list-focus {
+  display: grid;
+  gap: 2px;
+  max-height: 94px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.execution-list-focus b { color: var(--navy); font-size: 14px; }
+.execution-list .current-tasks tbody tr { cursor: pointer; }
+.execution-list .current-tasks td:nth-child(4) { min-width: 0; }
+.execution-list .current-tasks :is(td, th) { padding: 10px 9px; font-size: 13px; }
+.execution-list .current-tasks td small { max-width: 160px; line-height: 1.4; }
+.execution-list .current-tasks td:nth-child(2) small { min-width: 90px; }
+.execution-list .routing-step { max-width: 160px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.execution-list-note { padding: 10px 12px; border-top: 1px solid var(--line); }

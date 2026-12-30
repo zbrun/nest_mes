@@ -215,6 +215,49 @@ class StaticTest(unittest.TestCase):
         self.assertEqual(self.client.post("/api/routing/plans", json=self.payload).status_code, 422)
         self.assertEqual(self.client.get("/api/routing/plans").json(), [])
 
+    def test_reversing_conveyor_redirects_material_through_detour(self):
+        self.nodes[2]["outputs"].append("D")
+        self.nodes.append(station("D", "manual", ["B"]))
+        self.setup_line()
+
+        def transfers():
+            report = self.check()
+            self.assertFalse(report["issues"])
+            return [(t["station_code"], t["destination"]) for t in report["tasks"] if "destination" in t]
+
+        self.assertEqual(transfers(), [("W", "A"), ("A", "M"), ("M", "B"), ("B", "Z")])
+        self.line["stations"][2]["outputs"].remove("B")
+        self.line["stations"][3]["outputs"].append("M")
+        self.update()
+        self.assertEqual(transfers(), [("W", "A"), ("A", "M"), ("M", "D"), ("D", "B"), ("B", "Z")])
+
+    def test_two_way_conveyor_returns_after_cut_and_separation(self):
+        self.nodes[2]["outputs"].append("Z")
+        self.nodes[3].update(outputs=["M"], output_roles=["in"], return_material=True)
+        self.setup_line()
+        report = self.check()
+        self.assertFalse(report["issues"])
+        tasks = report["tasks"]
+        self.assertEqual([(t["station_code"], t["action"], t.get("destination")) for t in tasks[-7:]], [
+            ("M", "转送", "B"), ("B", "上料", None), ("B", "立切 · 横切", None),
+            ("B", "分段", None), ("B", "退料", "M"), ("M", "转送", "Z"), ("Z", "入库", None),
+        ])
+        self.assertEqual([t["sequence"] for t in tasks], list(range(1, len(tasks) + 1)))
+        self.assertEqual([t["predecessor"] for t in tasks], [None, *range(1, len(tasks))])
+        self.assertFalse(self.board()["tasks"])
+
+    def test_legacy_line_requires_explicit_conveyor_directions(self):
+        for node in self.nodes:
+            del node["outputs"]
+        self.setup_line()
+        report = self.check()
+        self.assertTrue(report["issues"])
+        self.assertFalse(report["tasks"])
+        for node, outputs in zip(self.line["stations"], [["A"], ["M"], ["B"], ["Z"], []]):
+            node["outputs"] = outputs
+        self.update()
+        self.assertTrue(self.check()["tasks"])
+
     def test_bidirectional_inlet_and_outlet(self):
         self.nodes[0]["outputs"].append("B")
         self.nodes[3]["outputs"] = ["M"]

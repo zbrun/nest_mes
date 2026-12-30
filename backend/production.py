@@ -5,14 +5,14 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from equipment import bind_equipment, dispatch_stations, validate_graph, station_path
+from equipment import KINDS, bind_equipment, dispatch_stations, validate_graph, station_path
 from workspace import Name, RoutingDevice, RoutingMypxRequest, RoutingStep, build_routing_mypx, database, vertical_cut_groups
 from execution import TASK_TRANSITIONS, machine_states, task_availability, task_machines, write_task, change_machine
 from workspace import allocation_excess, foam_counts, mypx_paths
 
 
 router = APIRouter(prefix="/api/production")
-StationKind = Literal["GHH", "GHL", "manual", "CK", "VK", "HV", "GROUP", "XIE", "WCS"]
+StationKind = Literal[*sorted(KINDS)]
 
 
 PortSide = Literal["top", "right", "bottom", "left"]
@@ -100,9 +100,9 @@ def save_line(line, line_id=None):
     validate_graph(line.stations)
     for station in line.stations:
         if station.output_roles is not None and len(station.output_roles) != len(station.outputs or []):
-            raise HTTPException(422, f"工位 {station.code} 的双向口设置与连线数量不一致")
+            raise HTTPException(422, f"工位 {station.code} 的双向口设置与传送带数量不一致")
         if station.output_ports is not None and len(station.output_ports) != len(station.outputs or []):
-            raise HTTPException(422, f"工位 {station.code} 的连接点与连线数量不一致")
+            raise HTTPException(422, f"工位 {station.code} 的连接点与传送带数量不一致")
     try:
         with database() as db:
             db.execute("BEGIN IMMEDIATE")

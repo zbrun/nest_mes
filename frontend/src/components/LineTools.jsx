@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { byModel } from './muye/catalog.mjs';
 import {
-  IconArrowRight, IconDragArrow, IconLayout, IconLeft, IconMinus, IconPlus, IconRight, IconUndo, IconUser,
+  IconDragArrow, IconLayout, IconLeft, IconMinus, IconPlus, IconRight, IconUndo, IconUser,
 } from '@arco-design/web-react/icon';
 import { catalogModels, MachineImage, ModelCaption } from './MachineLedger.jsx';
 
@@ -10,11 +11,13 @@ export function ModelShelf({ models, onAdd, onDrag }) {
     const list = strip.current;
     list.scrollBy({ left: direction * Math.max(160, list.clientWidth - 160), behavior: 'smooth' });
   }
-  const entries = catalogModels(models);
+  const [legacy, setLegacy] = useState(false);
+  const entries = legacy ? models.filter(m => m.kind !== 'manual' && !byModel.has(m.model)) : catalogModels(models);
   return <div className="machine-shelf" role="group" aria-label="产线设备">
     <div className="shelf-label">
-      <strong>产线设备</strong>
-      <span>共 {entries.length} 种</span>
+      <strong>{legacy ? '兼容机型' : '产线设备'} · {entries.length}</strong>
+      <button type="button" onClick={() => { setLegacy(!legacy); strip.current.scrollLeft = 0; }}>
+        {legacy ? '返回设备' : '旧机型'}</button>
     </div>
     <button type="button" className="shelf-scroll" aria-label="向左浏览机型" onClick={() => slide(-1)}><IconLeft /></button>
     <div className="shelf-strip" ref={strip}>
@@ -36,11 +39,12 @@ export function ModelShelf({ models, onAdd, onDrag }) {
   </div>;
 }
 
-function DirectionIcon({ both = false }) {
+function ConveyorIcon() {
   return <svg width="1.3em" height="1em" viewBox="0 0 26 20" fill="none" stroke="currentColor"
     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2 10H24M18 4L24 10L18 16" />
-    {both && <path d="M8 4L2 10L8 16" />}
+    <rect x="1.5" y="5" width="23" height="10" rx="5" />
+    <circle cx="6.5" cy="10" r="1.4" />
+    <path d="M11 8l2 2-2 2m5-4 2 2-2 2" />
   </svg>;
 }
 
@@ -48,12 +52,10 @@ export function CanvasTools({ count, mode, setMode, sequence, layout, zoom, addM
   return <div className="canvas-tools" role="group" aria-label="拓扑工具">
     <button type="button" title="撤销 (Ctrl+Z)" disabled={!canUndo} onClick={undo}><IconUndo />撤销</button>
     <button type="button" aria-pressed={!mode} onClick={() => setMode(null)}><IconDragArrow />移动</button>
-    <button type="button" title="单向连线" disabled={!count} aria-pressed={mode === 'from' || mode === 'to'}
-      onClick={() => setMode(mode === 'from' || mode === 'to' ? null : 'from')}><DirectionIcon />单向</button>
-    <button type="button" title="双向连线" disabled={!count} aria-pressed={mode === 'both'}
-      onClick={() => setMode(mode === 'both' ? null : 'both')}><DirectionIcon both />双向</button>
-    {sequence && <button type="button" title="按工位顺序连线" disabled={count < 2}
-      onClick={sequence}><IconArrowRight />顺连</button>}
+    <button type="button" title="铺设单向或双向传送带" disabled={!count} aria-pressed={!!mode}
+      onClick={() => setMode(mode ? null : 'from')}><ConveyorIcon />传送带</button>
+    {sequence && <button type="button" title="按工位顺序铺设单向传送带" disabled={count < 2}
+      onClick={sequence}><ConveyorIcon />顺接</button>}
     {addManual && <button type="button" title="添加人工工位" onClick={addManual}><IconUser />人工</button>}
     <button type="button" title="自动布局" disabled={!count} onClick={layout}><IconLayout />布局</button>
     <div className="canvas-zoom">{zoom}</div>

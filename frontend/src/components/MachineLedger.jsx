@@ -1,5 +1,6 @@
 import { useViewState } from '../view-state.js';
 import { useState } from 'react';
+import { byModel, equipmentModels, illustration } from './muye/catalog.mjs';
 import { Button, Modal, Popconfirm, Tag } from '@arco-design/web-react';
 import { api, json } from '../api.js';
 import { DataTable, Messages } from '../ui.jsx';
@@ -7,17 +8,11 @@ import { DataTable, Messages } from '../ui.jsx';
 export const statuses = { running: '运行中', idle: '空闲', maintenance: '维护中', down: '故障停机' };
 export const colors = { running: 'green', idle: 'gray', maintenance: 'orange', down: 'red' };
 export const kinds = { GHH: '水平片切', GHL: '立环刀', CK: '立切断泡', VK: '振动横刀',
+  HC: '水平轮廓切割', VC: '垂直轮廓切割', WIRE: '线刀切割', LINE: '组合切割线', AGV: '自动搬运',
   HV: '横立刀', GROUP: '多刀切片', XIE: '斜切', WCS: '仓库存储', manual: '人工工位' };
 
-const stationPictures = {
-  GHL: '/machines/Machine3.bmp',
-  GHH: '/machines/ghh.svg',
-  WCS: '/machines/wcs.svg',
-  manual: '/machines/manual.svg',
-};
-
 export function catalogModels(models) {
-  return models.filter(spec => spec.model !== 'manual');
+  return [...equipmentModels(models), ...models.filter(spec => spec.model === 'manual-sort')];
 }
 
 export function ModelCaption({ spec }) {
@@ -28,9 +23,11 @@ export function ModelCaption({ spec }) {
 
 export function MachineImage({ spec, kind }) {
   const type = spec?.kind || kind;
-  // V7 的 GHH8 和 GHL4 共用图片，在 MES 中用分层出料图标识片切。
-  const src = spec?.model === 'GHH8' ? stationPictures.GHH : spec?.image || stationPictures[type];
-  return src ? <img className="machine-picture" alt={spec?.name || kinds[type]} src={src} />
+  const picture = illustration(spec?.model, type);
+  const src = picture?.image || spec?.image || (type === 'manual' ? '/machines/manual.svg' : '');
+  const label = spec?.name || kinds[type] || '设备';
+  const note = picture && picture.id !== spec?.model ? '（采用 ' + picture.id + ' 同类设备示意图）' : '';
+  return src ? <img className="machine-picture" alt={label + note} src={src} />
     : <div className="machine-picture">—</div>;
 }
 
@@ -89,6 +86,8 @@ export function MachineDialog({ machine, models, lines, close, saved }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const spec = models.find(item => item.model === form.model);
+  const choices = equipmentModels(models);
+  const compatibility = models.filter(m => !byModel.has(m.model));
   const patch = change => setForm(old => ({ ...old, ...change }));
   const field = key => ({ value: form[key], onChange: e => patch({ [key]: e.target.value }) });
   async function save(event) {
@@ -115,7 +114,9 @@ export function MachineDialog({ machine, models, lines, close, saved }) {
             patch({ model: m.model, station_kind: m.kind, options: [], parameters: {} });
           }}>
           <option disabled value="">{machine?.id ? kinds[form.station_kind] + ' · 型号待确认' : '选择机型'}</option>
-          {models.map(m => <option key={m.model} value={m.model}>{m.kind === 'manual' ? m.name : m.model + ' · ' + m.name}</option>)}
+          <optgroup label="产线设备">{choices.map(m => <option key={m.model} value={m.model}>{m.model} · {m.name}</option>)}</optgroup>
+          <optgroup label="人工与兼容工位">{compatibility.map(m => <option key={m.model} value={m.model}>
+            {m.kind === 'manual' ? m.name : m.model + ' · ' + m.name}</option>)}</optgroup>
         </select></label>
         <label className="mes-form-field">所属产线<select {...field('line_code')} disabled={!!machine?.station_code}>
           <option value="">未分配</option>
@@ -139,7 +140,7 @@ export function MachineDialog({ machine, models, lines, close, saved }) {
   </Modal>;
 }
 
-export function MachineLedger({ machines, lines, models, refresh, edit, simulationCodes }) {
+export function MachineLedger({ machines, lines, models, refresh, edit, simulationCodes, showDemo }) {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useViewState('ledgerLine', '');
@@ -186,7 +187,10 @@ export function MachineLedger({ machines, lines, models, refresh, edit, simulati
     <DataTable headers={['设备', '设备编码', '设备名称', '机型', '所属产线 / 工位', '状态', '最近维护', '备注', '操作']}
       rows={filtered.map(m => {
         const spec = models.find(i => i.model === m.model);
-        return [<MachineImage spec={spec} kind={m.station_kind} />, m.code, m.name,
+        const image = <MachineImage spec={spec} kind={m.station_kind} />;
+        const demo = byModel.get(m.model);
+        return [demo ? <button className="ledger-demo" type="button" aria-label={'查看 ' + m.model + ' 3D 演示'}
+          onClick={() => showDemo(demo)}>{image}</button> : image, m.code, m.name,
           m.station_kind === 'manual' ? spec?.name || kinds.manual : spec ? spec.model + ' · ' + spec.name : kinds[m.station_kind] + ' · 型号待确认',
           [lineNames.get(m.line_code) || m.line_code, m.station_code].filter(Boolean).join(' / ') || '—',
           <MachineStatus status={m.status} />, m.last_maintenance || '—', m.note || '—',
@@ -200,20 +204,21 @@ export function MachineLedger({ machines, lines, models, refresh, edit, simulati
   </>;
 }
 
-export function ModelLibrary({ models, edit }) {
-  const [selected, select] = useViewState('model', 'GHH8');
-  const entries = catalogModels(models);
+export function ModelLibrary({ models, edit, showDemo, selected, select }) {
+  const entries = equipmentModels(models);
   const item = entries.find(m => m.model === selected) || entries[0];
   return <div className="model-library">
     <div className="model-list">
       {entries.map(m =>
-        <button key={m.model} type="button" aria-pressed={item?.model === m.model} onClick={() => select(m.model)}>
+        <button key={m.model} type="button" aria-pressed={item?.model === m.model} aria-haspopup="dialog" title={m.model + ' · 查看 3D 演示'}
+          onClick={() => { select(m.model); showDemo(byModel.get(m.model)); }}>
           <MachineImage spec={m} />
           <ModelCaption spec={m} />
         </button>)}
     </div>
     {item && <aside key={item.model}>
       <MachineSpec spec={item} />
+      <Button onClick={() => showDemo(byModel.get(item.model))}>查看 3D 演示</Button>
       {item.options.length > 0 && <p>选配 · {item.options.join('、')}</p>}
       <Button type="primary" onClick={() => edit({ model: item.model, station_kind: item.kind, name: item.name })}>登记设备</Button>
     </aside>}

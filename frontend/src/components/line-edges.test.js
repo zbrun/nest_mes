@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { removeStation } from './line-editor.js';
-import { W, H, port, portPath, connections, editEdge, editLink, hasLink, linkFor, routeEdges } from './line-edges.js';
+import { W, H, port, portPath, connections, editEdge, editLink, hasLink, linkFor, routeEdges, serializeStations } from './line-edges.js';
+import { topologyDraft } from './line-stations.js';
 
 const diamond = () => [
   { x: 24, y: 122, outputs: [1, 2] },
@@ -35,7 +36,7 @@ test('invalid edits never discard an existing edge', () => {
   }
 });
 
-test('a reciprocal pair is one two-way arrow, branches use the same midpoint', () => {
+test('a reciprocal pair is one reversible conveyor, branches use the same midpoint', () => {
   const nodes = editLink(diamond(), null, linkFor('both', 0, 1));
   const paths = routeEdges(nodes, connections(nodes));
   assert.equal(paths.length, 4);
@@ -180,4 +181,41 @@ test('双向口用途跟随目标工位，删除或改接不改变其他边', ()
   const remaining = removeStation(nodes, 1);
   assert.deepEqual(remaining[0].outputs, [1]);
   assert.deepEqual(remaining[0].output_roles, ['out']);
+});
+
+test('反转传送带并修改工位编号后，模拟与保存得到的新方向和接口一致', () => {
+  const nodes = topologyDraft({ stations: [
+    { code: 'IN', outputs: ['CUT'], output_ports: [['right', 'bottom']] },
+    { code: 'CUT', outputs: [] },
+  ] }).stations;
+  const reversed = editLink(nodes, edge(0, 1), edge(1, 0));
+  reversed[0].code = ' OUT ';
+  const stations = serializeStations(reversed);
+  assert.deepEqual(outputs(stations), [[], ['OUT']]);
+  assert.equal(stations[0].code, 'OUT');
+  assert.deepEqual(stations[1].output_ports, [['bottom', 'right']]);
+  const reopened = topologyDraft({ stations }).stations;
+  assert.deepEqual(connections(reopened), [edge(1, 0)]);
+  assert.deepEqual(outputs(nodes), [[1], []]);
+});
+
+test('双向传送带只在可往返时保留进出料口定义', () => {
+  const nodes = [
+    { code: 'M1', outputs: [1], output_roles: ['out'] },
+    { code: 'M2', outputs: [0], output_roles: ['in'] },
+  ];
+  const both = serializeStations(nodes);
+  assert.deepEqual(outputs(both), [['M2'], ['M1']]);
+  assert.deepEqual(both.map(n => n.output_roles), [['out'], ['in']]);
+  const single = serializeStations(editLink(nodes, linkFor('both', 0, 1), edge(0, 1)));
+  assert.deepEqual(outputs(single), [['M2'], []]);
+  assert.deepEqual(single[0].output_roles, [null]);
+  assert.deepEqual(outputs(serializeStations([{ code: 'A', outputs: null }])), [null]);
+});
+
+test('不能用空编号或重复编号的工位模拟输送或保存', () => {
+  const first = { code: 'M1', outputs: [1] };
+  for (const code of ['  ', 'M1', ' m1 ']) {
+    assert.throws(() => serializeStations([first, { code, outputs: [] }]));
+  }
 });

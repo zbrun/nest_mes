@@ -4,7 +4,8 @@ import './shop-floor.css';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RoutingDemo } from '../routing-demo.jsx';
 import { RoutingTask } from '../routing-task.jsx';
-import { StaticTasks, useLineCheck } from '../components/StaticTasks.jsx';
+import { ProcessSimulation } from '../components/ProcessSimulation.jsx';
+import { exampleLine, examplePlan, exampleReport } from '../components/simulation-example.js';
 import { buildRoutingPlan, withSeparationSteps } from '../routing-plan.js';
 import { buildRoutingFlow, layoutRoutingFlow, separationOutputs } from '../routing-flow.js';
 import { RoutingCanvas } from '../routing-canvas.jsx';
@@ -12,6 +13,25 @@ import { api, json, useProductionLines, useRecords } from '../api.js';
 import { stockSize } from '../dimensions.js';
 import { ActionButton, DataTable, Messages, SectionHeader } from '../ui.jsx';
 import { BatchMesBanner } from '../components/BatchMesBanner.jsx';
+
+function useLineCheck(plan, line, active) {
+  const [report, setReport] = useState(null);
+  const payload = useMemo(() => !plan || !line || !active ? null : ({
+    job_id: plan.job_id, foam_index: plan.foam_index, steps: plan.steps,
+    line_id: line.id, line_revision: line.revision,
+  }), [plan, line, active]);
+  useEffect(() => {
+    if (!payload) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api('/routing/check', { ...json('POST', payload), signal })
+      .then(result => { if (!signal.aborted) setReport({ payload, result }); })
+      .catch(error => { if (!signal.aborted) setReport({ payload, result: { issues: [error.message], tasks: [] } }); });
+    return () => controller.abort();
+  }, [payload]);
+  const result = payload && report?.payload === payload ? report.result : null;
+  return { payload, result, passed: Boolean(result?.tasks.length && !result.issues.length) };
+}
 
 function FlowNode({ node, width, height, onOpen }) {
   const { operation, target, stepIndex, previewIndex, groupIndex, cutCount, x, y } = node;
@@ -56,7 +76,9 @@ function RoutingFlow({ nodes, onOpen, onToggleFullscreen, expanded }) {
 }
 
 export function Routing({ active, go, handoff }) {
-  const [tab, setTab] = useViewState('routingTab', 'logic', ['logic', 'line']);
+  const [tab, setTab] = useViewState('routingTab', 'line', ['logic', 'line']);
+  const [example, setExample] = useState(null);
+  const [focusSimulation, setFocusSimulation] = useState(false);
   const lineView = tab === 'line';
   const taskDialog = useRef(null);
   const visuals = useRef(null);
@@ -87,7 +109,16 @@ export function Routing({ active, go, handoff }) {
   useEffect(() => {
     if (handoff?.page !== 'routing') return;
     if (handoff.lineView) setTab('line');
-    if (handoff.planId) {
+    setExample(false);
+    setFocusSimulation(Boolean(handoff.lineId));
+    if (handoff.lineId) {
+      resetPlan();
+      setLineId(String(handoff.lineId));
+      if (!completed.some(item => item.id === Number(jobId)) && completed.length) {
+        setJobId(String(completed[0].id));
+        setFoamIndex('0');
+      }
+    } else if (handoff.planId) {
       loadPlan(String(handoff.planId));
     } else if (handoff.jobId) {
       setJobId(String(handoff.jobId));
@@ -124,7 +155,8 @@ export function Routing({ active, go, handoff }) {
   const historical = Boolean(savedId && job.id === Number(jobId) && !job.checked_at);
   const selectedLine = lineId || String(order?.schedule?.lineId ?? lines[0]?.id ?? '');
   const line = lines.find(item => String(item.id) === selectedLine);
-  const { payload, result: checkedPlan, passed } = useLineCheck(plan, line, active && lineView && !!job.checked_at && !historical);
+  const sample = example ?? (jobsLoaded && !jobsError && !completed.length && !jobId && !plan);
+  const { payload, result: checkedPlan, passed } = useLineCheck(plan, line, active && lineView && !sample && !!job.checked_at && !historical);
   const report = historical ? plan?.static_plan : checkedPlan;
   const changed = !!(passed && plan?.static_plan && plan.static_plan.signature !== checkedPlan.signature);
   const wrongSchedule = lineView && order?.schedule && line && order.schedule.lineId !== line.id;
@@ -179,9 +211,9 @@ export function Routing({ active, go, handoff }) {
       aria-label={`查看${operation}的工序详情`} onClick={() => showTask(index)}>查看详情</button>;
   }
 
-  function resetPlan() {
+  function resetPlan(keepLine = false) {
     setPlan(null);
-    setLineId('');
+    if (!keepLine) setLineId('');
     setSavedId('');
     setStepIndex(null);
     setOverlay(false);
@@ -269,13 +301,13 @@ export function Routing({ active, go, handoff }) {
         </select></label>
         <div className="shop-actions">
           {nextFoam && !historical && <ActionButton type="button" className="secondary" disabled={busy} onClick={() => {
-            setFoamIndex(String(nextFoam.foamIndex)); resetPlan();
+            setFoamIndex(String(nextFoam.foamIndex)); resetPlan(true);
           }}>下一块待编排</ActionButton>}
           {lineView && !historical && (order?.excess_quantity > 0
             ? <ActionButton type="button" onClick={() => go('orders')}>处理超排 · {order.excess_quantity} 件</ActionButton>
             : <>
               {!current?.runId && (!savedId || !plan?.static_plan || changed) && <ActionButton type="button" disabled={busy || !passed || !current || !!wrongSchedule}
-                onClick={generatePlan}>生成静态任务</ActionButton>}
+                onClick={generatePlan}>生成工序</ActionButton>}
               {(current?.runId || (savedId ? plan?.static_plan && !changed : current?.planId)) &&
                 <ActionButton type="button" disabled={busy} onClick={() => go('production', {
                   ...current, batchId: job.batch_id, planId: Number(savedId) || current?.planId,
@@ -287,7 +319,7 @@ export function Routing({ active, go, handoff }) {
         {foams.map((item, index) => {
           const state = progress.find((row) => row.foamIndex === index);
           return <button type="button" key={index} disabled={busy || historical} aria-pressed={index === Number(foamIndex)}
-            onClick={() => { setFoamIndex(String(index)); resetPlan(); }}>
+            onClick={() => { setFoamIndex(String(index)); resetPlan(true); }}>
             <span>第 {index + 1} 块 · {item.material}</span>
             <Tag color={state?.runId ? 'green' : state?.planId ? 'blue' : 'gray'}>
               {state?.runId ? '已下发' : state?.planId ? '已生成' : '待编排'}
@@ -298,7 +330,6 @@ export function Routing({ active, go, handoff }) {
       </div>}
     </div>
     <Messages error={orderError || (lineView && lineError)} />
-    {wrongSchedule && <Messages error={'当前排产已指定 ' + order.schedule.lineName + '，请选择对应产线。'} />}
     {jobsError && <Messages error={'读取排料任务失败：' + jobsError} />}
     {jobsError && <ActionButton type="button" className="button secondary" onClick={refreshJobs}>重试</ActionButton>}
     {!jobsError && !jobsLoaded && <p className="production-empty" role="status">正在读取排料任务…</p>}
@@ -331,6 +362,42 @@ export function Routing({ active, go, handoff }) {
       setActionError('');
       setMessage('');
     }}>
+      <Tabs.TabPane key="line" title="工序模拟">
+        {lineView && <>
+          {!sample && (!focusSimulation || !passed) && filters}
+          <div className="sim-context">
+            {sample ? <>
+              <Tag color="blue">示例产线</Tag><strong>45D 原泡加工 · 4 件座垫</strong>
+            </> : <>
+              {historical ? <Tag>历史版本</Tag> : !line ? <Tag color="orange">请选择拓扑产线</Tag>
+                : !plan ? <Tag>请选择已核对排料</Tag> : !report ? <Tag>正在自检…</Tag>
+                : report.issues.length ? <Tag color="red">自检未通过</Tag> : <Tag color="green">自检通过</Tag>}
+              {plan && <strong>工件 N-{plan.job_id}-{plan.foam_index + 1}</strong>}
+            </>}
+            <span>{!sample && wrongSchedule ? '仅模拟 · 批次已排至 ' + order.schedule.lineName : '模拟不下发设备，不扣库存'}</span>
+            <div className="sim-options">
+              {!sample && passed && <ActionButton type="button" size="small" className="secondary"
+                onClick={() => setFocusSimulation(!focusSimulation)}>{focusSimulation ? '展开排料设置' : '收起排料设置'}</ActionButton>}
+              {!historical && !sample && <ActionButton type="button" size="small" className="secondary"
+                onClick={() => { setActionError(''); refreshLines(); refreshOrders(); }} disabled={busy}>重新自检</ActionButton>}
+              {!sample && line && <ActionButton type="button" size="small" className="secondary" onClick={() =>
+                go('production', { lineId: line.id })}>全线执行</ActionButton>}
+              <ActionButton type="button" size="small" className="secondary" onClick={() => go('lines')}>产线设备</ActionButton>
+              <ActionButton type="button" size="small" className="secondary" disabled={busy}
+                onClick={() => setExample(!sample)}>{sample ? '使用实际排料' : '查看示例'}</ActionButton>
+            </div>
+          </div>
+          {sample ? <ProcessSimulation key="example" active={active} line={exampleLine} report={exampleReport} plan={examplePlan} trial />
+            : <>
+              {changed && <Messages error="该产线的任务已有变化，模拟使用当前自检结果。请重新生成工序后再下发。" />}
+              {historical && (!line || report?.revision !== line.revision || report?.line_id !== line.id)
+                ? <Messages error="该历史版本缺少匹配的产线拓扑，无法模拟。" />
+                : <ProcessSimulation key={report?.signature || 'preview'} line={line} report={report} plan={plan}
+                  active={active} onOpen={historical ? undefined : showTask} />}
+              {dialog}
+            </>}
+        </>}
+      </Tabs.TabPane>
       <Tabs.TabPane key="logic" title="逻辑流程">
         {!lineView && <>
           {filters}
@@ -358,14 +425,6 @@ export function Routing({ active, go, handoff }) {
               ]} />
             </details>
           </>}
-        </>}
-      </Tabs.TabPane>
-      <Tabs.TabPane key="line" title="产线流程">
-        {lineView && <>
-          {filters}
-          <StaticTasks key={line?.id} active={active} report={report} line={line} plan={plan} historical={historical} busy={busy}
-            changed={changed} go={go} onOpen={showTask} recheck={() => { setActionError(''); refreshLines(); refreshOrders(); }} />
-          {dialog}
         </>}
       </Tabs.TabPane>
     </Tabs>

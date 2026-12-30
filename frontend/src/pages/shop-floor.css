@@ -91,16 +91,17 @@
   margin-bottom: var(--routing-panel-gap);
 }
 .routing-line-view {
-  flex: 1 0 280px;
+  flex: 1 0 440px;
+  min-height: 0;
   display: grid;
   grid-auto-rows: minmax(0, 1fr);
   gap: var(--routing-panel-gap);
-  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 29%, 420px);
 }
 .routing-line-view > .shop-panel { min-width: 0; min-height: 0; margin: 0; }
 .routing-line-view > :only-child { grid-column: 1 / -1; }
 .routing-line-view .shop-toolbar { align-items: center; }
-.routing-line-view .shop-toolbar > span:not(.arco-tag), .static-filter span { color: var(--muted); font-size: 14px; }
+.routing-line-view .shop-toolbar > span:not(.arco-tag) { color: var(--muted); font-size: 14px; }
 .task-topology { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: 1fr auto; padding: 0; overflow: hidden; }
 .task-topology .shop-toolbar { padding: 12px; }
 .task-topology .routing-canvas-controls { justify-content: flex-end; padding: 10px 12px; }
@@ -108,16 +109,6 @@
 .task-topology .line-node { gap: 0; padding: 6px 10px; text-align: center; }
 .task-topology .line-node img { pointer-events: none; }
 .task-topology .line-node[aria-pressed=true] { outline: 3px solid var(--teal); outline-offset: 2px; }
-.static-routing { display: flex; flex-direction: column; overflow: auto; }
-.static-routing .shop-actions { margin-left: auto; }
-.static-routing ul { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--color-danger-light-1); color: rgb(var(--red-6)); line-height: 1.8; }
-.static-path, .static-filter { margin: 12px 0; color: var(--teal); font-weight: 600; overflow-wrap: anywhere; }
-.static-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.static-filter button { margin-left: auto; }
-.static-task-table { flex: 1 1 0; min-height: 108px; overflow: auto; }
-.static-task-table th { position: sticky; top: 0; background: var(--stripe); }
-.static-task-table :is(td, th) { padding: 9px 10px; }
-.static-task-table td:nth-child(5) { min-width: 152px; white-space: normal; overflow-wrap: anywhere; }
 .execution-page { display: flex; flex-direction: column; height: 100%; }
 .execution-page > .section-header { flex: none; }
 .execution-page .shop-panel { margin: 0; min-width: 0; min-height: 0; }
@@ -204,6 +195,6 @@
   .execution-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 400px minmax(380px, 1fr); flex-basis: 810px; }
   .execution-filters .actions { margin-left: 0; }
   .routing-line-view { grid-template-columns: minmax(0, 1fr); }
-  .routing-line-view:has(.task-topology) { flex-basis: 576px; }
+  .routing-line-view.sim-view { grid-template-rows: minmax(390px, 3fr) minmax(260px, 2fr); flex-basis: 710px; }
   .task-topology { grid-template-columns: minmax(0, 1fr) auto; }
 }
